@@ -9,6 +9,7 @@ import { ICONS } from './icons.js';
 import { turnOf, chooseHint, resultOf, starsFor, clockText, messageFor } from './logic.js';
 import { createHints } from './hints.js';
 import { createTeamEditor, teamHtml } from './team.js';
+import { VERSION } from '../shared/version.js';
 import { crestSvg } from '../shared/crest.js';
 import { inkOn } from '../shared/color.js';
 
@@ -54,6 +55,7 @@ export function createUI(root, options) {
   <div class="hms-row">${btn('play', 'go', 'play', 'menu.play')}<button type="button" class="hms-mine" data-act="team">${crest(0)}<span data-t="menu.team"></span></button></div>
   <div class="hms-seg hms-diff" role="radiogroup" data-l="menu.difficulty">${['easy', 'normal', 'hard'].map((d, i) =>
     `<button type="button" role="radio" data-act="difficulty" data-v="${d}"><span class="st">${stars(i + 1)}</span><span data-t="difficulty.${d}"></span></button>`).join('')}</div>
+  <small class="hms-version ink">v${VERSION}</small>
   <div class="hms-corner"><button type="button" class="round" data-act="sound"></button>
     <div class="hms-seg" role="radiogroup" data-l="language.label">${['de', 'en'].map((l) =>
     `<button type="button" role="radio" data-act="language" data-v="${l}" aria-label="${l === 'de' ? 'Deutsch' : 'English'}">${l.toUpperCase()}</button>`).join('')}</div></div>

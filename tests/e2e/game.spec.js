@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test as base, expect } from '@playwright/test';
 
 // Every test fails on an uncaught error or a request to another host.
@@ -47,6 +48,13 @@ test('the menu shows the game and starts a match', async ({ page }) => {
   expect(await page.evaluate(() => __game.mode)).toBe('menu');
   await start(page);
   expect(await page.evaluate(() => __game.state.players.length)).toBe(14);
+});
+
+test('the menu shows the version from package.json', async ({ page }) => {
+  await open(page);
+  const { version } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+  await expect(page.locator('.hms-version')).toBeVisible();
+  await expect(page.locator('.hms-version')).toHaveText('v' + version.replace(/\.0$/, ''));
 });
 
 test('a tap on a team-mate passes the ball', async ({ page }) => {

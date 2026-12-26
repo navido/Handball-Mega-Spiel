@@ -30,6 +30,7 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms-versus{display:flex;align-items:center;gap:.4em;font-weight:800;font-size:1.05em}
 .hms-versus i{font-style:normal;opacity:.85;margin:0 .15em}
 .hms-corner{position:absolute;top:calc(12px + var(--st));right:var(--sr);display:flex;gap:10px;align-items:center}
+.hms-version{position:absolute;right:var(--sr);bottom:calc(10px + var(--sb));font-size:14px}
 .hms-seg{display:flex;background:var(--panel);border-radius:1em;padding:4px;gap:4px}
 .hms-seg button{background:transparent;border-radius:.8em;padding:.2em .7em}
 .hms-seg button[aria-checked=true]{background:#fff;color:var(--navy)}
