@@ -117,7 +117,16 @@ Fouls, seven-metre throws and the end of a half also send 'whistle'.
     view.setHall(countryId)              // builds another hall, also createView(canvas, { teams, hall })
     view.setTeams(teams)                 // new clothes, looks, boards and crowd without a restart
     view.setQuality('low' | 'high')
-    view.stats() -> { calls, triangles, joke }  // joke = the boards show the "six seven" joke now
+    view.stats() -> { calls, triangles, polished, joke }  // joke = the boards show the "six seven" joke now
+                                         // polished = number of meshes with gloss, 0 in 'low'
+
+Light and gloss need no extra render pass:
+
+- `src/view/polish.js` adds small parts to the Lambert shaders: gloss and a bright edge on figures and ball, soft reflections of the lamps on the floor. `'low'` switches these off, together with the real shadows. The brighter middle of the floor stays.
+- `src/view/light.js` holds the numbers about lamps and floor, and the light of a country (`light` in `halls.js`).
+- `Builder.tint()` paints shade into the vertex colours: below the chin, under the arms, on the steps of the stands. This costs nothing per frame.
+- Markers, ball shadow and trail ignore the haze (`fog: false`), because the child must see them well.
+- Budget for one frame in a match: at most 72 draw calls and 140,000 triangles. A test checks it.
 
 The boards around the court sometimes show a "six seven" joke instead of the teams. `src/view/joke.js` decides when:
 first after 10 to 25 seconds, then for 6.7 seconds, then again after 25 to 50 seconds. It only changes the picture and never the match.

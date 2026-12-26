@@ -10,6 +10,8 @@ import { animate, newMotion } from './anim.js';
 import { buildHall } from './hall.js';
 import { HALLS } from './halls.js';
 import { createRig } from './camera.js';
+import { lightOf } from './light.js';
+import { polishFigure, setPolish } from './polish.js';
 import { createMarkers } from './markers.js';
 import { BALL_SIZE, createBall, createConfetti, createShadows } from './effects.js';
 
@@ -56,11 +58,16 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   renderer.info.autoReset = false;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#2f3f60').convertSRGBToLinear();
-  scene.add(new THREE.HemisphereLight('#ffffff', '#c79f7a', 0.78));
-  const sun = new THREE.DirectionalLight('#fff4dd', 0.62);
+  scene.fog = new THREE.Fog('#ffffff', 24, 80);
+  const sky = new THREE.HemisphereLight('#ffffff', '#ffffff', 0.58), sun = new THREE.DirectionalLight('#ffffff', 0.92);
   sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.002; sun.shadow.normalBias = 0.02;
   Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 2, far: 50 });
-  scene.add(sun, sun.target);
+  scene.add(sky, sun, sun.target);
+  const setLight = (look) => {
+    const l = lightOf(look);
+    sky.color.set(l.sky); sky.groundColor.set(l.ground); sun.color.set(l.sun); scene.fog.color.set(l.haze);
+  };
+  setLight(HALLS[hallId]);
 
   let hall = buildHall(scene, T, HALLS[hallId]);
   const makeKits = () => Array.from({ length: 14 }, (_, i) => {
@@ -72,7 +79,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   const shapeKey = (kit, look) => JSON.stringify([look, kit.shirt, kit.accent, kit.shorts, kit.socks]);
   const kits = makeKits();
   let shirtKey = JSON.stringify(kits);
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true, map: makeShirtTexture(kits), skinning: true });
+  const material = polishFigure(new THREE.MeshLambertMaterial({ vertexColors: true, map: makeShirtTexture(kits), skinning: true }));
   const stoolGeometry = new Builder().box(0.42, 0.34, 0.38, { color: '#d9a066', at: [0, 0.17, -0.06] }).build(), stoolMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
   const figures = kits.map((kit, i) => {
     const f = makeFigure(lookOf(i), kit, material);
@@ -178,8 +185,8 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   function applyQuality() {
     const high = quality === 'high';
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, high ? 2 : 1.25));
-    renderer.shadowMap.enabled = high; sun.castShadow = high; shadows.strength(high ? 0.3 : 0.55);
-    scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+    renderer.shadowMap.enabled = high; sun.castShadow = high; shadows.strength(high ? 0.4 : 0.6);
+    scene.traverse((o) => { if (o.material) { setPolish(o.material, high); o.material.needsUpdate = true; } });
     if (W) renderer.setSize(W, H, true);
   }
 
@@ -255,10 +262,14 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
 
     setMode(m) { mode = m === 'menu' || m === 'team' ? m : 'match'; rig.setMode(mode); },
     showPlayer(index) { shownPlayer = Number.isInteger(index) && index >= 0 && index < 7 ? index : null; rig.closeUp(shownPlayer !== null); },
-    setHall(id) { if (id !== hallId && HALLS[id]) { hallId = id; hall.dispose(); hall = buildHall(scene, T, HALLS[id]); } },
+    setHall(id) { if (id !== hallId && HALLS[id]) { hallId = id; hall.dispose(); hall = buildHall(scene, T, HALLS[id]); setLight(HALLS[id]); applyQuality(); } },
     setTeams(list) { T = readTeams(list); dress(); hall.setTeams(T); },
     setQuality(q) { const n = q === 'low' ? 'low' : 'high'; if (n !== quality) { quality = n; applyQuality(); } },
-    stats() { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, joke: hall.joking() }; },
+    stats() {
+      let polished = 0;
+      scene.traverse((o) => { if (o.material && o.material.defines && o.material.defines.POLISH !== undefined) polished++; });
+      return { polished, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, joke: hall.joking() };
+    },
   };
   applyQuality();
   view.resize(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight);
