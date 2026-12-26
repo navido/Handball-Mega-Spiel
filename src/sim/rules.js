@@ -1,8 +1,8 @@
 // Match flow: kick-off, goals, fouls, seven-metre throws, half time and end.
-import { AREA, AWAY, COURT, HOME } from '../shared/constants.js';
+import { AREA, AWAY, COURT, HOME, isSixSeven } from '../shared/constants.js';
 import { arcPoint, clamp, dirOf, dist, goalDist, lineGap } from './geometry.js';
 import { isClear } from './lanes.js';
-import { fieldPlayers, goTo, isBusy, nearest, setAnim, startJump } from './movement.js';
+import { faceTo, fieldPlayers, goTo, isBusy, nearest, setAnim, startJump } from './movement.js';
 import { giveBall, startShot, throwPass } from './ball.js';
 import { SPEED, TIME } from './tuning.js';
 
@@ -71,10 +71,37 @@ export function onGoal(m, team, player) {
   m.scorer = team;
   m.emit('goal', { team, player, score: [...s.score] });
   for (const p of s.players) if (!(p.out > 0)) setAnim(p, p.team === team ? 'cheer' : 'sad');
+  m.star = isSixSeven(s.score) && !(s.players[player].out > 0) ? s.players[player] : null;
+  if (m.star) setAnim(m.star, 'sixseven');
+}
+
+// The scorer looks into the camera (-x). Everybody else leaves the space between them free.
+function updateSixSeven(m) {
+  const { star } = m;
+  faceTo(m, star, star.x - 10, star.z);
+  goTo(m, star, star.x, star.z, 1);
+  for (const p of m.state.players) {
+    if (p === star || p.out > 0) continue;
+    const dx = p.x - star.x, dz = p.z - star.z, b = m.body[p.id];
+    if (dx > -6 && dx < 1.2 && Math.abs(dz) < 2) {
+      let side = Math.sign(dz) || 1;
+      if (Math.abs(star.z + side * 2.4) > COURT.halfWidth - 0.4) side = -side;
+      goTo(m, p, p.x, star.z + side * 2.4, 6);
+    } else {
+      goTo(m, p, p.x, p.z, 1);
+      if (p.team === m.scorer && p.role !== 'GK' && !b.jump && !b.landing && m.state.phaseT > (b.seed % 0.4)) startJump(m, p, 0.3, 0.45);
+    }
+  }
 }
 
 export function updateGoal(m) {
   const s = m.state, gk = s.players[(1 - m.scorer) * 7];
+  if (m.star) {
+    if (s.phaseT < TIME.sixSeven) return updateSixSeven(m);
+    setAnim(m.star, 'cheer');
+    m.star = null;
+    s.phaseT = 0.9; // go on with the run back of a normal goal
+  }
   for (const p of s.players) {
     if (p.out > 0) continue;
     const b = m.body[p.id];

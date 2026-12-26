@@ -122,6 +122,44 @@ test('a whole match runs through half-time to a second match', async ({ page }) 
   expect(await page.evaluate(() => __game.state.score)).toEqual([0, 0]);
 });
 
+for (const [team, before, name] of [[0, [6, 6], '7:6'], [1, [6, 6], '6:7']]) {
+  test(`at ${name} the scorer fills the picture and the camera comes back`, async ({ page }, info) => {
+    await open(page, '?seed=5&half=90');
+    await start(page);
+    const [id, text] = await page.evaluate(([side, score]) => {
+      const g = __game;
+      for (let i = 0; i < 3000; i++) {
+        const s = g.state;
+        if (g.mode === 'halftime') document.querySelector('[data-act=halftime]').click();
+        if (s.phase !== 'goal') s.score.splice(0, 2, ...score);
+        if (side === 0 && s.phase === 'play' && s.possession === 0 && s.ball.x > 10) g.command({ type: 'shoot', z: 0.9, h: 0.9 });
+        g.run(0.1); // draws one frame, so larger steps are much faster
+        const star = s.players.find((p) => p.anim === 'sixseven');
+        if (star && star.team === side) return [star.id, document.querySelector('.hms-msg b').textContent];
+      }
+      return [-1, ''];
+    }, [team, before]);
+    expect(Math.floor(id / 7)).toBe(team);
+    expect(text).toBe('SIX SEVEN!');
+    const box = await page.evaluate((i) => {
+      for (let k = 0; k < 45; k++) __game.run(1 / 30);
+      const p = __game.state.players[i];
+      return { head: __game.view.project(p.x, 1.85, p.z), feet: __game.view.project(p.x, 0, p.z) };
+    }, id);
+    await page.screenshot({ path: info.outputPath('six-seven.png') });
+    expect(Math.abs(box.head.sx - 422)).toBeLessThan(60);
+    expect(box.head.sy).toBeGreaterThan(40);
+    expect(box.feet.sy - box.head.sy).toBeGreaterThan(200);
+    await until(page, "s.phase!=='goal'", 6);
+    const size = await page.evaluate((i) => {
+      for (let k = 0; k < 20; k++) __game.view.render(__game.state, 0.05);
+      const p = __game.state.players[i];
+      return __game.view.project(p.x, 0, p.z).sy - __game.view.project(p.x, 1.85, p.z).sy;
+    }, id);
+    expect(size).toBeLessThan(150);
+  });
+}
+
 test('pause stops the match', async ({ page }) => {
   await open(page);
   await start(page);
