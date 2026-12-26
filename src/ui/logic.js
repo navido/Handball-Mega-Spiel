@@ -1,4 +1,5 @@
 // Pure decisions of the UI. Tested in tests/unit/ui.test.js.
+import { isSixSeven } from '../shared/constants.js';
 
 // Whose turn is it? 'attack' | 'defend' | 'save' | 'throw' | 'ready' (their seven-metre throw comes) | null (nothing to do).
 export function turnOf(state) {
@@ -42,7 +43,9 @@ export function messageFor(ev, teams) {
   const name = ev.player == null ? '' : teams[ev.player < 7 ? 0 : 1].players[ev.player % 7]?.name ?? '';
   const m = (key, kind, prio, ms, sub = null, vars = {}) => ({ key, kind, prio, ms, sub, vars: { name, ...vars } });
   switch (ev.type) {
-    case 'goal': return us ? m('msg.goal', 'party', 9, 2200, name && 'msg.goalBy') : m('msg.conceded', 'calm', 9, 1900, 'msg.concededSub', { team: teams[1].name });
+    case 'goal':
+      if (ev.score && isSixSeven(ev.score)) return m('msg.sixSeven', 'star', 9, 3500, us ? name && 'msg.goalBy' : 'msg.conceded', { team: teams[1].name });
+      return us ? m('msg.goal', 'party', 9, 2200, name && 'msg.goalBy') : m('msg.conceded', 'calm', 9, 1900, 'msg.concededSub', { team: teams[1].name });
     case 'save': return us ? m('msg.save', 'party', 7, 1500, name && 'msg.saveSub') : m('msg.saveAway', 'small', 5, 1100);
     case 'seven': return m('msg.seven', 'big', 8, 1800, us ? 'msg.sevenUs' : 'msg.sevenThem');
     case 'suspension': return m('msg.suspension', 'small', 7, 1800, name && 'msg.suspensionSub');

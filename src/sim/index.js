@@ -59,7 +59,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     queued: null, // command during a pass, done after the catch
     saveWish: null, // save command shortly before the shot
     lastTouch: HOME, holdT: 0, looseT: 0, idleT: 0, dribble: 0, freeThrow: 0, safeT: 0, heat: 0,
-    teamFouls: [[], []], readyT: 0, sevenWait: 1, scorer: HOME,
+    teamFouls: [[], []], readyT: 0, sevenWait: 1, scorer: HOME, star: null,
     emit: (type, data) => events.push({ type, ...data }),
     goTo: (p, x, z, v) => goTo(m, p, x, z, v),
     setPhase(phase) {

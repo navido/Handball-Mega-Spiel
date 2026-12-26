@@ -65,6 +65,7 @@ export function tune({ difficulty = 'normal', level = 0, style = 'balanced', hel
 export const SPEED = { sprint: 7.8, back: 7.5, ball: 6.7, set: 3.4, homeDef: 4.3, step: 7 };
 export const TIME = {
   goal: 2.5, // celebration
+  sixSeven: 3.6, // six seven gesture: 0.6 for the camera to arrive, then 3 seconds
   idle: 12, // seconds without a command until the HOME carrier acts alone
   idleNext: 3, // ... and until it acts again
   passive: 38, // longest HOME attack before the shot is forced

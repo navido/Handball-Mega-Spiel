@@ -61,7 +61,7 @@ Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands
     players[14]            // index = id. 0-6 HOME, 7-13 AWAY, each in ROLES order (0 and 7 = GK)
       { id, team, role, nr, name, x, z, y, face, speed, anim, animT, out, side }
       // y = jump height of the feet; face = rotation about y, 0 looks to +z, PI/2 looks to +x
-      // anim: 'idle'|'run'|'dribble'|'pass'|'shoot'|'jumpshot'|'block'|'tackle'|'save'|'cheer'|'sad'
+      // anim: 'idle'|'run'|'dribble'|'pass'|'shoot'|'jumpshot'|'block'|'tackle'|'save'|'cheer'|'sad'|'sixseven'
       // animT = seconds since anim started; side = -1|0|1, direction of a save/block in z
       // out = seconds of suspension left. The player first runs to the side line and sits there at z = 11.
     ball { x, y, z, vx, vy, vz, owner, mode: 'held'|'pass'|'shot'|'loose', target }
@@ -85,6 +85,9 @@ Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands
     'whistle', 'kickoff', 'pass', 'catch', 'intercept' , 'steal', 'shot', 'save', 'post', 'miss', 'block',
     'goal' {team, player, score}, 'foul' {team, player}, 'suspension' {team, player}, 'seven' {team},
     'halftime', 'end' {score}, 'bounce' {player? = dribble}
+
+When a goal makes the score 7:6 or 6:7 (`isSixSeven` in `src/shared/constants.js`), the scorer gets the anim 'sixseven' for `TIME.sixSeven`.
+The phase 'goal' is longer by that time. The scorer looks to -x, the others step aside, and the view moves the camera in front of the scorer.
 
 Fouls, seven-metre throws and the end of a half also send 'whistle'.
 

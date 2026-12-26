@@ -52,6 +52,12 @@ test('every message has a text', () => {
     }
   }
   assert.equal(messageFor({ type: 'goal', team: 0, player: 2 }, teams).vars.name, 'Lina');
+  const goal = (team, score) => messageFor({ type: 'goal', team, player: team * 7 + 2, score }, teams);
+  for (const m of [goal(0, [7, 6]), goal(0, [6, 7]), goal(1, [7, 6]), goal(1, [6, 7])]) {
+    assert.equal(m.key, 'msg.sixSeven');
+    for (const lang of ['de', 'en']) assert.ok(TEXTS[lang][m.key] && TEXTS[lang][m.sub]);
+  }
+  assert.equal(goal(0, [7, 7]).key, 'msg.goal');
   assert.equal(messageFor({ type: 'bounce' }, teams), null);
 });
 

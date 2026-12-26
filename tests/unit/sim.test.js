@@ -353,6 +353,46 @@ test('half time waits for resume, AWAY starts the second half, then the match en
   for (const type of ['pass', 'shoot', 'defend', 'save', 'resume']) assert.equal(m.command({ type }), false);
 });
 
+test('the scorer of 7:6 or 6:7 does the six seven gesture into the camera for 3 seconds', () => {
+  const scoreAt = (before, team, seed) => {
+    const m = make(seed);
+    for (let i = 0; i < 90 * 60; i++) {
+      m.state.score.splice(0, 2, ...before);
+      if (homeInFront(m.state)) m.command({ type: 'shoot', z: 0.9, h: 0.9 });
+      m.step(STEP);
+      const goal = m.drainEvents().find((e) => e.type === 'goal');
+      if (goal) return goal.team === team ? { m, goal } : null;
+    }
+    return null;
+  };
+  for (const [before, team, special] of [[[6, 6], 0, true], [[6, 6], 1, true], [[5, 7], 0, true], [[7, 5], 1, true], [[7, 6], 1, false], [[5, 6], 0, false]]) {
+    let found = 0;
+    for (let seed = 1; seed <= 40 && found < 4; seed++) {
+      const r = scoreAt(before, team, seed);
+      if (!r) continue;
+      found++;
+      const { m, goal } = r, p = m.state.players[goal.player];
+      let seen = 0, total = 0;
+      while (m.state.phase === 'goal') {
+        if (p.anim === 'sixseven') {
+          seen += STEP;
+          if (seen > 0.6) {
+            assert.ok(Math.abs(p.face + Math.PI / 2) < 0.15, `looks at the camera, ${p.face}`);
+            for (const o of m.state.players) if (o !== p && seen > 1.2 && o.x < p.x && o.x > p.x - 4) assert.ok(Math.abs(o.z - p.z) > 0.9, 'nobody stands in front');
+          }
+        }
+        assert.equal(m.state.players.filter((o) => o.anim === 'sixseven' && o !== p).length, 0);
+        total += STEP;
+        m.step(STEP);
+      }
+      if (special) assert.ok(seen > 3.5 && seen < 3.7, `gesture ${seen}`); else assert.equal(seen, 0);
+      assert.ok(Math.abs(total - (special ? 5.2 : 2.5)) < 0.1, `phase ${total}`);
+      assert.ok(m.state.players.every((o) => o.anim !== 'sixseven'));
+    }
+    assert.ok(found, `no goal for ${before} team ${team}`);
+  }
+});
+
 test('events, score and statistics agree; events are cleared after reading', () => {
   const known = new Set(['whistle', 'kickoff', 'pass', 'catch', 'intercept', 'steal', 'shot', 'save', 'post', 'miss', 'block', 'goal', 'foul', 'suspension', 'seven', 'halftime', 'end', 'bounce']);
   const all = new Set(['intercept']); // rare with careful bots, has its own test

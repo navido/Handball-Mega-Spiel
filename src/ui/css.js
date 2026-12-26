@@ -168,6 +168,9 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms-msg b{display:block;font-weight:900;line-height:1.05}
 .hms-msg span{display:block;font-size:1.5em;font-weight:800;margin-top:.3em}
 .hms-msg.party b{font-size:5.2em;color:var(--sun)}
+.hms-msg.star{top:auto;bottom:calc(10px + var(--sb))}
+.hms-msg.star b{font-size:4em;color:var(--sun)}
+.hms-msg.star span{margin-top:.1em}
 .hms-msg.big b{font-size:3.6em;color:#fff}
 .hms-msg.calm b{font-size:2.2em}
 .hms-msg.small{top:calc(56px + var(--st))}

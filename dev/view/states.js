@@ -58,6 +58,9 @@ export const STATES = {
     const s = base(ATT, DEF); s.phase = 'goal'; s.players.forEach((p) => { if (p.id < 7) { p.anim = 'cheer'; p.face = p.id % 2 ? -1.2 : -1.9; } else p.anim = 'sad'; });
     Object.assign(s.ball, { x: 20.7, y: 0.2, z: 0.8, mode: 'loose' }); return s;
   },
+  sixSeven() {
+    const s = STATES.goal(); s.score = [7, 6]; s.players[3].anim = 'sixseven'; s.players[3].face = -Math.PI / 2; return s;
+  },
   odd() { return { phase: 'play', possession: 0, controlled: 99, players: [null, { id: 1, team: 0, x: NaN, z: undefined, anim: 'dance', out: 0 }, { id: 2, team: 0, x: 3, z: 1 }], passOptions: [null, { id: 77 }], shot: { team: 1 }, ball: null }; },
   menu() { return null; },
 };
