@@ -1,3 +1,5 @@
+import { SYMBOLS } from '../shared/crest.js';
+
 // Inline SVG symbols, 24 x 24, drawn with currentColor.
 const svg = (body, extra = '') => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" ${extra}>${body}</svg>`;
 const line = (body) => svg(body, 'fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"');
@@ -18,6 +20,8 @@ export const ICONS = {
   undo: line('<path d="M8.500 4 4 8.500 8.500 13"/><path d="M4.500 8.500H14a5.500 5.500 0 0 1 0 11H8"/>'),
   dice: line('<rect x="3.500" y="3.500" width="17" height="17" rx="4"/><path d="M8.300 8.300h.01M15.700 8.300h.01M12 12h.01M8.300 15.700h.01M15.700 15.700h.01"/>'),
   check: line('<path stroke-width="3.500" d="m4.500 12.500 5 5 10-11"/>'),
+  lock: solid('<path fill="none" stroke-width="2.600" d="M8 11V7.500a4 4 0 0 1 8 0V11"/><rect x="5" y="11" width="14" height="10" rx="2"/>'),
+  globe: line('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-6 5-6 13 0 18M12 3c6 5 6 13 0 18"/>'),
   phone: '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="19" y="8" width="26" height="48" rx="5"/><path d="M29 49h6"/></svg>',
   hand: '<svg viewBox="0 0 64 72" aria-hidden="true" focusable="false"><path d="M25 9a7 7 0 0 1 14 0v19.500l13 3.300a8 8 0 0 1 6 9L55.500 55A13 13 0 0 1 43 66H34a13 13 0 0 1-9.500-4L10.300 46.300a6 6 0 0 1 8.200-8.700L25 43z" fill="#fff" stroke="#101a42" stroke-width="4" stroke-linejoin="round"/><path d="M39 29v9M47.500 31.500V40" stroke="#101a42" stroke-width="3" stroke-linecap="round" opacity=".35"/></svg>',
 };
@@ -32,3 +36,8 @@ export const HAIR_ICONS = {
   ponytail: head('<path d="M16 6c5-3 8 2 7 7-.5 3-2 5-3.500 6 .5-4 0-7-3-9z"/>', fringe),
   bun: head('<circle cx="12" cy="3.500" r="3.200"/>', fringe),
 };
+
+export const symbolIcon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${SYMBOLS[k]}" fill="currentColor" fill-rule="evenodd"/></svg>`;
+export const patternIcon = (k) => `<i class="pat ${k}"></i>`;
+// A prize of the world trip: a crest symbol or a shirt pattern.
+export const rewardIcon = (k) => (k in SYMBOLS ? symbolIcon(k) : patternIcon(k));

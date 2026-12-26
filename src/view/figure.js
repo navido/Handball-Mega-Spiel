@@ -28,6 +28,17 @@ function paintPattern(g, pattern, x, y) {
       const a = x + s * side + 30, b = x + (s + 1) * side - 30;
       g.beginPath(); g.moveTo(a, y + 20); g.lineTo(a + 70, y + 20); g.lineTo(b, y + CH); g.lineTo(b - 70, y + CH); g.fill();
     }
+  } else if (pattern === 'dots' || pattern === 'stars') {
+    for (let r = 0; r < 4; r++) for (let i = 0; i < 8; i++) {
+      const cx = x + (i + (r % 2 ? 0.75 : 0.25)) * CW / 8, cy = y + (r + 0.45) * CH / 4;
+      g.beginPath();
+      if (pattern === 'dots') g.arc(cx, cy, 12, 0, 7);
+      else for (let q = 0; q < 10; q++) { const a = q * Math.PI / 5 - Math.PI / 2, s = q % 2 ? 8 : 19; g.lineTo(cx + Math.cos(a) * s, cy + Math.sin(a) * s); }
+      g.fill();
+    }
+  } else if (pattern === 'zigzag') {
+    g.strokeStyle = g.fillStyle; g.lineWidth = 15; g.lineJoin = 'miter';
+    for (const v of [0.2, 0.5, 0.8]) { g.beginPath(); for (let i = 0; i <= 16; i++) g.lineTo(x + i * CW / 16, y + v * CH + (i % 2 ? -14 : 14)); g.stroke(); }
   } else for (const u of [0, 0.5, 1]) g.fillRect(x + u * CW - 12, y, 24, CH);
 }
 

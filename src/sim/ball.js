@@ -100,7 +100,7 @@ export function startShot(m, p, z, h) {
     b.vx = ((gx - p.x) / len) * 2.9;
     b.vz = (-p.z / len) * 2.9;
     b.landing = true;
-    startJump(m, p, 0.55, time * 2.1);
+    startJump(m, p, 0.55 * (p.team === HOME ? 1 : m.diff.jump), time * 2.1);
   }
 }
 
@@ -146,7 +146,7 @@ function releaseShot(m, w) {
       if (u > 0 && gap < 1.4) list.push({ p: tapped, u, chance: 0 });
     }
     for (const c of list) {
-      let chance = c.chance * (home ? diff.wall : 0.55);
+      let chance = c.chance * (home ? diff.wall : diff.homeBlock);
       if (c.p === tapped) chance = Math.max(chance, diff.tapBlock);
       if (rng.chance(clamp(chance, 0, 0.95))) { block = c; break; }
     }

@@ -30,7 +30,6 @@ export function chooseHint(state, learned, waited = 0) {
 }
 
 export function resultOf([us, them]) { return us > them ? 'win' : us === them ? 'draw' : 'loss'; }
-export const starsFor = (score) => ({ win: 3, draw: 2, loss: 1 })[resultOf(score)];
 
 export function clockText(seconds) {
   const s = Math.max(0, Math.ceil(seconds - 1e-6));

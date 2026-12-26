@@ -4,7 +4,7 @@ import { createMatch } from '../../src/sim/index.js';
 import { STEP } from '../../src/shared/constants.js';
 import { TEAMS } from '../../src/shared/teams.js';
 
-export const teams = [TEAMS.blitz, TEAMS.hafen];
+export const teams = [TEAMS.blitz, TEAMS.germany];
 
 export const SKILL = {
   idle: null,
@@ -87,9 +87,9 @@ export function createBot(match, skill, seed) {
   };
 }
 
-// Plays a whole match. onStep(match, events) can check anything.
-export function playMatch({ seed, difficulty = 'easy', skill = 'average', halfSeconds = 90, onStep }) {
-  const match = createMatch({ seed, difficulty, teams, halfSeconds });
+// Plays a whole match. onStep(match, events) can check anything. opponent: { level, style, help }
+export function playMatch({ seed, difficulty = 'easy', skill = 'average', halfSeconds = 90, onStep, ...opponent }) {
+  const match = createMatch({ seed, difficulty, teams, halfSeconds, ...opponent });
   const bot = createBot(match, skill, seed);
   const events = [];
   let real = 0, steps = 0;

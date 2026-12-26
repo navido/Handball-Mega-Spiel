@@ -56,7 +56,7 @@ function moveCarrier(m, p, dt) {
   }
   if (gd > 11) {
     const [x, z] = ATTACK[b.slot];
-    return goTo(m, p, dir * Math.min(x, 12), dir * z, SPEED.ball);
+    return goTo(m, p, dir * Math.min(x, 12), dir * z, SPEED.ball * (p.team === AWAY ? m.diff.awaySprint : 1));
   }
   // Set attack: look for the best gap nearby, twice a second.
   a.gapIn -= dt;
@@ -79,7 +79,7 @@ function moveCarrier(m, p, dt) {
 }
 
 export function moveAttack(m, team, dt) {
-  const s = m.state, dir = dirOf(team);
+  const s = m.state, dir = dirOf(team), quick = team === AWAY ? m.diff.awaySprint : 1;
   updateCrossing(m, dt);
   for (const p of fieldPlayers(m, team)) {
     if (s.ball.owner === p.id) { moveCarrier(m, p, dt); continue; }
@@ -88,7 +88,7 @@ export function moveAttack(m, team, dt) {
     const far = Math.hypot(x - p.x, z - p.z);
     // Nobody waits for the ball while running away from it.
     const catching = s.ball.mode === 'pass' && s.ball.target === p.id;
-    goTo(m, p, x, z, catching ? 3.5 : far > 3.5 ? SPEED.sprint : SPEED.set);
+    goTo(m, p, x, z, catching ? 3.5 : far > 3.5 ? SPEED.sprint * quick : SPEED.set);
   }
   const owner = s.ball.owner;
   if (owner === team * 7) moveCarrier(m, s.players[owner], dt);
@@ -195,7 +195,7 @@ export function thinkAway(m, dt) {
   const c = shotChance(m, p);
   const shoot = () => startShot(m, p, (c.side || rng.sign()) * rng.range(0.5, 1), rng.next());
   if (c.gd < 7.3 && c.block < 0.15 && isClear(m, p)) return shoot(); // fast break
-  const late = a.t - a.until;
+  const late = a.t - a.until * m.diff.patience;
   if (late > 0) {
     const star = m.body[p.id].slot === a.star;
     if (c.gd < 10.2 && c.value > 0.66 - late * 0.07 - (star ? 0.2 : 0)) return shoot();
@@ -206,7 +206,7 @@ export function thinkAway(m, dt) {
   // Shortly before the end the ball goes to the chosen finisher.
   const wants = (o) => (late > -1.5 && m.body[o.id].slot === a.star ? 0.7 : 0) + (late > 0 ? shotChance(m, o).value * 0.6 : 0);
   const o = bestPass(m, p, wants);
-  a.next = rng.range(0.8, 1.9);
+  a.next = rng.range(0.8, 1.9) * m.diff.passTempo;
   if (o && o.open > 0.3) passTo(m, p, o.p);
 }
 const nearestWithin = (m, p, d) => {
