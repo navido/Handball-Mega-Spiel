@@ -32,7 +32,7 @@ export const TEAMS = {
     colors: { shirt: '#1478d4', shorts: '#0d2f57', accent: '#ffffff', keeper: '#35c26b' }, spare: spare('#1478d4'),
     players: squad(['Jonas', 'Ida', 'Karim', 'Tilda', 'Oskar', 'Yuna', 'Leo'], [12, 3, 5, 8, 11, 18, 24], 3),
   },
-  australia: team('australia', 'Kängurukicker', 'KÄN', ['round', 'boomerang', '#ffd23f'], ['#12805c', '#0b4a36', '#ffd23f', 'sides'],
+  australia: team('australia', 'Kängurukrallen', 'KÄN', ['round', 'boomerang', '#ffd23f'], ['#12805c', '#0b4a36', '#ffd23f', 'sides'],
     group(['Jack', 'Ruby', 'Noah', 'Matilda', 'Koa', 'Zara', 'Finn'], [1, 4, 6, 9, 14, 20, 23], ALL, MIXED_HAIR)),
   usa: team('usa', 'Büffelbande', 'BÜF', ['shield', 'star', '#1f2a5a'], ['#b3263a', '#1f2a5a', '#ffffff', 'stars'],
     group(['Jayden', 'Emma', 'Mateo', 'Ava', 'Tyler', 'Maya', 'Jamal'], [16, 2, 5, 10, 15, 21, 33], ALL, MIXED_HAIR)),
