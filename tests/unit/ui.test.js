@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { turnOf, chooseHint, starsFor, clockText, inkOn, messageFor } from '../../src/ui/logic.js';
+import { situation } from '../../src/input/geometry.js';
+import { TEAMS } from '../../src/shared/teams.js';
+import { TEXTS } from '../../src/shared/i18n.js';
+import { createAudio } from '../../src/audio/index.js';
+
+const teams = [TEAMS.blitz, TEAMS.hafen];
+const none = { pass: false, shoot: false, defend: false, save: false };
+const base = (o = {}) => ({ phase: 'play', possession: 0, shot: null, seven: null, controlled: 0, players: [{ x: 0 }], ball: { mode: 'held' }, passOptions: [{ id: 2, open: 1 }], ...o });
+
+test('UI and input agree on whose turn it is', () => {
+  const cases = [
+    [base(), 'attack'], [base({ possession: 1 }), 'defend'],
+    [base({ possession: 1, shot: { team: 1 } }), 'save'], [base({ shot: { team: 0 } }), null],
+    [base({ phase: 'seven', seven: { team: 0, ready: true } }), 'throw'], [base({ phase: 'seven', seven: { team: 0, ready: false } }), null],
+    [base({ phase: 'seven', seven: { team: 1, ready: false } }), 'ready', 'save'], [base({ phase: 'seven', seven: { team: 1 }, shot: { team: 1 } }), 'save'], [base({ phase: 'goal' }), null], [base({ phase: 'kickoff' }), null],
+  ];
+  for (const [state, want, input = want ?? 'wait'] of cases) {
+    assert.equal(turnOf(state), want);
+    assert.equal(situation(state), input);
+  }
+});
+
+test('hints appear with the situation and stop once learned', () => {
+  assert.equal(chooseHint(base(), none), 'pass');
+  assert.equal(chooseHint(base(), { ...none, pass: true }), null);
+  assert.equal(chooseHint(base({ players: [{ x: 11 }] }), { ...none, pass: true }), 'shoot');
+  assert.equal(chooseHint(base({ players: [{ x: 11 }] }), none, 6), 'shoot');
+  assert.equal(chooseHint(base({ possession: 1 }), none), 'defend');
+  assert.equal(chooseHint(base({ shot: { team: 1 } }), none), 'save');
+  assert.equal(chooseHint(base({ shot: { team: 1 } }), { ...none, save: true }), null);
+  assert.equal(chooseHint(base({ controlled: null }), none), null);
+});
+
+test('stars, clock and readable team colours', () => {
+  assert.deepEqual([starsFor([3, 1]), starsFor([2, 2]), starsFor([0, 5])], [3, 2, 1]);
+  assert.deepEqual([clockText(90), clockText(59.2), clockText(0), clockText(-1)], ['1:30', '1:00', '0:00', '0:00']);
+  assert.equal(inkOn('#ff7a1a'), '#101a42');
+  assert.equal(inkOn('#1478d4'), '#ffffff');
+});
+
+test('every message has a text', () => {
+  for (const type of ['goal', 'save', 'seven', 'suspension', 'post', 'miss', 'block', 'steal', 'intercept', 'foul', 'kickoff']) {
+    for (const team of [0, 1]) {
+      const m = messageFor({ type, team, player: team * 7 + 2 }, teams);
+      if (!m) continue;
+      assert.ok(TEXTS.de[m.key], m.key);
+      if (m.sub) assert.ok(TEXTS.de[m.sub], m.sub);
+    }
+  }
+  assert.equal(messageFor({ type: 'goal', team: 0, player: 2 }, teams).vars.name, 'Lina');
+  assert.equal(messageFor({ type: 'bounce' }, teams), null);
+});
+
+test('audio without AudioContext is silent and does not throw', () => {
+  const a = createAudio();
+  a.unlock(); a.setOn(true); a.event({ type: 'goal', team: 0 }); a.update(base()); a.pause(true); a.setOn(false);
+});

@@ -1,0 +1,9 @@
+// Shared by all modules. Units: metres and seconds. See docs/architecture.md.
+export const COURT = { halfLength: 20, halfWidth: 10 };
+export const GOAL = { halfWidth: 1.5, height: 2, depth: 1 };
+export const AREA = { radius: 6, freeThrow: 9, seven: 7, keeperLine: 4 };
+export const BALL_RADIUS = 0.1;
+export const STEP = 1 / 60;
+export const HOME = 0; // the child's team, always attacks towards +x
+export const AWAY = 1; // the computer's team, always attacks towards -x
+export const ROLES = ['GK', 'LW', 'LB', 'CB', 'RB', 'RW', 'PV'];

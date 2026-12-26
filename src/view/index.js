@@ -1,0 +1,219 @@
+// 3D view. Reads the match state, never changes it. See docs/architecture.md.
+import { isSitting } from './bench.js';
+import * as THREE from 'three';
+import { AWAY, HOME, ROLES } from '../shared/constants.js';
+import { TEAMS } from '../shared/teams.js';
+import { Builder, clamp, num } from './geo.js';
+import { B, HAND, makeFigure, makeShirtTexture } from './figure.js';
+import { animate, newMotion } from './anim.js';
+import { buildHall } from './hall.js';
+import { createRig } from './camera.js';
+import { createMarkers } from './markers.js';
+import { BALL_SIZE, createBall, createConfetti, createShadows } from './effects.js';
+
+const PICK_RADIUS = 60;
+const V = new THREE.Vector3(), V2 = new THREE.Vector3();
+
+// Shown in the menu when there is no match yet.
+function menuState() {
+  const players = [];
+  for (let i = 0; i < 14; i++) {
+    const team = i < 7 ? HOME : AWAY, q = i % 7;
+    players.push({ id: i, team, role: ROLES[q], x: team ? 4 : 0.6 - (q % 2) * 1.1, z: (q - 3) * (team ? 1.9 : 1.75), y: 0, face: -Math.PI / 2 + (q - 3) * 0.06, speed: 0, anim: q % 3 === 1 ? 'cheer' : 'idle', animT: 0, out: 0, side: 0 });
+  }
+  return { phase: 'menu', possession: HOME, controlled: null, players, ball: { x: 0.6, y: 1, z: 0, vx: 0, vy: 0, vz: 0, owner: 3, mode: 'held', target: null }, passOptions: [], shot: null, seven: null };
+}
+
+function kitOf(team, i) {
+  const c = team.colors, gk = i === 0, shirt = gk ? c.keeper : c.shirt;
+  return {
+    shirt, accent: c.accent, shorts: gk ? '#2a3040' : c.shorts, socks: gk ? c.keeper : c.shirt, keeper: gk, shoes: gk ? '#e94f64' : '#26304a',
+    number: gk ? '#16203c' : '#ffffff', numberEdge: gk ? '#ffffff' : c.shorts,
+  };
+}
+
+export function createView(canvas, { teams } = {}) {
+  const T = [0, 1].map((i) => {
+    const t = teams && teams[i];
+    return (typeof t === 'string' ? TEAMS[t] : t) || (i ? TEAMS.hafen : TEAMS.blitz);
+  });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.info.autoReset = false;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#2f3f60').convertSRGBToLinear();
+  scene.add(new THREE.HemisphereLight('#ffffff', '#c79f7a', 0.78));
+  const sun = new THREE.DirectionalLight('#fff4dd', 0.62);
+  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.002; sun.shadow.normalBias = 0.02;
+  Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 2, far: 50 });
+  scene.add(sun, sun.target);
+
+  const hall = buildHall(scene, T);
+  const kits = [];
+  for (let i = 0; i < 14; i++) { const t = T[i < 7 ? 0 : 1], kit = kitOf(t, i % 7); kit.cell = i; kit.nr = (t.players[i % 7] || {}).nr || i + 1; kits.push(kit); }
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true, map: makeShirtTexture(kits), skinning: true });
+  const stoolGeometry = new Builder().box(0.42, 0.34, 0.38, { color: '#d9a066', at: [0, 0.17, -0.06] }).build(), stoolMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const figures = kits.map((kit, i) => {
+    const f = makeFigure((T[i < 7 ? 0 : 1].players[i % 7] || {}).look || {}, kit, material);
+    const stool = new THREE.Mesh(stoolGeometry, stoolMaterial); stool.visible = false; f.mesh.add(stool);
+    scene.add(f.mesh);
+    return { ...f, stool, motion: newMotion(), x: 0, y: 0, z: 0, face: 0, vx: 0, vz: 0, ready: false, shown: false, sitting: false };
+  });
+  const shadows = createShadows(scene, 14), ball = createBall(scene), markers = createMarkers(scene), confetti = createConfetti(scene);
+  const rig = createRig();
+  const fallback = menuState();
+  const ctx = { hasBall: false, defending: false, side: 0, speed: 0, back: false, seven: false, sitting: false, keeper: false, asks: false };
+  const ballPos = new THREE.Vector3(0, 1, 0), lastBall = new THREE.Vector3(0, 1, 0), offset = new THREE.Vector3();
+  let W = 0, H = 0, quality = 'high', mode = 'match', lastOwner = null, last = null, ballStarted = false;
+
+  const where = (id) => { const f = figures[id]; return f && f.shown && !f.sitting ? f : null; };
+
+  function placePlayers(state, dt) {
+    const list = Array.isArray(state.players) ? state.players : [];
+    for (let i = 0; i < 14; i++) {
+      const f = figures[i], p = list[i];
+      f.mesh.visible = f.shown = !!p;
+      if (!p) { shadows.set(i, 0, 999, 0); f.ready = false; continue; }
+      const x = num(p.x), z = num(p.z), y = Math.max(0, num(p.y)), face = num(p.face);
+      const sitting = isSitting(p);
+      const jump = !f.ready || Math.hypot(x - f.x, z - f.z) > 2.5;
+      const k = jump ? 1 : 1 - Math.exp(-dt * 32), ox = f.x, oz = f.z;
+      f.x += (x - f.x) * k; f.z += (z - f.z) * k; f.y += (y - f.y) * (jump ? 1 : 1 - Math.exp(-dt * 45));
+      let turn = face - f.face; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+      f.face += jump ? turn : turn * (1 - Math.exp(-dt * 14));
+      if (jump) { f.vx = f.vz = 0; f.ready = true; } else if (dt > 0) {
+        const q = 1 - Math.exp(-dt * 12); f.vx += ((f.x - ox) / dt - f.vx) * q; f.vz += ((f.z - oz) / dt - f.vz) * q;
+      }
+      f.sitting = f.stool.visible = sitting;
+      ctx.sitting = sitting; ctx.keeper = i % 7 === 0;
+      ctx.hasBall = !!state.ball && state.ball.owner === i;
+      ctx.defending = state.phase !== 'menu' && state.phase !== 'halftime' && state.phase !== 'end' && state.possession !== p.team;
+      ctx.speed = sitting ? 0 : Math.min(9, Math.hypot(f.vx, f.vz));
+      ctx.back = f.vx * Math.sin(f.face) + f.vz * Math.cos(f.face) < -0.2;
+      ctx.side = Math.sign(num(p.side)) * -Math.sign(Math.sin(f.face) || 1) || 0; // world z -> left or right of the figure
+      ctx.seven = state.phase === 'seven';
+      ctx.asks = p.team === HOME && isOpen(state, i);
+      if (p.anim === 'save' && state.shot) f.motion.saveHigh = clamp(num(state.shot.y, 1) / 2, 0, 1);
+      if (ctx.hasBall && p.anim === 'dribble') f.motion.dribble = (f.motion.dribble + dt * 2.1) % 1;
+      animate(f, f.motion, p, ctx, dt);
+      f.mesh.position.set(f.x, f.y, f.z); f.mesh.rotation.y = f.face;
+      f.mesh.updateMatrixWorld(true);
+      shadows.set(i, f.x, f.z, f.y);
+    }
+    shadows.done();
+  }
+
+  function isOpen(state, id) {
+    const o = state.passOptions;
+    if (Array.isArray(o)) for (let i = 0; i < o.length; i++) if (o[i] && o[i].id === id) return num(o[i].open) > 0.55;
+    return false;
+  }
+
+  function placeBall(state, dt) {
+    const b = state.ball || fallback.ball, own = b.owner === null || b.owner === undefined ? null : figures[b.owner];
+    const owner = own && own.shown ? b.owner : null;
+    if (owner !== null) {
+      const f = own, p = state.players[owner];
+      f.bones[B.foreR].localToWorld(ballPos.copy(HAND));
+      if (p.anim === 'dribble') {
+        const u = Math.abs(2 * f.motion.dribble - 1), s = Math.sin(f.face), c = Math.cos(f.face), hand = Math.max(0.6, ballPos.y - 0.05);
+        // out of the hand, to the floor beside the right foot and back
+        ballPos.set(f.x + s * 0.5 - c * 0.36, BALL_SIZE + (hand - BALL_SIZE) * Math.pow(u, 0.75) + f.y, f.z + c * 0.5 + s * 0.36);
+      }
+    } else ballPos.set(num(b.x), Math.max(BALL_SIZE, num(b.y, 1)), num(b.z));
+    // hand-over between hand and free flight without a visible jump
+    if (owner !== lastOwner) { offset.copy(lastBall).sub(ballPos); if (offset.length() > 2.2 || !ballStarted) offset.set(0, 0, 0); lastOwner = owner; }
+    offset.multiplyScalar(Math.exp(-dt * 16));
+    ballPos.add(offset); ballStarted = true;
+    ball.update(ballPos, dt > 0 ? (ballPos.x - lastBall.x) / dt : 0, dt > 0 ? (ballPos.z - lastBall.z) / dt : 0, owner !== null ? 'held' : b.mode, dt);
+    lastBall.copy(ballPos);
+  }
+
+  function applyQuality() {
+    const high = quality === 'high';
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, high ? 2 : 1.25));
+    renderer.shadowMap.enabled = high; sun.castShadow = high; shadows.strength(high ? 0.3 : 0.55);
+    scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+    if (W) renderer.setSize(W, H, true);
+  }
+
+  const view = {
+    render(state, dt) {
+      dt = clamp(num(dt, 1 / 60), 0, 0.1);
+      const s = mode === 'match' && state && Array.isArray(state.players) && state.players.length ? state : fallback; // the menu has its own line-up
+      last = s;
+      placePlayers(s, dt);
+      placeBall(s, dt);
+      rig.update(s === fallback ? null : s, dt);
+      markers.update(mode === 'match' && s !== fallback ? s : null, where, dt);
+      hall.update(dt, s.phase === 'goal' || s.phase === 'end' ? 0.8 : mode === 'menu' ? 0.3 : s.shot || s.phase === 'seven' ? 0.35 : 0.08, rig.cam.position.y);
+      confetti.update(dt);
+      const lx = Math.round(rig.focus.x / 2) * 2;
+      sun.target.position.set(lx, 0, 0); sun.position.set(lx - 7, 22, -6);
+      renderer.info.reset();
+      renderer.render(scene, rig.cam);
+    },
+
+    event(ev) {
+      if (!ev) return;
+      const shot = last && last.shot, b = lastBall;
+      switch (ev.type) {
+        case 'goal': {
+          const home = ev.team !== AWAY, side = home ? 1 : -1;
+          hall.goals[home ? 1 : 0].hit(shot ? shot.y : b.y, shot ? shot.z : b.z);
+          const c = T[home ? 0 : 1].colors;
+          confetti.burst(side * 19.4, 0, home ? [c.shirt, '#ffffff', '#ffe11a', '#ff4f8b', '#35d0ff'] : [c.shirt, '#ffffff', c.keeper]);
+          hall.crowd.cheer(home ? 1 : 0.6); rig.shake(home ? 0.8 : 0.5);
+          break;
+        }
+        case 'save': hall.crowd.cheer(0.8); rig.shake(0.55); break;
+        case 'post': rig.shake(0.7); hall.crowd.cheer(0.4); break;
+        case 'block': case 'steal': case 'intercept': hall.crowd.cheer(0.5); break;
+        case 'suspension': case 'foul': rig.shake(0.3); break;
+        case 'end': confetti.burst(clamp(rig.focus.x, -17, 17) + 2, 0, ['#ffe11a', '#ff4f8b', '#35d0ff', '#ffffff', '#25e06b']); hall.crowd.cheer(1); break;
+        default:
+      }
+    },
+
+    resize(width, height) {
+      W = Math.max(1, Math.round(num(width, 844))); H = Math.max(1, Math.round(num(height, 390)));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'high' ? 2 : 1.25));
+      renderer.setSize(W, H, true); rig.resize(W, H);
+    },
+
+    project(x, y, z) {
+      V.set(x, y, z).applyMatrix4(rig.cam.matrixWorldInverse);
+      if (V.z > -0.05) V.z = -0.05; // behind the camera: far outside, but still a number
+      V.applyMatrix4(rig.cam.projectionMatrix);
+      return { sx: (V.x + 1) / 2 * W, sy: (1 - V.y) / 2 * H };
+    },
+
+    pick(sx, sy, { team, exclude } = {}) {
+      let best = null, bestD = PICK_RADIUS;
+      if (!last) return null;
+      for (let i = 0; i < 14; i++) {
+        const f = where(i);
+        if (!f || num(last.players[i].out) > 0 || (team !== undefined && team !== null && last.players[i].team !== team)) continue;
+        if (Array.isArray(exclude) ? exclude.includes(i) : exclude === i) continue;
+        // distance to the line from the feet to the head
+        V2.set(f.x, f.y + 0.05, f.z).project(rig.cam); if (V2.z > 1) continue;
+        const ax = (V2.x + 1) / 2 * W, ay = (1 - V2.y) / 2 * H;
+        V2.set(f.x, f.y + 1.75, f.z).project(rig.cam);
+        const bx = (V2.x + 1) / 2 * W - ax, by = (1 - V2.y) / 2 * H - ay;
+        const u = clamp(((sx - ax) * bx + (sy - ay) * by) / (bx * bx + by * by || 1), 0, 1);
+        const d = Math.hypot(sx - ax - bx * u, sy - ay - by * u);
+        if (d < bestD) { bestD = d; best = i; }
+      }
+      return best;
+    },
+
+    setMode(m) { mode = m === 'menu' ? 'menu' : 'match'; rig.setMode(mode); },
+    setQuality(q) { const n = q === 'low' ? 'low' : 'high'; if (n !== quality) { quality = n; applyQuality(); } },
+    stats() { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },
+  };
+  applyQuality();
+  view.resize(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight);
+  rig.update(null, 0);
+  return view;
+}
