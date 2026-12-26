@@ -152,7 +152,7 @@ function releaseShot(m, w) {
   } else {
     z = clamp(w.z, -1, 1) * GOAL.halfWidth * 0.88;
     y = 0.25 + clamp(w.h, 0, 1) * 1.45;
-    if (rng.chance(diff.awayOff)) z = Math.sign(z || 1) * rng.range(1.5, 2);
+    if (rng.chance(diff.awayOff + diff.pressureMiss * pressure)) z = Math.sign(z || 1) * rng.range(1.5, 2);
   }
   y = Math.max(y, BALL_RADIUS + 0.03);
   if (Math.abs(z) > 1.58 || y > 2.08) result = 'miss';

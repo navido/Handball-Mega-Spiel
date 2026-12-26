@@ -21,18 +21,20 @@ export const DIFFICULTY = {
     tackleSteal: 0.3,
     steal: 0.12, // HOME tackle by command
     tapBlock: 0.5, // HOME block by command
+    clearWait: 0.9, // seconds an AWAY player with a free way holds the ball before the shot
+    pressureMiss: 0.15, // more AWAY misses with a HOME defender close to the shooter
   },
   normal: {
     slowmo: 0.42, awayShotSpeed: 15, awayOff: 0.04, autoSave: 0.14, goodSave: 0.76,
     saveReach: 0.5, sameSide: true, saveHeight: 0.75, keeperCorner: 0.27, keeperCentre: 0.93,
     aimNoise: 0.03, wall: 1.15, intercept: 0.5, defSpeed: 4, cover: 0.55, stepOut: 8.1,
-    tackleRate: 0.48, tackleSteal: 0.32, steal: 0.13, tapBlock: 0.46,
+    tackleRate: 0.48, tackleSteal: 0.32, steal: 0.13, tapBlock: 0.46, clearWait: 0.75, pressureMiss: 0.1,
   },
   hard: {
     slowmo: 0.5, awayShotSpeed: 16.5, awayOff: 0.03, autoSave: 0.13, goodSave: 0.8,
     saveReach: 0.6, sameSide: false, saveHeight: 0.6, keeperCorner: 0.27, keeperCentre: 0.95,
     aimNoise: 0.045, wall: 1.4, intercept: 0.65, defSpeed: 4.7, cover: 0.7, stepOut: 8.7,
-    tackleRate: 0.52, tackleSteal: 0.38, steal: 0.12, tapBlock: 0.42,
+    tackleRate: 0.52, tackleSteal: 0.38, steal: 0.12, tapBlock: 0.42, clearWait: 0.4, pressureMiss: 0,
   },
 };
 
