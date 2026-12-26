@@ -1,0 +1,134 @@
+// The camera always looks towards +x. Its angle is fixed per situation, and the position follows from
+// "all important points must be inside the picture". That can be solved directly, without searching.
+import * as THREE from 'three';
+import { AWAY, GOAL, HOME } from '../shared/constants.js';
+import { clamp, num, smooth } from './geo.js';
+
+const TOP_PX = 54, BOTTOM_PX = 14, SIDE_PX = 22; // free for HUD and rings
+const FOV = 38;
+
+export function createRig() {
+  const cam = new THREE.PerspectiveCamera(FOV, 2, 0.3, 140);
+  let W = 844, H = 390, tx = 1, tTop = 1, tBot = 1;
+  // current and target: x, y, z, pitch, yaw + velocities
+  const cur = new Float64Array(5), goal = new Float64Array(5), vel = new Float64Array(5);
+  let first = true, mode = 'match', situation = '', soft = 0, menuT = 0, shake = 0, shakeT = 0;
+  const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const focus = new THREE.Vector3();
+
+  let sp = 0, cp = 1, aT = 0, aB = 0, aL = 0, aR = 0;
+  const start = (pitch) => { goal[3] = pitch; sp = Math.sin(pitch); cp = Math.cos(pitch); aT = aB = aL = aR = -1e9; };
+  const see = (x, y, z) => {
+    const f = x * cp - y * sp, u = x * sp + y * cp;
+    aT = Math.max(aT, u - tTop * f); aB = Math.max(aB, -u - tBot * f);
+    aR = Math.max(aR, z - tx * f); aL = Math.max(aL, -z - tx * f);
+  };
+  const person = (p, pad) => { const x = num(p.x), z = num(p.z); see(x, 0, z - pad); see(x, 0, z + pad); see(x, 2.05, z); };
+  // bias 0 = content at the bottom, 1 = at the top; wishZ = preferred side position
+  const solve = (bias, wishZ) => {
+    const f = Math.min(-(aT + aB) / (tTop + tBot), -(aR + aL) / (2 * tx));
+    const uHigh = -aB - tBot * f, uLow = aT + tTop * f; // allowed range of the camera height axis
+    const u = uLow + (uHigh - uLow) * (1 - bias);
+    const zMin = aR + tx * f, zMax = -aL - tx * f;
+    goal[0] = f * cp + u * sp; goal[1] = Math.max(1.5, -f * sp + u * cp);
+    goal[2] = zMin > zMax ? (zMin + zMax) / 2 : clamp(wishZ, zMin, zMax);
+    goal[4] = 0;
+  };
+
+  let bx = 0, bz = 0;
+  // Position of the ball, or of its owner while it is held.
+  const readBall = (state) => {
+    const b = state.ball, c = (b && num(b.owner, -1) >= 0 && state.players[b.owner]) || b;
+    bx = clamp(num(c && c.x), -20, 20); bz = clamp(num(c && c.z), -10, 10);
+  };
+
+  function attack(state) {
+    readBall(state);
+    let minX = Math.min(bx, 11);
+    for (const p of state.players) if (p && p.team === HOME && p.role !== 'GK' && !(p.out > 0) && num(p.x) > Math.min(bx, 12) - 5) minX = Math.min(minX, num(p.x));
+    // far away from the goal: look flatter, so the player stays large
+    start(0.56 - 0.26 * smooth(9, -8, minX));
+    see(20, GOAL.height + 0.25, -GOAL.halfWidth - 0.4); see(20, GOAL.height + 0.25, GOAL.halfWidth + 0.4);
+    see(bx - 0.75, 0, bz - 0.9); see(bx - 0.75, 0, bz + 0.9); see(bx, 2.2, bz);
+    for (const p of state.players) if (p && p.team === HOME && p.role !== 'GK' && !(p.out > 0) && num(p.x) > Math.min(bx, 12) - 5) person(p, 1.1);
+    solve(0.5, bz * 0.35);
+    focus.set((minX + 18) / 2, 0, bz * 0.3);
+  }
+
+  function defence(state) {
+    readBall(state);
+    // while the ball is still far away the camera stays closer to it and slides back to the own goal with the play
+    const gx = Math.max(-20, bx - 16), away = smooth(-9, 2, bx);
+    start(0.5 - 0.1 * away);
+    see(bx, 2.3, bz); see(bx, 0, bz - 1); see(bx, 0, bz + 1);
+    // own goal with keeper in the lower part
+    for (const s of [-1, 1]) { see(gx - 0.25, 0, s * 2.1); see(gx, 2.2, s * 2.1); }
+    for (const p of state.players) if (p && p.team === AWAY && p.role !== 'GK' && !(p.out > 0) && num(p.x) < -5) person(p, 0.5);
+    see(gx + 11, 2.1, 0);
+    solve(0.1, bz * 0.1);
+    focus.set(gx + 6 + away * 4, 0, 0);
+  }
+
+  function seven(state, side) {
+    start(side > 0 ? 0.54 : 0.34);
+    const g = side * 20, id = state.seven ? state.seven.shooter : null, p = id === null || id === undefined ? null : state.players[id] || null;
+    for (const s of [-1, 1]) { see(g - (side < 0 ? 0.25 : 0), 0, s * 2.1); see(g, 2.35, s * (side > 0 ? 3.4 : 2.1)); }
+    if (p) { person(p, 1.2); see(num(p.x) - 0.8, 0, num(p.z)); } else { see(side * 13, 0, 0); see(side * 13, 2.1, 0); }
+    solve(side > 0 ? 0.5 : 0.1, 0);
+    focus.set(side * 15, 0, 0);
+  }
+
+  function menu(dt) {
+    menuT += dt * (calm ? 0.25 : 1);
+    const a = menuT * 0.13;
+    goal[0] = -9 + Math.sin(a) * 5; goal[1] = 3.4 + Math.sin(a * 1.7) * 1.1; goal[2] = Math.sin(a * 1.3 + 0.4) * 4.5;
+    goal[3] = 0.16 + Math.sin(a * 1.7) * 0.05; goal[4] = -Math.atan2(goal[2], 16) * 0.9;
+    focus.set(1, 0, 0);
+  }
+
+  function choose(state) {
+    // keep the side after a goal or whistle until the next attack starts
+    if (state.phase === 'seven' && state.seven) return state.seven.team === AWAY ? 'sevenDefence' : 'sevenAttack';
+    if (state.shot && state.shot.team === AWAY) return situation === 'sevenDefence' ? situation : 'defence';
+    if (state.shot && state.shot.team === HOME) return situation === 'sevenAttack' ? situation : 'attack';
+    if ((state.phase === 'goal' || state.phase === 'halftime' || state.phase === 'end') && situation && situation !== 'menu') return situation;
+    return state.possession === AWAY ? 'defence' : 'attack';
+  }
+
+  return {
+    cam, focus,
+    get side() { return situation; },
+    setMode(m) { if (m !== mode) { mode = m; first = true; situation = ''; } },
+    shake(v) { if (!calm) shake = Math.max(shake, v); },
+    resize(w, h) {
+      W = w; H = h;
+      const t = Math.tan(FOV * Math.PI / 360);
+      cam.aspect = W / H; cam.updateProjectionMatrix();
+      tTop = t * (1 - 2 * TOP_PX / H); tBot = t * (1 - 2 * BOTTOM_PX / H); tx = t * (W / H) * (1 - 2 * SIDE_PX / W);
+      first = true;
+    },
+    update(state, dt) {
+      const s = mode === 'menu' || !state ? 'menu' : choose(state);
+      if (s !== situation) { situation = s; soft = 1; }
+      if (s === 'menu') menu(dt);
+      else if (s === 'defence') defence(state);
+      else if (s === 'attack') attack(state);
+      else seven(state, s === 'sevenDefence' ? -1 : 1);
+      soft = Math.max(0, soft - dt * 0.45);
+      if (first) { cur.set(goal); vel.fill(0); first = false; soft = 0; } else {
+        // critically damped spring: no overshoot, no sudden moves
+        const time = 0.36 + soft * 0.4, w = 2 / time, k = w * dt, e = 1 / (1 + k + 0.48 * k * k + 0.235 * k * k * k);
+        for (let i = 0; i < 5; i++) {
+          const d = cur[i] - goal[i], q = (vel[i] + w * d) * dt;
+          vel[i] = (vel[i] - w * q) * e; cur[i] = goal[i] + (d + q) * e;
+        }
+      }
+      shakeT += dt; shake = Math.max(0, shake - dt * 1.6);
+      const j = shake * shake * 0.22;
+      cam.position.set(cur[0], cur[1] + Math.sin(shakeT * 47) * j, cur[2] + Math.sin(shakeT * 39 + 1) * j);
+      cam.rotation.order = 'YXZ';
+      cam.rotation.set(-cur[3], -Math.PI / 2 - cur[4], 0);
+      cam.updateMatrixWorld();
+    },
+  };
+}

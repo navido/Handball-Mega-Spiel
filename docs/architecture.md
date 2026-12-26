@@ -1,0 +1,105 @@
+# Architecture
+
+ES modules, bundled by `build.mjs` into one `dist/index.html`. The parts talk only through this contract.
+
+    input --commands--> sim --state, events--> view, ui, audio
+
+`src/main.js` owns the loop and connects the parts. No part imports another part. All may import `src/shared/`.
+
+## Space
+
+- x: along the court, -20 to 20. z: across, -10 to 10. y: up. Goals at x = -20 and x = 20.
+- HOME (team 0, the child) always attacks +x. AWAY (team 1) always attacks -x. No change of sides.
+- The camera always looks towards +x. So **screen right is +z**. It slides along x with the play:
+  - attack: behind the attackers, opponent goal at the top of the screen.
+  - defence: behind the own goal. Shots fly towards the viewer.
+
+## Sim: `src/sim/index.js`
+
+Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands give the same match.
+
+    createMatch({ seed, difficulty: 'easy'|'normal'|'hard', teams: [home, away], halfSeconds: 90 }) -> match
+    match.state            // read-only for others, same object every step
+    match.step(dt)         // main calls it with STEP (1/60); main already applied state.slowmo
+    match.command(cmd)     // returns true if accepted
+    match.drainEvents()    // returns and clears the events since the last call
+
+### State
+
+    phase: 'kickoff' | 'play' | 'seven' | 'goal' | 'halftime' | 'end'
+    phaseT                 // seconds in this phase
+    half: 1|2, clock       // clock = seconds left in this half, runs only in 'play' and 'seven'
+    score: [n, n], possession: 0|1
+    slowmo                 // 1 = normal, smaller while an opponent shot flies, so a child can react
+    controlled             // id of the ball carrier (attack) or the active defender (defence), or null
+    players[14]            // index = id. 0-6 HOME, 7-13 AWAY, each in ROLES order (0 and 7 = GK)
+      { id, team, role, nr, name, x, z, y, face, speed, anim, animT, out, side }
+      // y = jump height of the feet; face = rotation about y, 0 looks to +z, PI/2 looks to +x
+      // anim: 'idle'|'run'|'dribble'|'pass'|'shoot'|'jumpshot'|'block'|'tackle'|'save'|'cheer'|'sad'
+      // animT = seconds since anim started; side = -1|0|1, direction of a save/block in z
+      // out = seconds of suspension left. The player first runs to the side line and sits there at z = 11.
+    ball { x, y, z, vx, vy, vz, owner, mode: 'held'|'pass'|'shot'|'loose', target }
+      // owner = player id or null; target = receiver id during a pass
+    passOptions: [{ id, open }]  // HOME attack only; open 0..1, 1 = safe
+    shot: null | { team, y, z, t, eta }  // where (goal plane) and when the current shot arrives. t = seconds since release, eta = seconds left
+    seven: null | { team, shooter, ready }  // seven-metre throw; ready = shooter may throw
+    stats: [{ shots, goals, saves, steals }, {…}]
+
+### Commands
+
+    { type: 'pass', to: id }                 // HOME has the ball
+    { type: 'shoot', z: -1..1, h: 0..1 }     // aim: -1/1 = left/right post, 0/1 = floor/crossbar. Also for a seven-metre throw
+    { type: 'defend', target: id | null }    // AWAY has the ball. Tap an opponent: the nearest defender tackles or blocks. null = ball carrier
+    { type: 'save', z: -1..1, h: 0..1 }      // AWAY shot is in the air, or their seven-metre throw is near
+    { type: 'resume' }                       // leaves 'halftime'
+
+### Events
+
+    { type, team?, player?, ... }
+    'whistle', 'kickoff', 'pass', 'catch', 'intercept' , 'steal', 'shot', 'save', 'post', 'miss', 'block',
+    'goal' {team, player, score}, 'foul' {team, player}, 'suspension' {team, player}, 'seven' {team},
+    'halftime', 'end' {score}, 'bounce' {player? = dribble}
+
+Fouls, seven-metre throws and the end of a half also send 'whistle'.
+
+## View: `src/view/index.js`
+
+    createView(canvas, { teams }) -> view
+    view.render(state, dt)               // draws one frame. dt = real seconds. Handles all smoothing
+    view.event(ev)                       // confetti, net movement, shake
+    view.resize(width, height)
+    view.project(x, y, z) -> { sx, sy }  // CSS pixels in the canvas
+    view.pick(sx, sy, { team, exclude }) -> id | null   // generous: nearest player within about 60 px
+    view.setMode('menu' | 'match')       // menu = slow camera flight through the hall
+    view.setQuality('low' | 'high')
+    view.stats() -> { calls, triangles }
+
+## Input: `src/input/index.js`
+
+    createInput(element, { view, getState, onCommand, onHint }) -> { setEnabled(bool), destroy() }
+
+Tap and swipe only. What they mean depends on the state:
+
+| State | Tap | Swipe |
+|---|---|---|
+| HOME has the ball | pass to the tapped player | shoot |
+| AWAY has the ball | tackle or block | - |
+| AWAY shot in the air or AWAY seven | - | save in this direction, also just before the shot |
+| HOME seven, ready | - | throw |
+
+## UI: `src/ui/index.js`
+
+    createUI(root, { teams, settings, onStart({difficulty}), onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings(settings), project }) -> ui
+    ui.showMenu() / ui.showMatch() / ui.showPause() / ui.showHalftime(state) / ui.showEnd(state)
+    ui.update(state)          // every frame; only touch the DOM when a value changed
+    ui.event(ev)              // short messages such as "TOR!"
+    ui.hint(kind, ok)         // input reports a gesture, so the finger hints know what the child has learned
+    ui.setLanguage('de'|'en')
+
+`settings` = `{ sound: bool, language: 'de'|'en', difficulty }`. `main.js` stores them. Texts live in `src/shared/i18n.js`: `t(key, vars)`, `setLanguage(lang)`, `getLanguage()`.
+
+## Audio: `src/audio/index.js`
+
+    createAudio() -> { unlock(), setOn(bool), event(ev), update(state), pause(bool) }
+
+Web Audio only, no files.

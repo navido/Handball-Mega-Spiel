@@ -1,0 +1,254 @@
+// Menu, HUD, messages, hints and result screens. Plain DOM. See docs/architecture.md, "UI".
+//
+// Additions to the contract, both optional:
+//   createUI(root, { project })  view.project, so that the hint finger points at real players
+//   ui.hint(kind, ok)            from createInput's onHint
+import { t, setLanguage, getLanguage } from '../shared/i18n.js';
+import { CSS } from './css.js';
+import { ICONS } from './icons.js';
+import { turnOf, chooseHint, resultOf, starsFor, clockText, inkOn, messageFor } from './logic.js';
+import { createHints } from './hints.js';
+
+export function createUI(root, options) {
+  const { teams, onStart, onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings, project } = options;
+  const doc = root.ownerDocument, win = doc.defaultView;
+  const settings = { sound: true, difficulty: 'easy', language: getLanguage(), ...options.settings };
+  if (!settings.language) settings.language = getLanguage();
+
+  if (!doc.getElementById('hms-css')) {
+    const style = doc.createElement('style');
+    style.id = 'hms-css'; style.textContent = CSS;
+    doc.head.appendChild(style);
+  }
+
+  // data-t: text key, data-l: aria-label key. applyTexts() fills them in the current language.
+  const btn = (act, cls, icon, key, labelOnly) =>
+    `<button type="button" class="${cls}" data-act="${act}" ${labelOnly ? `data-l="${key}"` : ''}>${ICONS[icon]}${labelOnly ? '' : `<span data-t="${key}"></span>`}</button>`;
+  const shirt = (i) => ICONS.shirt.replace('<svg', `<svg style="--shirt:${teams[i].colors.shirt}"`);
+  const stars = (n) => [1, 2, 3].map((i) => ICONS.star.replace('<svg', `<svg class="${i <= n ? 'on' : ''}"`)).join('');
+  const result = `<div class="hms-res">${shirt(0)}<span>${teams[0].short}</span><b data-r="score"></b><span>${teams[1].short}</span>${shirt(1)}</div>`;
+  const colour = (i) => `--c:${teams[i].colors.shirt};--ink:${inkOn(teams[i].colors.shirt)}`;
+
+  const ui = doc.createElement('div');
+  ui.className = 'hms guard';
+  ui.dataset.ui = '';
+  ui.style.cssText = `--home:${teams[0].colors.shirt};--homeInk:${inkOn(teams[0].colors.shirt)}`;
+  ui.innerHTML = `
+<div class="hms-hud" data-screen="match" hidden>
+  <div class="hms-glow"></div>
+  <div class="hms-hint" aria-hidden="true" hidden><div class="hms-spot"><div class="ring"></div><div class="trail"></div><div class="hand">${ICONS.hand}</div></div><p></p></div>
+  <div class="hms-turn" hidden></div>
+  <div class="hms-bar" role="img"><div class="tm" style="${colour(0)}">${teams[0].short}</div><div class="sc" data-r="s0">0</div>
+    <div class="ck"><b data-r="clock">0:00</b><small data-r="half"></small></div>
+    <div class="sc" data-r="s1">0</div><div class="tm" style="${colour(1)}">${teams[1].short}</div></div>
+  ${btn('pause', 'hms-pause', 'pause', 'hud.pause', true)}
+  <div class="hms-out h" style="${colour(0)}"></div><div class="hms-out a" style="${colour(1)}"></div>
+  <div class="hms-msg" hidden><b class="ink"></b><span class="ink"></span></div>
+</div>
+<div class="hms-screen hms-menu" data-screen="menu" hidden>
+  <h1 class="hms-title ink"><span data-t="title.a"></span><span data-t="title.b"></span></h1>
+  <div class="hms-versus ink">${shirt(0)}${teams[0].name}<i>–</i>${shirt(1)}${teams[1].name}</div>
+  ${btn('play', 'go', 'play', 'menu.play')}
+  <div class="hms-seg hms-diff" role="radiogroup" data-l="menu.difficulty">${['easy', 'normal', 'hard'].map((d, i) =>
+    `<button type="button" role="radio" data-act="difficulty" data-v="${d}"><span class="st">${stars(i + 1)}</span><span data-t="difficulty.${d}"></span></button>`).join('')}</div>
+  <div class="hms-corner"><button type="button" class="round" data-act="sound"></button>
+    <div class="hms-seg" role="radiogroup" data-l="language.label">${['de', 'en'].map((l) =>
+    `<button type="button" role="radio" data-act="language" data-v="${l}" aria-label="${l === 'de' ? 'Deutsch' : 'English'}">${l.toUpperCase()}</button>`).join('')}</div></div>
+</div>
+<div class="hms-screen hms-over" data-screen="pause" role="dialog" aria-modal="true" data-l="pause.title" hidden><div class="hms-card">
+  <h2 data-t="pause.title"></h2>${btn('resume', 'go', 'play', 'pause.resume')}
+  <div class="hms-row">${btn('restart', 'side', 'again', 'pause.restart')}${btn('quit', 'side', 'home', 'common.menu')}<button type="button" class="side round" data-act="sound"></button></div>
+</div></div>
+<div class="hms-screen hms-over" data-screen="halftime" role="dialog" aria-modal="true" data-l="half.title" hidden><div class="hms-card">
+  <h2 data-t="half.title"></h2>${result}<p data-r="text"></p>${btn('halftime', 'go', 'play', 'half.next')}
+</div></div>
+<div class="hms-screen hms-over" data-screen="end" role="dialog" aria-modal="true" hidden><div class="hms-card">
+  <div class="hms-stars" role="img" data-r="stars"></div><h2 data-r="title"></h2>${result}
+  <div class="hms-stats" data-r="stats"></div><p data-r="text"></p>
+  <div class="hms-row">${btn('restart', 'go', 'again', 'end.again')}${btn('quit', 'side', 'home', 'common.menu')}</div>
+</div></div>
+<div class="hms-rotate" role="alert">${ICONS.phone}<span data-t="rotate.text"></span></div>
+<div class="hms-live" aria-live="polite"></div>`;
+  root.appendChild(ui);
+
+  const $ = (sel, from = ui) => from.querySelector(sel);
+  const screens = Object.fromEntries([...ui.querySelectorAll('[data-screen]')].map((n) => [n.dataset.screen, n]));
+  const ref = (screen, name) => $(`[data-r="${name}"]`, screens[screen]);
+  const hud = {
+    bar: $('.hms-bar'), s0: ref('match', 's0'), s1: ref('match', 's1'), clock: ref('match', 'clock'), half: ref('match', 'half'),
+    ck: $('.hms-bar .ck'), turn: $('.hms-turn'), glow: $('.hms-glow'), out: [$('.hms-out.h'), $('.hms-out.a')], msg: $('.hms-msg'), live: $('.hms-live'),
+  };
+  const hints = createHints($('.hms-hint'), { project, win });
+  let screen = null, shown = {}, lastState = null, message = null, messageTimer = 0, guardTimer = 0;
+
+  // Runs fn only when the value for this key changed.
+  function changed(key, value, fn) { if (shown[key] !== value) { shown[key] = value; fn(value); } }
+
+  function applyTexts() {
+    doc.documentElement.lang = getLanguage();
+    for (const n of ui.querySelectorAll('[data-t]')) n.textContent = t(n.dataset.t);
+    for (const n of ui.querySelectorAll('[data-l]')) n.setAttribute('aria-label', t(n.dataset.l));
+    applySettings();
+    shown = {};
+    message = null; hud.msg.hidden = true;
+    hints.refresh();
+    if (lastState) {
+      if (screen === 'match') api.update(lastState);
+      if (screen === 'halftime') fillHalftime(lastState);
+      if (screen === 'end') fillEnd(lastState);
+    }
+  }
+  function applySettings() {
+    for (const b of ui.querySelectorAll('[data-act="sound"]')) {
+      b.innerHTML = settings.sound ? ICONS.sound : ICONS.mute;
+      b.setAttribute('aria-label', t(settings.sound ? 'sound.on' : 'sound.off'));
+      b.setAttribute('aria-pressed', String(settings.sound));
+    }
+    for (const [act, value] of [['difficulty', settings.difficulty], ['language', getLanguage()]]) {
+      for (const b of ui.querySelectorAll(`[data-act="${act}"]`)) {
+        b.setAttribute('aria-checked', String(b.dataset.v === value));
+        b.tabIndex = b.dataset.v === value ? 0 : -1;
+      }
+    }
+  }
+
+  function show(name) {
+    screen = name;
+    // the match HUD stays visible behind the pause card
+    for (const [k, n] of Object.entries(screens)) n.hidden = !(k === name || (k === 'match' && name === 'pause'));
+    screens.match.inert = name !== 'match';
+    if (name !== 'match') { hints.hide(); clearMessage(); hud.glow.classList.remove('on'); hud.turn.hidden = true; shown.turn = undefined; }
+    // A child who still swipes when a card appears must not press a button by accident.
+    clearTimeout(guardTimer);
+    ui.classList.toggle('guard', name !== 'match');
+    guardTimer = setTimeout(() => ui.classList.remove('guard'), name === 'menu' ? 150 : 500);
+    if (name !== 'match') $('.go', screens[name]).focus({ preventScroll: true });
+    else if (ui.contains(doc.activeElement)) doc.activeElement.blur();
+  }
+
+  function clearMessage() { clearTimeout(messageTimer); message = null; hud.msg.hidden = true; }
+  function showMessage(m) {
+    const now = Date.now();
+    if (message && m.prio < message.prio && now < message.until) return;
+    clearTimeout(messageTimer);
+    message = { prio: m.prio, until: now + m.ms };
+    const [b, sub] = hud.msg.children;
+    b.textContent = t(m.key, m.vars);
+    sub.textContent = m.sub ? t(m.sub, m.vars) : '';
+    hud.live.textContent = `${b.textContent} ${sub.textContent}`;
+    hud.msg.className = `hms-msg ${m.kind}`;
+    hud.msg.hidden = false;
+    void hud.msg.offsetWidth; // restart the animation
+    hud.msg.classList.add('pop');
+    messageTimer = setTimeout(clearMessage, m.ms);
+  }
+
+  const scoreText = (s) => `${s[0]} : ${s[1]}`;
+  function fillHalftime(state) {
+    ref('halftime', 'score').textContent = scoreText(state.score);
+    ref('halftime', 'text').textContent = t({ win: 'half.lead', draw: 'half.draw', loss: 'half.behind' }[resultOf(state.score)]);
+  }
+  function fillEnd(state) {
+    const r = resultOf(state.score), n = starsFor(state.score), mine = state.stats?.[0] || {};
+    ref('end', 'stars').innerHTML = stars(n);
+    ref('end', 'stars').setAttribute('aria-label', t('end.stars', { n }));
+    ref('end', 'title').textContent = t(`end.${r}`);
+    screens.end.setAttribute('aria-label', t(`end.${r}`));
+    ref('end', 'text').textContent = t(`end.${r}Sub`);
+    ref('end', 'score').textContent = scoreText(state.score);
+    ref('end', 'stats').innerHTML = [['save', 'saves'], ['ball', 'steals']]
+      .filter(([, k]) => mine[k] > 0) // a zero would only discourage
+      .map(([icon, k]) => `<div>${ICONS[icon]}<b>${Number(mine[k])}</b>${t(`stat.${k}`)}</div>`).join('');
+  }
+
+  function updateOut(state, team) {
+    const out = state.players.filter((p) => p.team === team && p.out > 0);
+    changed(`out${team}`, out.map((p) => `${p.id}:${Math.ceil(p.out)}`).join(), () => {
+      hud.out[team].replaceChildren(...out.map((p) => {
+        const d = doc.createElement('div'), s = Math.ceil(p.out);
+        d.setAttribute('role', 'img');
+        d.setAttribute('aria-label', t('hud.out', { name: teams[team].players[p.id % 7].name, s }));
+        d.innerHTML = `<b>${Number(p.nr)}</b>${teams[team].players[p.id % 7].name}<span>${s}</span>`;
+        return d;
+      }));
+    });
+  }
+
+  const set = (patch) => { Object.assign(settings, patch); applySettings(); onSettings?.({ ...settings }); };
+  const actions = {
+    play: () => onStart?.({ difficulty: settings.difficulty }),
+    pause: () => onPause?.(),
+    resume: () => onResume?.(),
+    restart: () => onRestart?.(),
+    quit: () => onQuit?.(),
+    halftime: () => onHalftimeDone?.(),
+    sound: () => set({ sound: !settings.sound }),
+    difficulty: (v) => set({ difficulty: v }),
+    language: (v) => { api.setLanguage(v); set({ language: v }); },
+  };
+  ui.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-act]');
+    if (!b) return;
+    // one press = one action, also for a double tap on a button that opens another screen
+    if (screen !== 'match' && ui.classList.contains('guard') && e.detail > 0) return;
+    actions[b.dataset.act](b.dataset.v);
+  });
+  ui.addEventListener('keydown', (e) => { // arrow keys inside a radio group
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    const b = e.target.closest?.('[role=radio]');
+    if (!step || !b) return;
+    e.preventDefault();
+    const all = [...b.parentNode.children], next = all[(all.indexOf(b) + step + all.length) % all.length];
+    next.focus(); next.click();
+  });
+  ui.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // Turning the phone upright covers the field, so the match has to stop.
+  const upright = win.matchMedia('(orientation:portrait) and (max-width:600px)');
+  const onUpright = () => { if (upright.matches && screen === 'match') onPause?.(); };
+  if (upright.addEventListener) upright.addEventListener('change', onUpright); else upright.addListener?.(onUpright);
+
+  const api = {
+    showMenu() { lastState = null; show('menu'); },
+    showMatch() { show('match'); if (upright.matches) onUpright(); },
+    showPause() { show('pause'); },
+    showHalftime(state) { lastState = state; fillHalftime(state); show('halftime'); },
+    showEnd(state) { lastState = state; fillEnd(state); show('end'); },
+
+    update(state) {
+      lastState = state;
+      if (screen !== 'match' && screen !== 'pause') return;
+      const clock = clockText(state.clock);
+      changed('s0', state.score[0], (v) => { hud.s0.textContent = v; });
+      changed('s1', state.score[1], (v) => { hud.s1.textContent = v; });
+      changed('clock', clock, (v) => { hud.clock.textContent = v; });
+      changed('late', state.clock <= 10, (v) => hud.ck.classList.toggle('late', v));
+      changed('half', state.half, (n) => { hud.half.textContent = t('hud.halfShort', { n }); });
+      changed('label', scoreText(state.score) + state.half, () => hud.bar.setAttribute('aria-label',
+        `${t('hud.score', { home: teams[0].name, a: state.score[0], away: teams[1].name, b: state.score[1] })}. ${t('hud.half', { n: state.half })}`));
+      updateOut(state, 0); updateOut(state, 1);
+      if (screen !== 'match') return;
+      const turn = turnOf(state);
+      changed('turn', turn, () => {
+        hud.turn.hidden = !turn;
+        hud.glow.classList.toggle('on', turn === 'save');
+        if (!turn) return;
+        hud.turn.className = `hms-turn ${turn}`;
+        hud.turn.innerHTML = `${ICONS[{ throw: 'ball', ready: 'save' }[turn] || turn]}<span>${t(`turn.${turn}`)}</span>`;
+      });
+      hints.update(state, chooseHint);
+    },
+
+    event(ev) {
+      hints.event(ev);
+      if (screen !== 'match') return;
+      const m = messageFor(ev, teams);
+      if (m) showMessage(m);
+    },
+    hint(kind, ok = true) { hints.done(kind, ok); },
+    setLanguage(lang) { setLanguage(lang); settings.language = getLanguage(); applyTexts(); },
+  };
+
+  api.setLanguage(settings.language);
+  return api;
+}

@@ -1,0 +1,49 @@
+// Bundles everything into dist/. dist/index.html works alone, the other files make it an offline app.
+//   node build.mjs           build
+//   node build.mjs --serve   build and serve on http://localhost:8080 (also for a phone in the same network)
+import { createHash } from 'node:crypto';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+
+const root = fileURLToPath(new URL('.', import.meta.url));
+const out = join(root, 'dist');
+
+const result = await build({
+  entryPoints: [join(root, 'src/main.js')],
+  bundle: true, minify: true, write: false, format: 'iife', target: ['safari14'], legalComments: 'none',
+});
+const js = result.outputFiles[0].text.replaceAll('</script', '<\\/script');
+const page = readFileSync(join(root, 'static/index.html'), 'utf8').replace('/*bundle*/', () => js);
+const pwa = `<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Handball">
+<meta name="theme-color" content="#14234d">`;
+
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out);
+const html = page.replace('<!--pwa-->', pwa);
+const version = createHash('sha1').update(html).digest('hex').slice(0, 10);
+writeFileSync(join(out, 'index.html'), html);
+writeFileSync(join(out, 'single.html'), page.replace('<!--pwa-->', '')); // one file without companions, for sharing
+writeFileSync(join(out, 'sw.js'), readFileSync(join(root, 'static/sw.js'), 'utf8').replace('@@VERSION@@', version));
+for (const f of ['manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png']) cpSync(join(root, 'static', f), join(out, f));
+console.log(`dist/index.html ${(html.length / 1024).toFixed(0)} KB, version ${version}`);
+
+if (process.argv.includes('--serve')) {
+  const port = Number(process.env.PORT) || 8080;
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+  createServer((req, res) => {
+    const path = normalize(new URL(req.url, 'http://x').pathname).replace(/^\/$/, '/index.html');
+    try {
+      const body = readFileSync(join(out, path));
+      res.writeHead(200, { 'content-type': types[extname(path)] || 'application/octet-stream', 'cache-control': 'no-cache' });
+      res.end(body);
+    } catch { res.writeHead(404); res.end('not found'); }
+  }).listen(port, () => console.log(`http://localhost:${port}`));
+}

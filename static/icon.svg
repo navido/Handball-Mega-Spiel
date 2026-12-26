@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs><clipPath id="b"><circle cx="256" cy="290" r="116"/></clipPath></defs>
+<rect width="512" height="512" fill="#1478d4"/>
+<path d="M0 512V372h512v140z" fill="#ff7a1a"/>
+<path d="M136 127v245M196 127v245M256 127v245M316 127v245M376 127v245M91 187h330M91 247h330M91 307h330" stroke="#fff" stroke-opacity=".45" stroke-width="6"/>
+<path d="M76 372V97M436 372V97M61 112h390" fill="none" stroke="#fff" stroke-width="30"/>
+<path d="M76 372V127M436 372V127M113 112h300" fill="none" stroke="#e23b3b" stroke-width="30" stroke-dasharray="44 44"/>
+<circle cx="256" cy="290" r="116" fill="#ffd23f"/>
+<g fill="#1f2a5a" clip-path="url(#b)"><polygon points="256,244 300,276 283,327 229,327 212,276"/><polygon points="256,208 291,196 292,173 220,173 221,196"/><polygon points="334,265 356,295 378,288 356,220 334,228"/><polygon points="304,356 283,386 295,405 354,363 340,345"/><polygon points="208,356 172,345 158,363 217,405 229,386"/><polygon points="178,265 178,228 156,220 134,288 156,295"/></g>
+<path d="M256 244L256 208M300 276L334 265M283 327L304 356M229 327L208 356M212 276L178 265M291 196L334 228M356 295L340 345M283 386L229 386M172 345L156 295M178 228L221 196" stroke="#1f2a5a" stroke-width="10" stroke-linecap="round"/>
+<circle cx="256" cy="290" r="116" fill="none" stroke="#1f2a5a" stroke-width="16"/>
+</svg>

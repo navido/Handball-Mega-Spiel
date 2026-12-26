@@ -1,0 +1,265 @@
+// Everything that never moves (court, stands, roof) plus the goals with their nets and the crowd.
+import * as THREE from 'three';
+import { AREA, COURT, GOAL } from '../shared/constants.js';
+import { Builder, canvasTexture, linear, num } from './geo.js';
+
+const L = COURT.halfLength, W = COURT.halfWidth, G = GOAL.halfWidth;
+
+// 6 m or 9 m line around the goal at x = side * 20: quarter circles around the posts and a straight part.
+function areaLine(side, r, zMax = 99) {
+  const pts = [], n = 20;
+  for (let i = 0; i <= n; i++) { const a = i / n * Math.PI / 2; pts.push([side * (L - Math.sin(a) * r), -G - Math.cos(a) * r]); }
+  for (let i = 0; i <= n; i++) { const a = (1 - i / n) * Math.PI / 2; pts.push([side * (L - Math.sin(a) * r), G + Math.cos(a) * r]); }
+  return pts.filter((p) => Math.abs(p[1]) <= zMax);
+}
+
+function dashed(b, pts, width, on, off, o) {
+  let part = [pts[0]], rest = on, draw = true;
+  for (let i = 1; i < pts.length; i++) {
+    let a = pts[i - 1]; const e = pts[i];
+    let d = Math.hypot(e[0] - a[0], e[1] - a[1]);
+    while (d > rest) {
+      const f = rest / d, q = [a[0] + (e[0] - a[0]) * f, a[1] + (e[1] - a[1]) * f];
+      part.push(q); if (draw) b.line(part, width, o);
+      part = [q]; draw = !draw; d -= rest; a = q; rest = draw ? on : off;
+    }
+    part.push(e); rest -= d;
+  }
+  if (draw && part.length > 1) b.line(part, width, o);
+}
+
+function buildFloor(scene) {
+  const floor = new Builder(), wood = '#e9bd83', blue = '#2a6fb0', line = '#ffffff';
+  const rect = (x0, z0, x1, z1, color) => floor.fan([(x0 + x1) / 2, (z0 + z1) / 2], [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]], { color });
+  rect(-48, -30, 40, 30, '#3a4a66');
+  rect(-L - 3, -W - 3.4, L + 3, W + 3.4, blue);
+  rect(-L, -W, L, W, wood);
+  floor.fan([-L, 0], areaLine(-1, AREA.radius), { color: '#4d9fd6' });
+  floor.fan([L, 0], areaLine(1, AREA.radius), { color: '#e2734a' });
+  const o = { color: line }, w = 0.08;
+  floor.line([[-L, -W], [L, -W]], w, o).line([[-L, W], [L, W]], w, o).line([[0, -W], [0, W]], w, o);
+  const ring = []; for (let i = 0; i <= 32; i++) ring.push([Math.sin(i / 16 * Math.PI) * 1.6, Math.cos(i / 16 * Math.PI) * 1.6]);
+  floor.line(ring, w, o);
+  for (const s of [-1, 1]) {
+    floor.line([[s * L, -W], [s * L, W]], w, o);
+    floor.line(areaLine(s, AREA.radius), w, o);
+    dashed(floor, areaLine(s, AREA.freeThrow, W), w, 0.5, 0.4, o);
+    floor.line([[s * (L - AREA.seven), -0.5], [s * (L - AREA.seven), 0.5]], 0.1, o);
+    floor.line([[s * (L - AREA.keeperLine), -0.1], [s * (L - AREA.keeperLine), 0.1]], 0.1, o);
+  }
+  const g = floor.build(), P = g.attributes.position, uv = new Float32Array(P.count * 2);
+  for (let i = 0; i < P.count; i++) { uv[i * 2] = P.getX(i) / 6; uv[i * 2 + 1] = P.getZ(i) / 3; }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  // light wooden boards, multiplied with the colours
+  const boards = canvasTexture(256, 256, (c, tw, th) => {
+    c.fillStyle = '#fff'; c.fillRect(0, 0, tw, th);
+    const rows = 8, h = th / rows;
+    for (let r = 0; r < rows; r++) {
+      for (let q = 0; q < 2; q++) {
+        const v = 236 + ((r * 7 + q * 5) % 6) * 3.6;
+        c.fillStyle = `rgb(${v},${v - 1},${v - 4})`; c.fillRect((q * 0.5 + (r % 2) * 0.25) * tw, r * h, tw / 2, h);
+      }
+      c.fillStyle = 'rgba(90,60,30,.16)'; c.fillRect(0, r * h, tw, 1);
+    }
+  });
+  boards.wrapS = boards.wrapT = THREE.RepeatWrapping;
+  // Drawn first and without depth: nothing is ever below the floor, and marks on it cannot flicker.
+  const mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, map: boards, depthWrite: false, depthTest: false }));
+  mesh.renderOrder = -10; mesh.receiveShadow = true; mesh.frustumCulled = false;
+  scene.add(mesh);
+}
+
+const ROWS = 6;
+// Rows of the stands: { x, y, z, face } for every seat
+function seats() {
+  const out = [];
+  let r = 7;
+  const rnd = () => { r = (r * 16807) % 2147483647; return r / 2147483647; };
+  for (let row = 0; row < ROWS; row++) {
+    const y = 0.75 + row * 0.62;
+    for (let i = 0; i < 30; i++) if (rnd() < 0.9) out.push([L + 5.6 + row * 1.05, y, -14.5 + i + rnd() * 0.25, -Math.PI / 2, rnd()]);
+    for (const s of [-1, 1]) for (let i = 0; i < 38; i++) {
+      if (rnd() < 0.86) out.push([-14.5 + i * 1 + rnd() * 0.25, y, s * (W + 5.6 + row * 1.05), s < 0 ? 0 : Math.PI, rnd()]);
+    }
+  }
+  return out;
+}
+
+function buildStands(scene, teams) {
+  const b = new Builder();
+  const step = ['#33415f', '#2b3753'];
+  for (let row = 0; row < ROWS; row++) {
+    const h = 0.75 + row * 0.62, o = row * 1.05, c = step[row % 2];
+    b.box(1.05, h, 32, { color: c, at: [L + 5.7 + o, h / 2, 0] });
+    for (const s of [-1, 1]) b.box(41, h, 1.05, { color: c, at: [4.5, h / 2, s * (W + 5.7 + o)] });
+  }
+  // walls and roof
+  b.box(0.4, 13, 60, { color: '#5f7fae', at: [L + 14, 6.5, 0] });
+  b.box(0.45, 1.2, 60, { color: '#ffb347', at: [L + 13.95, 7.2, 0] });
+  for (const s of [-1, 1]) {
+    b.box(90, 13, 0.4, { color: '#55739f', at: [0, 6.5, s * (W + 14)] });
+    b.box(90, 1.2, 0.45, { color: '#ffb347', at: [0, 7.2, s * (W + 13.95)] });
+  }
+  const roof = new Builder(); // hidden when the camera is higher, which happens on an iPad
+  roof.box(90, 0.3, 50, { color: '#3b4d70', at: [0, 13, 0] });
+  for (let x = -30; x <= 30; x += 7.5) roof.box(0.35, 0.5, 48, { color: '#8ea6c9', at: [x, 12.2, 0] });
+  // benches, one per team on the side of the suspended players
+  teams.forEach((t, i) => {
+    const x = i ? 7 : -7;
+    b.box(6.2, 0.08, 0.5, { color: '#d9a066', at: [x, 0.48, W + 2.6] });
+    b.box(6.2, 0.4, 0.08, { color: t.colors.shirt, at: [x, 0.85, W + 2.86] });
+    for (const q of [-2.7, 0, 2.7]) b.box(0.1, 0.48, 0.4, { color: '#dfe6ee', at: [x + q, 0.24, W + 2.6] });
+  });
+  const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const mesh = new THREE.Mesh(b.build(), paint), top = new THREE.Group();
+  mesh.frustumCulled = false;
+  top.add(new THREE.Mesh(roof.build(), paint));
+  scene.add(mesh, top);
+
+  const lamps = new Builder();
+  for (let x = -24; x <= 27; x += 7.5) for (const z of [-9, -3, 3, 9]) lamps.box(3, 0.12, 0.7, { color: '#ffffff', at: [x, 11.85, z] });
+  const lm = new THREE.Mesh(lamps.build(), new THREE.MeshBasicMaterial({ color: '#fffbe8' }));
+  lm.frustumCulled = false;
+  top.add(lm);
+
+  // boards with invented slogans
+  const words = ['FAIR PLAY', teams[0].name, 'HANDBALL!', teams[1].name];
+  const colors = [['#ffffff', '#1d3c78'], [teams[0].colors.shirt, '#ffffff'], ['#ffd23f', '#1d3c78'], [teams[1].colors.shirt, '#ffffff']];
+  const tex = canvasTexture(2048, 96, (g, w, h) => {
+    words.forEach((t, i) => {
+      g.fillStyle = colors[i][0]; g.fillRect(i * w / 4, 0, w / 4, h);
+      g.fillStyle = colors[i][1]; g.font = '900 62px "Arial Black", "Helvetica Neue", Arial, sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(t), (i + 0.5) * w / 4, h / 2 + 4, w / 4 - 80);
+      for (const q of [0.05, 0.95]) { g.beginPath(); g.arc((i + q) * w / 4, h / 2, 13, 0, 7); g.fill(); }
+    });
+  });
+  tex.wrapS = THREE.RepeatWrapping;
+  const pos = [], uv = [], idx = [];
+  const quad = (a, e, rep, off) => { // from the left to the right end, seen from the court
+    const k = pos.length / 3;
+    pos.push(a[0], 0.05, a[1], e[0], 0.05, e[1], e[0], 1, e[1], a[0], 1, a[1]);
+    uv.push(off, 0, off + rep, 0, off + rep, 1, off, 1); idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  };
+  quad([L + 4.2, -W - 4.6], [L + 4.2, W + 4.6], 1.25, 0.375);
+  quad([-22, -W - 4.6], [L + 4.2, -W - 4.6], 2, 0);
+  quad([L + 4.2, W + 4.6], [-22, W + 4.6], 2, 0);
+  const bg = new THREE.BufferGeometry();
+  bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  bg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); bg.setIndex(idx);
+  scene.add(new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, color: '#e4e4e4' })));
+  return top;
+}
+
+function buildCrowd(scene, teams) {
+  const uniforms = { uTime: { value: 0 }, uCheer: { value: 0 } };
+  const list = seats();
+  const reserves = [];
+  teams.forEach((t, i) => { for (let q = 0; q < 5; q++) reserves.push([(i ? 7 : -7) - 2.3 + q * 1.15, 0.28, W + 2.6, Math.PI, 0.5, t.colors.shirt]); });
+  const all = list.concat(reserves);
+  const make = (geometry) => {
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    mat.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, uniforms);
+      s.vertexShader = 'uniform float uTime;uniform float uCheer;\n' + s.vertexShader.replace('#include <begin_vertex>', `
+        float ph = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z * 2.3;
+        vec3 transformed = position;
+        float up = uCheer * (.55 + .45 * sin(ph * 5.));
+        float arm = step(.3, abs(position.x));
+        transformed.y += arm * (up * .62 + .05 * sin(uTime * 3. + ph)) + up * .34 * abs(sin(uTime * 7. + ph)) + .02 * sin(uTime * 2. + ph);
+        transformed.x += (1. - uCheer) * .04 * sin(uTime * 1.3 + ph);`);
+    };
+    const m = new THREE.InstancedMesh(geometry, mat, all.length);
+    m.frustumCulled = false; scene.add(m); return m;
+  };
+  const body = new Builder();
+  body.add(new THREE.CylinderGeometry(0.17, 0.25, 0.62, 6, 1, true), { at: [0, 0.33, 0] });
+  for (const s of [-1, 1]) body.add(new THREE.CylinderGeometry(0.07, 0.07, 0.42, 3, 1, true), { at: [s * 0.32, 0.38, 0.06], color: '#e8e8e8' });
+  const head = new Builder();
+  head.ball(0.19, { at: [0, 0.82, 0] }, 6, 4);
+  head.add(new THREE.SphereGeometry(0.235, 6, 2, 0, Math.PI * 2, 0, Math.PI * 0.5), { at: [0, 0.86, -0.035], rot: [-0.4, 0, 0], color: '#5a4030' });
+  const bodies = make(body.build()), heads = make(head.build());
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), S = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3();
+  const shirts = [teams[0].colors.shirt, teams[0].colors.shirt, teams[1].colors.shirt, '#f4f1e8', '#ffd23f', '#7a68c9', '#46b48c', '#e3587a'].map((c) => linear(c).multiplyScalar(0.62));
+  const skins = ['#f3c9a5', '#8d5a3b', '#e0a679', '#c68a5e', '#f7d7bd'].map((c) => linear(c).multiplyScalar(0.75));
+  all.forEach((a, i) => {
+    M.compose(P.set(a[0], a[1], a[2]), Q.setFromAxisAngle(Y, a[3]), S);
+    bodies.setMatrixAt(i, M); heads.setMatrixAt(i, M);
+    bodies.setColorAt(i, a[5] ? linear(a[5]) : shirts[Math.floor(a[4] * 997) % shirts.length]);
+    heads.setColorAt(i, skins[Math.floor(a[4] * 1571) % skins.length]);
+  });
+  let excite = 0;
+  return {
+    cheer(v) { excite = Math.max(excite, v); },
+    update(dt, base) {
+      uniforms.uTime.value = (uniforms.uTime.value + dt) % 1000;
+      excite = Math.max(0, excite - dt * 0.4);
+      const goal = Math.min(1, Math.max(base, excite));
+      uniforms.uCheer.value += (goal - uniforms.uCheer.value) * Math.min(1, dt * 5);
+    },
+  };
+}
+
+const NZ = 12, NY = 7, NT = 3;
+function buildGoal(scene, side, color, netTexture) {
+  const own = side < 0, H = GOAL.height, D = GOAL.depth, r = 0.055;
+  const group = new THREE.Group();
+  group.position.x = side * L; group.scale.x = side; // local +x points out of the court
+  const f = new Builder(), n = 10, m = 15;
+  for (let i = 0; i < n; i++) for (const s of [-1, 1]) f.box(r * 2, H / n, r * 2, { color: i % 2 ? '#ffffff' : color, at: [0, (i + 0.5) * H / n, s * (G + r)] });
+  for (let i = 0; i < m; i++) f.box(r * 2, r * 2, (2 * G + r * 4) / m, { color: i % 2 ? '#ffffff' : color, at: [0, H + r, (i + 0.5 - m / 2) * (2 * G + r * 4) / m] });
+  if (!own) for (const s of [-1, 1]) f.box(D, 0.05, 0.05, { color: '#c9d2dc', at: [D / 2, 0.025, s * G] });
+  const fm = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: '#1c1c1c' });
+  if (own) { fm.transparent = true; fm.opacity = 0.7; }
+  const frame = new THREE.Mesh(f.build(), fm); frame.castShadow = !own; group.add(frame);
+
+  // net: roof + back as one cloth, plus two sides
+  const pos = [], uv = [], w = [], idx = [], cell = 0.62;
+  const sheet = (nu, nv, at) => {
+    const k = pos.length / 3;
+    for (let v = 0; v <= nv; v++) for (let u = 0; u <= nu; u++) {
+      const q = at(u / nu, v / nv); pos.push(q[0], q[1], q[2]); uv.push(q[3] / cell, q[4] / cell); w.push(q[5]);
+    }
+    for (let v = 0; v < nv; v++) for (let u = 0; u < nu; u++) { const a = k + v * (nu + 1) + u, b = a + nu + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  };
+  const top = 0.75 * D;
+  sheet(NZ, NT, (u, v) => [v * top, H, (u - 0.5) * 2 * G, u * 2 * G, v * top, 0.35 * v]);
+  sheet(NZ, NY, (u, v) => [top + v * (D - top), H * (1 - v), (u - 0.5) * 2 * G, u * 2 * G, top + v * H, Math.sin(Math.PI * Math.min(1, u * 0.96 + 0.02)) * (1 - v * v) + 0.1]);
+  for (const s of [-1, 1]) sheet(NT, NY, (u, v) => [u * (top + v * (D - top)), H * (1 - v), s * G, u * D, v * H, 0]);
+  const ng = new THREE.BufferGeometry();
+  ng.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  ng.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); ng.setIndex(idx);
+  const net = new THREE.Mesh(ng, new THREE.MeshBasicMaterial({ map: netTexture, transparent: true, opacity: own ? 0.42 : 0.85, side: THREE.DoubleSide, depthWrite: false }));
+  net.renderOrder = 6; net.frustumCulled = false; group.add(net);
+  scene.add(group);
+
+  const rest = new Float32Array(pos), P = ng.attributes.position;
+  let amp = 0, t = 0, hy = 1, hz = 0;
+  return {
+    hit(y, z, strength = 1) { amp = strength; t = 0; hy = Math.min(1.8, Math.max(0.3, num(y, 1))); hz = Math.min(1.3, Math.max(-1.3, num(z))); },
+    update(dt) {
+      if (amp <= 0) return;
+      t += dt;
+      const a = amp * Math.exp(-t * 1.9);
+      const push = a < 0.01 ? 0 : a * (0.62 * Math.exp(-t * 4) + 0.3 * Math.sin(t * 13) * Math.min(1, t * 6));
+      if (!push && a < 0.01) amp = 0;
+      for (let i = 0; i < w.length; i++) {
+        const dy = rest[i * 3 + 1] - hy, dz = rest[i * 3 + 2] - hz, q = w[i] * push * Math.exp(-(dy * dy + dz * dz) * 0.9);
+        P.array[i * 3] = rest[i * 3] + q; P.array[i * 3 + 1] = rest[i * 3 + 1] + q * 0.2;
+      }
+      P.needsUpdate = true;
+    },
+  };
+}
+
+export function buildHall(scene, teams) {
+  buildFloor(scene);
+  const roof = buildStands(scene, teams);
+  const crowd = buildCrowd(scene, teams);
+  const netTexture = canvasTexture(128, 128, (g, w) => {
+    g.clearRect(0, 0, w, w); g.strokeStyle = '#ffffff'; g.lineWidth = 4;
+    for (let i = 0; i < 4; i++) { const q = (i + 0.5) * w / 4; g.beginPath(); g.moveTo(q, 0); g.lineTo(q, w); g.moveTo(0, q); g.lineTo(w, q); g.stroke(); }
+  });
+  netTexture.wrapS = netTexture.wrapT = THREE.RepeatWrapping;
+  const goals = [buildGoal(scene, -1, '#1f5fd0', netTexture), buildGoal(scene, 1, '#e02f3c', netTexture)];
+  return { crowd, goals, update(dt, excitement, cameraHeight) { roof.visible = cameraHeight < 11; crowd.update(dt, excitement); goals[0].update(dt); goals[1].update(dt); } };
+}
