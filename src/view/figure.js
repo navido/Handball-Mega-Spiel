@@ -42,6 +42,21 @@ function paintPattern(g, pattern, x, y) {
   } else for (const u of [0, 0.5, 1]) g.fillRect(x + u * CW - 12, y, 24, CH);
 }
 
+// Folds that fall from the shoulders, side seams and the seam of the hem. Below the number, so it stays easy to read.
+function stitch(g, x, y) {
+  g.save(); g.lineCap = 'round';
+  for (const [u, lean, w] of [[0.06, 10, 15], [0.13, -14, 11], [0.38, 16, 11], [0.45, -8, 15], [0.56, 10, 15], [0.63, -16, 11], [0.87, 14, 11], [0.95, -10, 15]]) {
+    for (const [shift, ink] of [[0, 'rgba(10,16,40,.13)'], [w * 0.8, 'rgba(255,255,255,.13)']]) {
+      const px = x + u * CW + shift;
+      g.strokeStyle = ink; g.lineWidth = w; g.beginPath(); g.moveTo(px, y + CH * 0.46); g.quadraticCurveTo(px + lean, y + CH * 0.72, px - lean * 0.4, y + CH - 22); g.stroke();
+    }
+  }
+  g.strokeStyle = 'rgba(10,16,40,.3)'; g.lineWidth = 3;
+  for (const u of [0.004, 0.5, 0.996]) { g.beginPath(); g.moveTo(x + u * CW, y); g.lineTo(x + u * CW, y + CH); g.stroke(); }
+  g.setLineDash([9, 7]); g.beginPath(); g.moveTo(x, y + CH - 21); g.lineTo(x + CW, y + CH - 21); g.stroke();
+  g.restore();
+}
+
 export function makeShirtTexture(list) {
   return canvasTexture(CW * COLS, CH * 4, (g) => {
     g.fillStyle = '#fff'; g.fillRect(0, 0, CW * COLS, CH * 4);
@@ -52,6 +67,7 @@ export function makeShirtTexture(list) {
       g.fillStyle = o.accent;
       paintPattern(g, o.pattern, x, y);
       g.fillRect(x, y + CH - 16, CW, 16); // hem
+      stitch(g, x, y);
       g.font = '900 176px "Arial Black", "Helvetica Neue", Arial, sans-serif';
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
       for (const [u, k, v] of [[0.75, 1, 0.52], [0.25, 0.68, 0.64]]) {
@@ -136,7 +152,8 @@ export function makeFigure(look, kit, material) {
     b.shiny = 0.7;
     b.ball(0.08, { color: kit.shoes, at: [x, 0.055, 0.045], scale: [0.82, 0.68, 1.65], bone: low }, 8, 6);
     b.shiny = 0;
-    b.box(0.125, 0.025, 0.25, { color: '#ffffff', at: [x, 0.013, 0.045], bone: low });
+    // rounded sole, a little wider than the shoe
+    b.ball(0.08, { color: '#f2f4f8', at: [x, 0.02, 0.045], scale: [0.88, 0.25, 1.72], bone: low }, 10, 4);
   }
 
   // trunk
@@ -156,7 +173,10 @@ export function makeFigure(look, kit, material) {
       T([[1.06, 0.081], [1.035, 0.081], [1.037, 0.04]], kit.accent);
       T([[1.06, 0.05], [ELBOW, 0.047], [0.86, 0.046], [0.74, 0.036]], skin);
     }
-    b.ball(0.06, { color: skin, at: [x + s * 0.012, 0.7, 0.005], scale: [0.72, 1.15, 0.95], bone: low }, 7, 5);
+    b.ball(0.06, { color: skin, at: [x + s * 0.012, 0.7, 0.005], scale: [0.72, 0.95, 0.95], bone: low }, 7, 5);
+    // thumb to the front, fingers as one soft shape
+    b.ball(0.024, { color: skin, at: [x - s * 0.012, 0.7, 0.056], scale: [0.85, 1.7, 0.85], rot: [-0.5, 0, 0], bone: low }, 5, 4);
+    b.ball(0.044, { color: skin, at: [x + s * 0.006, 0.65, 0.004], scale: [0.58, 1.15, 1.05], bone: low }, 6, 4);
   }
 
   // head: large, with a friendly face
