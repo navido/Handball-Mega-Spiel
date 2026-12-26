@@ -158,7 +158,7 @@ test('a win opens the next country and a prize, a defeat takes nothing away', as
   await expect(page.getByRole('radio', { name: 'Australien, 0 von 3 Sternen' })).toBeChecked();
   await expect(page.getByRole('radio', { name: 'Deutschland, 2 von 3 Sternen' })).toBeVisible();
   await page.getByRole('button', { name: 'Anpfiff!' }).tap();
-  expect(await page.evaluate(() => [__game.country, __game.teams[1].name, __game.state.players[7].name])).toEqual(['australia', 'Kängurukicker', 'Jack']);
+  expect(await page.evaluate(() => [__game.country, __game.teams[1].name, __game.state.players[7].name])).toEqual(['australia', 'Kängurukrallen', 'Jack']);
   await endWith(page, [1, 9]);
   await expect(page.locator('.hms-stars')).toBeHidden();
   await page.reload();
