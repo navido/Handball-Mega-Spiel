@@ -1,4 +1,5 @@
-// The look of the halls. Every hall has the same shape; colours, wall pictures and the greeting on the boards differ.
+// The inside of the halls: colours, wall pictures, the greeting on the boards and the kind of roof (see room.js).
+// Open stadiums have no walls and no roof, so their picture is not used. The outside is in places.js.
 // The own goal area stays blue and the opponent's area warm, so that a child always knows the direction.
 const poly = (g, color, pts) => { g.fillStyle = color; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.fill(); };
 const disc = (g, color, x, y, r) => { g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
@@ -10,7 +11,7 @@ const tree = (g, trunk, leaf, x, y, s) => { box(g, trunk, x - 5 * s, y - 90 * s,
 
 // mural(g, w, h) paints on top of the wall colour, 1024 x 256 and repeated.
 export const HALLS = {
-  germany: { hello: 'HALLO!', wall: '#5f7fae', side: '#55739f', band: '#ffb347', steps: ['#33415f', '#2b3753'], out: '#2a6fb0', wood: '#e9bd83', area: '#e2734a',
+  germany: { roof: 'steel', hello: 'HALLO!', wall: '#5f7fae', side: '#55739f', band: '#ffb347', steps: ['#33415f', '#2b3753'], out: '#2a6fb0', wood: '#e9bd83', area: '#e2734a',
     mural(g, w, h) {
       each(w, 256, (x, i) => { box(g, '#7f9cc6', x + 20, 120, 60, 136); poly(g, '#7f9cc6', [[x + 12, 120], [x + 50, 80], [x + 88, 120]]); if (i % 2) { box(g, '#e0563f', x + 150, 60, 12, 196); box(g, '#e0563f', x + 110, 60, 120, 12); box(g, '#dfe8f4', x + 118, 72, 3, 60); } });
       ship(g, 200, 226, '#24406e', '#ffffff'); ship(g, 700, 226, '#24406e', '#ffffff'); waves(g, '#2f66a8', w, 222, h);
@@ -25,7 +26,7 @@ export const HALLS = {
       const tall = [120, 170, 90, 200, 140, 110, 185, 100, 150, 215, 130, 95, 175, 125, 160, 105];
       each(w, 64, (x, i) => { const t = tall[i % 16]; box(g, i % 2 ? '#5a72ad' : '#6b84c0', x + 3, h - t, 58, t); for (let y = h - t + 14; y < h - 10; y += 24) for (const q of [14, 36]) box(g, (i * 7 + y) % 5 < 3 ? '#ffe28a' : '#4a6099', x + q, y, 11, 12); });
     } },
-  japan: { hello: 'KONNICHIWA!', wall: '#f3b8c4', side: '#eba9b8', band: '#d92a3a', steps: ['#6b4a63', '#5c3e55'], out: '#d2647f', wood: '#f2d3a6', area: '#e0565f',
+  japan: { roof: 'pagoda', hello: 'KONNICHIWA!', wall: '#f3b8c4', side: '#eba9b8', band: '#d92a3a', steps: ['#6b4a63', '#5c3e55'], out: '#d2647f', wood: '#f2d3a6', area: '#e0565f',
     mural(g, w, h) {
       disc(g, '#e04a50', 250, 100, 58); poly(g, '#7d8fc0', [[300, h], [520, 50], [740, h]]); poly(g, '#ffffff', [[466, 104], [520, 50], [574, 104], [548, 120], [522, 102], [494, 122]]);
       for (const y of [84, 122]) poly(g, '#c22c36', [[840, y], [990, y], [980, y + 16], [850, y + 16]]); box(g, '#c22c36', 862, 84, 15, 172); box(g, '#c22c36', 953, 84, 15, 172);
@@ -41,17 +42,17 @@ export const HALLS = {
       disc(g, '#fff0b0', 120, 80, 44); for (const [x, s] of [[330, 190], [560, 140], [760, 100]]) { poly(g, '#cf9d52', [[x - s, h], [x, h - s * 1.1], [x, h]]); poly(g, '#b07f3a', [[x, h], [x, h - s * 1.1], [x + s, h]]); }
       box(g, '#c08d45', 0, 236, w, 20); for (const x of [60, 930]) tree(g, '#7a4a28', '#3f8a4a', x, 244, 1.4);
     } },
-  norway: { hello: 'HEI!', wall: '#2f4a7a', side: '#2a4370', band: '#7fe0c0', steps: ['#46618f', '#3c5580'], out: '#3f7fae', wood: '#ead2ae', area: '#e07a5a',
+  norway: { roof: 'timber', hello: 'HEI!', wall: '#2f4a7a', side: '#2a4370', band: '#7fe0c0', steps: ['#46618f', '#3c5580'], out: '#3f7fae', wood: '#ead2ae', area: '#e07a5a',
     mural(g, w, h) {
       g.lineCap = 'round'; for (const [c, y] of [['#4fd0a0', 40], ['#7fe0c0', 60], ['#8a7fe0', 82]]) { g.globalAlpha = 0.6; g.strokeStyle = c; g.lineWidth = 16; g.beginPath(); for (let x = 0; x <= w; x += 16) g.lineTo(x, y + Math.sin(x / w * Math.PI * 4) * 20); g.stroke(); } g.globalAlpha = 1;
       each(w, 256, (x, i) => { const t = 90 + (i % 2) * 34; poly(g, '#6f8fc0', [[x - 20, h], [x + 128, t], [x + 276, h]]); poly(g, '#ffffff', [[x + 92, t + 38], [x + 128, t], [x + 164, t + 38], [x + 142, t + 30], [x + 126, t + 46], [x + 110, t + 30]]); }); waves(g, '#24507f', w, 230, h);
     } },
-  france: { hello: 'BONJOUR!', wall: '#8f7fc4', side: '#8373b8', band: '#ffd23f', steps: ['#46396f', '#3c3060'], out: '#6a55ab', wood: '#ecc794', area: '#e2734a',
+  france: { roof: 'pyramid', hello: 'BONJOUR!', wall: '#8f7fc4', side: '#8373b8', band: '#ffd23f', steps: ['#46396f', '#3c3060'], out: '#6a55ab', wood: '#ecc794', area: '#e2734a',
     mural(g, w, h) {
       const c = '#4f3f8a'; for (const x of [260, 772]) { poly(g, c, [[x - 5, 14], [x + 5, 14], [x + 14, 110], [x + 26, 178], [x + 62, h], [x + 32, h], [x + 14, 206], [x - 14, 206], [x - 32, h], [x - 62, h], [x - 26, 178], [x - 14, 110]]); box(g, c, x - 24, 108, 48, 9); box(g, c, x - 36, 174, 72, 10); }
       each(w, 128, (x, i) => { if (i % 4 === 1 || i % 4 === 2) { if (i % 4 === 2) return; } box(g, '#a999d8', x + 74, 176, 44, 80); poly(g, '#6d5cab', [[x + 68, 176], [x + 80, 150], [x + 112, 150], [x + 124, 176]]); box(g, '#ffe9a8', x + 88, 196, 14, 24); });
     } },
-  denmark: { hello: 'HEJ!', wall: '#c23a46', side: '#b4323e', band: '#ffffff', steps: ['#5c2832', '#4e212a'], out: '#a52a38', wood: '#efcf9f', area: '#e08a4a',
+  denmark: { roof: 'ship', hello: 'HEJ!', wall: '#c23a46', side: '#b4323e', band: '#ffffff', steps: ['#5c2832', '#4e212a'], out: '#a52a38', wood: '#efcf9f', area: '#e08a4a',
     mural(g, w, h) {
       each(w, 128, (x, i) => { const t = [70, 96, 58, 84][i % 4], c = ['#ffd98a', '#f4f1e8', '#8fc4e0', '#f0a070'][i % 4]; box(g, c, x + 8, h - t - 40, 112, t + 40); poly(g, '#7a1f2a', [[x + 2, h - t - 40], [x + 64, h - t - 84], [x + 126, h - t - 40]]); for (const q of [30, 78]) box(g, '#5a3a4a', x + q, h - t - 20, 18, 26); });
       waves(g, '#2f66a8', w, 222, h); ship(g, 330, 232, '#5d3a26', '#ffffff'); ship(g, 850, 232, '#5d3a26', '#ffffff');

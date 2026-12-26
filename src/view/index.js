@@ -10,6 +10,7 @@ import { animate, newMotion } from './anim.js';
 import { buildHall } from './hall.js';
 import { HALLS } from './halls.js';
 import { createRig } from './camera.js';
+import { INTRO } from '../shared/intro.js';
 import { createMarkers } from './markers.js';
 import { BALL_SIZE, createBall, createConfetti, createShadows } from './effects.js';
 
@@ -62,7 +63,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 2, far: 50 });
   scene.add(sun, sun.target);
 
-  let hall = buildHall(scene, T, HALLS[hallId]);
+  let hall = buildHall(scene, T, HALLS[hallId], hallId);
   const makeKits = () => Array.from({ length: 14 }, (_, i) => {
     const t = T[i < 7 ? 0 : 1];
     return { ...kitOf(t, i % 7), cell: i, nr: (t.players[i % 7] || {}).nr || i + 1 };
@@ -82,6 +83,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   });
   const shadows = createShadows(scene, 14), ball = createBall(scene), markers = createMarkers(scene), confetti = createConfetti(scene);
   const rig = createRig();
+  rig.setPlace(hall);
   const fallback = menuState(), editor = editorState();
   const editorPlayers = new Array(14).fill(null), editorView = { ...editor, players: editorPlayers };
   let shownPlayer = null, editorT = 0;
@@ -186,13 +188,13 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   const view = {
     render(state, dt) {
       dt = clamp(num(dt, 1 / 60), 0, 0.1);
-      const s = mode === 'team' ? placeEditor(dt) : mode === 'match' && state && Array.isArray(state.players) && state.players.length ? state : fallback; // the menu has its own line-up
+      const s = mode === 'team' ? placeEditor(dt) : (mode === 'match' || mode === 'intro') && state && Array.isArray(state.players) && state.players.length ? state : fallback; // the menu has its own line-up
       last = s;
       placePlayers(s, dt);
       placeBall(s, dt);
       rig.update(s === fallback || s === editorView ? null : s, dt);
       markers.update(mode === 'match' && s !== fallback ? s : null, where, dt);
-      hall.update(dt, s.phase === 'goal' || s.phase === 'end' ? 0.8 : mode !== 'match' ? 0.3 : s.shot || s.phase === 'seven' ? 0.35 : 0.08, rig.cam.position.y);
+      hall.update(dt, s.phase === 'goal' || s.phase === 'end' ? 0.8 : mode !== 'match' ? 0.3 : s.shot || s.phase === 'seven' ? 0.35 : 0.08, rig.cam.position.y, mode === 'intro' && rig.outside);
       confetti.update(dt);
       const lx = Math.round(rig.focus.x / 2) * 2;
       sun.target.position.set(lx, 0, 0); sun.position.set(lx - 7, 22, -6);
@@ -253,9 +255,10 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
       return best;
     },
 
-    setMode(m) { mode = m === 'menu' || m === 'team' ? m : 'match'; rig.setMode(mode); },
+    setMode(m) { mode = m === 'menu' || m === 'team' || m === 'intro' ? m : 'match'; rig.setMode(mode); },
+    intro() { return { t: rig.introT, open: hall.open, done: rig.introT >= (rig.calm ? INTRO.calm : INTRO.seconds) }; },
     showPlayer(index) { shownPlayer = Number.isInteger(index) && index >= 0 && index < 7 ? index : null; rig.closeUp(shownPlayer !== null); },
-    setHall(id) { if (id !== hallId && HALLS[id]) { hallId = id; hall.dispose(); hall = buildHall(scene, T, HALLS[id]); } },
+    setHall(id) { if (id !== hallId && HALLS[id]) { hallId = id; hall.dispose(); hall = buildHall(scene, T, HALLS[id], id); rig.setPlace(hall); } },
     setTeams(list) { T = readTeams(list); dress(); hall.setTeams(T); },
     setQuality(q) { const n = q === 'low' ? 'low' : 'high'; if (n !== quality) { quality = n; applyQuality(); } },
     stats() { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, joke: hall.joking() }; },

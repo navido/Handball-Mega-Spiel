@@ -46,7 +46,7 @@ const audio = createAudio();
 audio.setOn(settings.sound);
 const view = createView(canvas, { teams, hall: country });
 
-let mode = 'menu'; // 'menu' | 'world' | 'team' | 'match' | 'pause' | 'halftime' | 'end'
+let mode = 'menu'; // 'menu' | 'world' | 'team' | 'intro' | 'match' | 'pause' | 'halftime' | 'end'
 let match = null;
 let rest = 0; // time that is not simulated yet
 
@@ -90,9 +90,27 @@ function finish() {
 }
 let goal = country; // the country that the map shows first
 
+// The flight around the stadium. A tap ends it. '?intro=0' leaves it out, for tests.
+function startIntro() {
+  if (params.get('intro') === '0') { start(); return; }
+  audio.unlock();
+  match = newMatch();
+  view.setMode('intro');
+  ui.showIntro(country);
+  setMode('intro');
+}
+function endIntro() {
+  if (mode !== 'intro') return;
+  audio.intro(null);
+  kickoff();
+}
+
 function start() {
   audio.unlock();
   match = newMatch();
+  kickoff();
+}
+function kickoff() {
   rest = 0;
   view.setMode('match');
   ui.showMatch();
@@ -115,8 +133,9 @@ const ui = createUI(document.getElementById('ui'), {
     if (options?.country) travel(options.country);
     if (options?.difficulty) settings.difficulty = options.difficulty;
     saveSettings();
-    start();
+    startIntro();
   },
+  onSkip: endIntro,
   onWorld() {
     audio.unlock();
     match = newMatch();
@@ -187,8 +206,16 @@ function frame(now) {
   watchSpeed(real);
   const dt = Math.min(0.05, real);
   advance(dt);
-  view.render(match.state, mode === 'pause' ? 0 : dt);
+  draw(mode === 'pause' ? 0 : dt);
   if (mode === 'match') { ui.update(match.state); audio.update(match.state); }
+}
+function draw(dt) {
+  view.render(match.state, dt);
+  if (mode !== 'intro') return;
+  const intro = view.intro();
+  ui.updateIntro(intro);
+  audio.intro(intro);
+  if (intro.done) endIntro();
 }
 
 function resize() { view.resize(window.innerWidth, window.innerHeight); }
@@ -213,8 +240,9 @@ window.__game = {
   view,
   command: cmd => match.command(cmd),
   manual(on) { manual = on; last = performance.now(); },
-  /** Runs the game for some game seconds and draws one frame at the end. */
+  /** Runs the game for some game seconds and draws one frame at the end. During the intro it draws every step. */
   run(seconds) {
+    if (mode === 'intro') { for (let t = 0; t < seconds && mode === 'intro'; t += 0.1) draw(0.1); return; }
     for (let t = 0; t < seconds && mode === 'match'; t += STEP) advance(STEP);
     view.render(match.state, STEP);
     if (mode === 'match') ui.update(match.state);
