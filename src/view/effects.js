@@ -1,6 +1,8 @@
 // Ball with shadow and trail, soft shadows under the players, confetti.
 import * as THREE from 'three';
 import { Builder, canvasTexture, linear, num } from './geo.js';
+import { glossy } from './paint.js';
+import { MIRROR } from './post.js';
 
 export const BALL_SIZE = 0.155; // larger than the real 0.1, so it is easy to see on a phone
 const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), AX = new THREE.Vector3();
@@ -14,8 +16,8 @@ export function createBall(scene) {
     for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(16 + i * 32, 32 + (i % 2 ? 9 : -9), 8, 11, 0, 0, 7); g.fill(); }
     g.fillRect(0, 0, 128, 7); g.fillRect(0, 57, 128, 7);
   });
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_SIZE, 16, 11), new THREE.MeshLambertMaterial({ map: tex, emissive: '#241c04' }));
-  ball.castShadow = true; ball.frustumCulled = false; scene.add(ball);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_SIZE, 16, 11), glossy(new THREE.MeshLambertMaterial({ map: tex, emissive: '#241c04' })));
+  ball.layers.enable(MIRROR); ball.castShadow = true; ball.frustumCulled = false; scene.add(ball);
   const mat = (color, opacity) => new THREE.MeshBasicMaterial({ color: linear(color), transparent: true, opacity, depthWrite: false });
   const spot = new THREE.Mesh(new THREE.CircleGeometry(1, 20), mat('#0c1430', 0.55)), edge = new THREE.Mesh(new THREE.RingGeometry(0.98, 1.2, 24), mat('#ffffff', 0.85));
   for (const m of [spot, edge]) { m.quaternion.copy(FLAT); m.position.y = 0.025; m.renderOrder = 4; m.frustumCulled = false; scene.add(m); }

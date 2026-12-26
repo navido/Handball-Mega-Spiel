@@ -187,13 +187,14 @@ function advance(seconds) {
   }
 }
 
-// Lowers the picture quality once when the device cannot keep up.
+// Lowers the picture quality in up to two steps when the device cannot keep up. '?quality=low' starts there.
 let slow = 0;
-let lowered = false;
+const steps = ['low', 'medium'];
+if (params.get('quality') === 'low') { steps.length = 0; view.setQuality('low'); }
 function watchSpeed(dt) {
-  if (lowered || mode !== 'match') return;
+  if (!steps.length || mode !== 'match') return;
   slow = Math.max(0, slow + (dt > 1 / 40 ? dt : -dt));
-  if (slow > 3) { lowered = true; view.setQuality('low'); }
+  if (slow > 3) { slow = 0; view.setQuality(steps.pop()); }
 }
 
 let last = 0;
