@@ -1,6 +1,7 @@
 // Owns the loop and connects sim, view, ui, input and audio. See docs/architecture.md.
 import { STEP } from './shared/constants.js';
 import { TEAMS } from './shared/teams.js';
+import { cleanTeam, dressTeams } from './shared/team.js';
 import { detectLanguage, setLanguage } from './shared/i18n.js';
 import { createMatch } from './sim/index.js';
 import { createView } from './view/index.js';
@@ -9,8 +10,8 @@ import { createInput } from './input/index.js';
 import { createAudio } from './audio/index.js';
 
 const KEY = 'handball-mega-spiel-1';
+const TEAM_KEY = 'handball-mega-spiel-team-1';
 const params = new URLSearchParams(location.search);
-const teams = [TEAMS.blitz, TEAMS.hafen];
 const canvas = document.getElementById('game');
 
 function loadSettings() {
@@ -21,13 +22,22 @@ function saveSettings() {
   try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* private mode: play without saving */ }
 }
 
+function loadTeam() {
+  try { return cleanTeam(JSON.parse(localStorage.getItem(TEAM_KEY))); } catch { return cleanTeam(null); }
+}
+function saveTeam() {
+  try { localStorage.setItem(TEAM_KEY, JSON.stringify(myTeam)); } catch { /* private mode: play without saving */ }
+}
+
+let myTeam = loadTeam();
+let teams = dressTeams(myTeam, TEAMS.hafen);
 const settings = loadSettings();
 setLanguage(settings.language);
 const audio = createAudio();
 audio.setOn(settings.sound);
 const view = createView(canvas, { teams });
 
-let mode = 'menu'; // 'menu' | 'match' | 'pause' | 'halftime' | 'end'
+let mode = 'menu'; // 'menu' | 'team' | 'match' | 'pause' | 'halftime' | 'end'
 let match = null;
 let rest = 0; // time that is not simulated yet
 
@@ -61,6 +71,7 @@ function pause() {
 
 const ui = createUI(document.getElementById('ui'), {
   teams,
+  team: myTeam,
   settings,
   project: (x, y, z) => view.project(x, y, z),
   onStart(options) {
@@ -68,6 +79,16 @@ const ui = createUI(document.getElementById('ui'), {
     saveSettings();
     start();
   },
+  onTeamOpen() { audio.unlock(); view.setMode('team'); ui.showTeam(); setMode('team'); },
+  onTeam(team) {
+    myTeam = team;
+    teams = dressTeams(myTeam, TEAMS.hafen);
+    view.setTeams(teams);
+    ui.setTeams(teams);
+    saveTeam();
+  },
+  onTeamFocus: index => view.showPlayer(index),
+  onTeamDone() { view.setMode('menu'); ui.showMenu(); setMode('menu'); },
   onPause: pause,
   onResume() { ui.showMatch(); setMode('match'); },
   onRestart: start,
@@ -145,6 +166,7 @@ requestAnimationFrame(t => { last = t; frame(t); });
 window.__game = {
   get state() { return match.state; },
   get mode() { return mode; },
+  get teams() { return teams; },
   view,
   command: cmd => match.command(cmd),
   manual(on) { manual = on; last = performance.now(); },

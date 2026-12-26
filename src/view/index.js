@@ -3,6 +3,7 @@ import { isSitting } from './bench.js';
 import * as THREE from 'three';
 import { AWAY, HOME, ROLES } from '../shared/constants.js';
 import { TEAMS } from '../shared/teams.js';
+import { brightness } from '../shared/color.js';
 import { Builder, clamp, num } from './geo.js';
 import { B, HAND, makeFigure, makeShirtTexture } from './figure.js';
 import { animate, newMotion } from './anim.js';
@@ -24,19 +25,30 @@ function menuState() {
   return { phase: 'menu', possession: HOME, controlled: null, players, ball: { x: 0.6, y: 1, z: 0, vx: 0, vy: 0, vz: 0, owner: 3, mode: 'held', target: null }, passOptions: [], shot: null, seven: null };
 }
 
+// The line-up behind the team editor: three players for the kit, or one player close up.
+function editorState() {
+  const s = menuState();
+  s.players = s.players.map((p) => (p.team === HOME ? { ...p, anim: 'idle' } : null));
+  s.ball = { ...s.ball, x: 1.6, y: 0.1, z: 0.62, owner: null, mode: 'loose' };
+  return s;
+}
+const EDITOR_GROUP = [[2, 0, -1.05, 0.15], [3, 0, 0, Math.PI], [0, 0, 1.05, -0.15]]; // player, x, z, turn: front, back, keeper
+
 function kitOf(team, i) {
-  const c = team.colors, gk = i === 0, shirt = gk ? c.keeper : c.shirt;
+  const c = team.colors, gk = i === 0, shirt = gk ? c.keeper : c.shirt, light = brightness(shirt) > 0.6;
   return {
     shirt, accent: c.accent, shorts: gk ? '#2a3040' : c.shorts, socks: gk ? c.keeper : c.shirt, keeper: gk, shoes: gk ? '#e94f64' : '#26304a',
-    number: gk ? '#16203c' : '#ffffff', numberEdge: gk ? '#ffffff' : c.shorts,
+    pattern: gk ? 'sides' : team.pattern, crest: team.crest,
+    number: light ? '#16203c' : '#ffffff', numberEdge: light ? '#ffffff' : '#16203c',
   };
 }
 
 export function createView(canvas, { teams } = {}) {
-  const T = [0, 1].map((i) => {
-    const t = teams && teams[i];
+  const readTeams = (list) => [0, 1].map((i) => {
+    const t = list && list[i];
     return (typeof t === 'string' ? TEAMS[t] : t) || (i ? TEAMS.hafen : TEAMS.blitz);
   });
+  let T = readTeams(teams);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -50,19 +62,28 @@ export function createView(canvas, { teams } = {}) {
   scene.add(sun, sun.target);
 
   const hall = buildHall(scene, T);
-  const kits = [];
-  for (let i = 0; i < 14; i++) { const t = T[i < 7 ? 0 : 1], kit = kitOf(t, i % 7); kit.cell = i; kit.nr = (t.players[i % 7] || {}).nr || i + 1; kits.push(kit); }
+  const makeKits = () => Array.from({ length: 14 }, (_, i) => {
+    const t = T[i < 7 ? 0 : 1];
+    return { ...kitOf(t, i % 7), cell: i, nr: (t.players[i % 7] || {}).nr || i + 1 };
+  });
+  const lookOf = (i) => (T[i < 7 ? 0 : 1].players[i % 7] || {}).look || {};
+  // what is part of the geometry; everything else is only in the shirt texture
+  const shapeKey = (kit, look) => JSON.stringify([look, kit.shirt, kit.accent, kit.shorts, kit.socks]);
+  const kits = makeKits();
+  let shirtKey = JSON.stringify(kits);
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, map: makeShirtTexture(kits), skinning: true });
   const stoolGeometry = new Builder().box(0.42, 0.34, 0.38, { color: '#d9a066', at: [0, 0.17, -0.06] }).build(), stoolMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
   const figures = kits.map((kit, i) => {
-    const f = makeFigure((T[i < 7 ? 0 : 1].players[i % 7] || {}).look || {}, kit, material);
+    const f = makeFigure(lookOf(i), kit, material);
     const stool = new THREE.Mesh(stoolGeometry, stoolMaterial); stool.visible = false; f.mesh.add(stool);
     scene.add(f.mesh);
-    return { ...f, stool, motion: newMotion(), x: 0, y: 0, z: 0, face: 0, vx: 0, vz: 0, ready: false, shown: false, sitting: false };
+    return { ...f, key: shapeKey(kit, lookOf(i)), stool, motion: newMotion(), x: 0, y: 0, z: 0, face: 0, vx: 0, vz: 0, ready: false, shown: false, sitting: false };
   });
   const shadows = createShadows(scene, 14), ball = createBall(scene), markers = createMarkers(scene), confetti = createConfetti(scene);
   const rig = createRig();
-  const fallback = menuState();
+  const fallback = menuState(), editor = editorState();
+  const editorPlayers = new Array(14).fill(null), editorView = { ...editor, players: editorPlayers };
+  let shownPlayer = null, editorT = 0;
   const ctx = { hasBall: false, defending: false, side: 0, speed: 0, back: false, seven: false, sitting: false, keeper: false, asks: false };
   const ballPos = new THREE.Vector3(0, 1, 0), lastBall = new THREE.Vector3(0, 1, 0), offset = new THREE.Vector3();
   let W = 0, H = 0, quality = 'high', mode = 'match', lastOwner = null, last = null, ballStarted = false;
@@ -130,6 +151,29 @@ export function createView(canvas, { teams } = {}) {
     lastBall.copy(ballPos);
   }
 
+  // Changes the clothes of all players whose team or look changed.
+  function dress() {
+    const next = makeKits(), key = JSON.stringify(next);
+    if (key !== shirtKey) { material.map.dispose(); material.map = makeShirtTexture(next); shirtKey = key; }
+    figures.forEach((f, i) => {
+      const k = shapeKey(next[i], lookOf(i));
+      if (k === f.key) return;
+      const n = makeFigure(lookOf(i), next[i], material);
+      f.mesh.remove(f.stool); scene.remove(f.mesh); f.mesh.geometry.dispose(); f.mesh.skeleton.dispose();
+      Object.assign(f, n, { key: k });
+      f.mesh.add(f.stool); scene.add(f.mesh);
+    });
+  }
+
+  function placeEditor(dt) {
+    editorT += dt;
+    editorPlayers.fill(null);
+    if (shownPlayer === null) {
+      for (const [i, x, z, turn] of EDITOR_GROUP) editorPlayers[i] = Object.assign(editor.players[i], { x, z, face: -Math.PI / 2 + turn });
+    } else editorPlayers[shownPlayer] = Object.assign(editor.players[shownPlayer], { x: 0, z: 0, face: -Math.PI / 2 + Math.sin(editorT * 0.8) * 0.75 });
+    return editorView;
+  }
+
   function applyQuality() {
     const high = quality === 'high';
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, high ? 2 : 1.25));
@@ -141,13 +185,13 @@ export function createView(canvas, { teams } = {}) {
   const view = {
     render(state, dt) {
       dt = clamp(num(dt, 1 / 60), 0, 0.1);
-      const s = mode === 'match' && state && Array.isArray(state.players) && state.players.length ? state : fallback; // the menu has its own line-up
+      const s = mode === 'team' ? placeEditor(dt) : mode === 'match' && state && Array.isArray(state.players) && state.players.length ? state : fallback; // the menu has its own line-up
       last = s;
       placePlayers(s, dt);
       placeBall(s, dt);
-      rig.update(s === fallback ? null : s, dt);
+      rig.update(s === fallback || s === editorView ? null : s, dt);
       markers.update(mode === 'match' && s !== fallback ? s : null, where, dt);
-      hall.update(dt, s.phase === 'goal' || s.phase === 'end' ? 0.8 : mode === 'menu' ? 0.3 : s.shot || s.phase === 'seven' ? 0.35 : 0.08, rig.cam.position.y);
+      hall.update(dt, s.phase === 'goal' || s.phase === 'end' ? 0.8 : mode !== 'match' ? 0.3 : s.shot || s.phase === 'seven' ? 0.35 : 0.08, rig.cam.position.y);
       confetti.update(dt);
       const lx = Math.round(rig.focus.x / 2) * 2;
       sun.target.position.set(lx, 0, 0); sun.position.set(lx - 7, 22, -6);
@@ -208,7 +252,9 @@ export function createView(canvas, { teams } = {}) {
       return best;
     },
 
-    setMode(m) { mode = m === 'menu' ? 'menu' : 'match'; rig.setMode(mode); },
+    setMode(m) { mode = m === 'menu' || m === 'team' ? m : 'match'; rig.setMode(mode); },
+    showPlayer(index) { shownPlayer = Number.isInteger(index) && index >= 0 && index < 7 ? index : null; rig.closeUp(shownPlayer !== null); },
+    setTeams(list) { T = readTeams(list); dress(); hall.setTeams(T); },
     setQuality(q) { const n = q === 'low' ? 'low' : 'high'; if (n !== quality) { quality = n; applyQuality(); } },
     stats() { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },
   };

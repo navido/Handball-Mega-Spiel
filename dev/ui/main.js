@@ -2,12 +2,13 @@
 //   npx esbuild dev/ui/main.js --bundle --outfile=<scratch>/main.js && cp dev/ui/index.html <scratch>/
 // In the console: dev.scene('attack'), dev.ui.event({ type: 'goal', team: 0, player: 2 }), dev.log
 import { TEAMS } from '../../src/shared/teams.js';
+import { cleanTeam, dressTeams } from '../../src/shared/team.js';
 import { ROLES } from '../../src/shared/constants.js';
 import { createUI } from '../../src/ui/index.js';
 import { createInput } from '../../src/input/index.js';
 import { createAudio } from '../../src/audio/index.js';
 
-const teams = [TEAMS.blitz, TEAMS.hafen];
+let teams = dressTeams(cleanTeam(null), TEAMS.hafen);
 const canvas = document.getElementById('court'), g = canvas.getContext('2d');
 const log = [];
 let cam = { x: -2, y: 7, pitch: 0.42 };
@@ -77,7 +78,12 @@ function draw() {
 
 const audio = createAudio();
 const ui = createUI(document.getElementById('ui'), {
-  teams, project: view.project, settings: { sound: true, language: new URLSearchParams(location.search).get('lang') || undefined, difficulty: 'easy' },
+  teams, team: cleanTeam(null), project: view.project,
+  onTeamOpen: () => { log.push(['teamOpen']); ui.showTeam(); },
+  onTeam: (team) => { log.push(['team', team]); teams = dressTeams(team, TEAMS.hafen); ui.setTeams(teams); },
+  onTeamFocus: (i) => log.push(['teamFocus', i]),
+  onTeamDone: () => { log.push(['teamDone']); ui.showMenu(); },
+  settings: { sound: true, language: new URLSearchParams(location.search).get('lang') || undefined, difficulty: 'easy' },
   onStart: (o) => { log.push(['start', o]); state = makeState('attack'); ui.showMatch(); },
   onPause: () => { log.push(['pause']); audio.pause(true); ui.showPause(); },
   onResume: () => { log.push(['resume']); audio.pause(false); ui.showMatch(); },

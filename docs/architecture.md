@@ -14,6 +14,20 @@ ES modules, bundled by `build.mjs` into one `dist/index.html`. The parts talk on
   - attack: behind the attackers, opponent goal at the top of the screen.
   - defence: behind the own goal. Shots fly towards the viewer.
 
+## Teams: `src/shared/team.js`
+
+The child's team has a saved form with names of colours, shapes and symbols:
+
+    { name, crest: { shape, symbol, color }, kit: { shirt, accent, shorts, pattern }, players: [7 x { name, nr, look }] }
+
+    cleanTeam(anything) -> saved form    // repairs old or broken data. Every change goes through it
+    dressTeams(saved, opponent) -> teams // [home, away] for sim, view and ui
+
+A ready team is `{ id, name, short, pattern, crest, colors: { shirt, shorts, accent, keeper }, players }` with colours as '#rrggbb'.
+`dressTeams` gives the opponent a spare kit when the shirts look too similar, and picks keeper colours that stand out.
+`src/shared/crest.js` holds the crest paths for SVG and canvas. Names are typed by children: show them as text, never as HTML.
+`main.js` stores the saved form on the device only.
+
 ## Sim: `src/sim/index.js`
 
 Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands give the same match.
@@ -70,7 +84,9 @@ Fouls, seven-metre throws and the end of a half also send 'whistle'.
     view.resize(width, height)
     view.project(x, y, z) -> { sx, sy }  // CSS pixels in the canvas
     view.pick(sx, sy, { team, exclude }) -> id | null   // generous: nearest player within about 60 px
-    view.setMode('menu' | 'match')       // menu = slow camera flight through the hall
+    view.setMode('menu' | 'team' | 'match') // menu = slow camera flight through the hall, team = preview for the editor
+    view.showPlayer(index | null)        // team mode: one player of HOME close up, or three players
+    view.setTeams(teams)                 // new clothes, looks, boards and crowd without a restart
     view.setQuality('low' | 'high')
     view.stats() -> { calls, triangles }
 
@@ -89,12 +105,15 @@ Tap and swipe only. What they mean depends on the state:
 
 ## UI: `src/ui/index.js`
 
-    createUI(root, { teams, settings, onStart({difficulty}), onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings(settings), project }) -> ui
-    ui.showMenu() / ui.showMatch() / ui.showPause() / ui.showHalftime(state) / ui.showEnd(state)
+    createUI(root, { teams, team, settings, onTeamOpen, onTeam(saved team), onTeamFocus(index | null), onTeamDone, onStart({difficulty}), onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings(settings), project }) -> ui
+    ui.showMenu() / ui.showTeam() / ui.showMatch() / ui.showPause() / ui.showHalftime(state) / ui.showEnd(state)
+    ui.setTeams(teams)        // after onTeam
     ui.update(state)          // every frame; only touch the DOM when a value changed
     ui.event(ev)              // short messages such as "TOR!"
     ui.hint(kind, ok)         // input reports a gesture, so the finger hints know what the child has learned
     ui.setLanguage('de'|'en')
+
+The team editor is `src/ui/team.js`. It covers the left 60 % of the screen; the preview is the view on the right.
 
 `settings` = `{ sound: bool, language: 'de'|'en', difficulty }`. `main.js` stores them. Texts live in `src/shared/i18n.js`: `t(key, vars)`, `setLanguage(lang)`, `getLanguage()`.
 

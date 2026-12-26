@@ -6,6 +6,7 @@ import { clamp, num, smooth } from './geo.js';
 
 const TOP_PX = 54, BOTTOM_PX = 14, SIDE_PX = 22; // free for HUD and rings
 const FOV = 38;
+const FREE = 0.4; // right part of the picture that the team editor leaves free (.hms-panel in ui/css.js)
 
 export function createRig() {
   const cam = new THREE.PerspectiveCamera(FOV, 2, 0.3, 140);
@@ -86,6 +87,16 @@ export function createRig() {
     focus.set(1, 0, 0);
   }
 
+  // Team editor: the players stand at x = 0 and look at the camera.
+  let close = false;
+  function team() {
+    const t = Math.tan(FOV * Math.PI / 360), half = t * (W / H);
+    const width = close ? 1.3 : 3.7, height = close ? 2.75 : 3.1;
+    const d = Math.max(width / (2 * half * FREE), height / (2 * t));
+    goal[0] = -d; goal[1] = close ? 1.06 : 1.1; goal[2] = -(1 - FREE) * half * d; goal[3] = 0; goal[4] = 0;
+    focus.set(1, 0, 0);
+  }
+
   function choose(state) {
     // keep the side after a goal or whistle until the next attack starts
     if (state.phase === 'seven' && state.seven) return state.seven.team === AWAY ? 'sevenDefence' : 'sevenAttack';
@@ -99,6 +110,7 @@ export function createRig() {
     cam, focus,
     get side() { return situation; },
     setMode(m) { if (m !== mode) { mode = m; first = true; situation = ''; } },
+    closeUp(on) { close = on; },
     shake(v) { if (!calm) shake = Math.max(shake, v); },
     resize(w, h) {
       W = w; H = h;
@@ -108,9 +120,10 @@ export function createRig() {
       first = true;
     },
     update(state, dt) {
-      const s = mode === 'menu' || !state ? 'menu' : choose(state);
+      const s = mode === 'team' ? 'team' : mode === 'menu' || !state ? 'menu' : choose(state);
       if (s !== situation) { situation = s; soft = 1; }
       if (s === 'menu') menu(dt);
+      else if (s === 'team') team();
       else if (s === 'defence') defence(state);
       else if (s === 'attack') attack(state);
       else seven(state, s === 'sevenDefence' ? -1 : 1);

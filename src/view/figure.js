@@ -1,6 +1,7 @@
 // One player = one skinned mesh = one draw call. Bind pose: standing, arms down, looking to +z.
 import * as THREE from 'three';
 import { Builder, canvasTexture, smooth } from './geo.js';
+import { drawCrest } from '../shared/crest.js';
 
 export const B = { root: 0, torso: 1, head: 2, armR: 3, foreR: 4, armL: 5, foreL: 6, legR: 7, shinR: 8, legL: 9, shinL: 10, tail: 11 };
 export const HIP = 0.78, KNEE = 0.41, ANKLE = 0.06, LEG = HIP - KNEE;
@@ -9,12 +10,26 @@ export const FIGURE_SCALE = 1.08;
 export const HAND = new THREE.Vector3(0, -0.33, 0.05); // ball position relative to the forearm bone
 
 // Shirts of all 14 players share one texture. Cell 15 is white for everything else.
-const COLS = 4, CW = 256, CH = 128;
+const COLS = 4, CW = 512, CH = 256;
 const WHITE = [3.5 / 4, 0.5 / 4];
 const cellUv = (i) => {
   const c = i % COLS, r = Math.floor(i / COLS), e = 2 / (CW * COLS), f = 2 / (CH * 4);
   return [c / 4 + e, 1 - (r + 1) / 4 + f, (c + 1) / 4 - e, 1 - r / 4 - f];
 };
+
+// Paints the second colour. Front = left half of the cell, back = right half, side seams at 0, 0.5 and 1.
+function paintPattern(g, pattern, x, y) {
+  const side = CW / 2;
+  if (pattern === 'stripes') for (let i = 0; i < 10; i++) g.fillRect(x + (i + 0.25) * CW / 10, y, CW / 20, CH);
+  else if (pattern === 'hoops') for (let i = 0; i < 4; i++) g.fillRect(x, y + (i + 0.5) * CH / 4, CW, CH / 8);
+  else if (pattern === 'half') for (const s of [0, 1]) g.fillRect(x + (s + 0.5) * side, y, side / 2, CH);
+  else if (pattern === 'sash') {
+    for (const s of [0, 1]) {
+      const a = x + s * side + 30, b = x + (s + 1) * side - 30;
+      g.beginPath(); g.moveTo(a, y + 20); g.lineTo(a + 70, y + 20); g.lineTo(b, y + CH); g.lineTo(b - 70, y + CH); g.fill();
+    }
+  } else for (const u of [0, 0.5, 1]) g.fillRect(x + u * CW - 12, y, 24, CH);
+}
 
 export function makeShirtTexture(list) {
   return canvasTexture(CW * COLS, CH * 4, (g) => {
@@ -23,17 +38,17 @@ export function makeShirtTexture(list) {
       const x = (i % COLS) * CW, y = Math.floor(i / COLS) * CH;
       g.save(); g.beginPath(); g.rect(x, y, CW, CH); g.clip();
       g.fillStyle = o.shirt; g.fillRect(x, y, CW, CH);
-      // side stripes and hem
       g.fillStyle = o.accent;
-      for (const u of [0, 0.5, 1]) g.fillRect(x + u * CW - 6, y, 12, CH);
-      g.fillRect(x, y + CH - 8, CW, 8);
-      g.font = '900 88px "Arial Black", "Helvetica Neue", Arial, sans-serif';
+      paintPattern(g, o.pattern, x, y);
+      g.fillRect(x, y + CH - 16, CW, 16); // hem
+      g.font = '900 176px "Arial Black", "Helvetica Neue", Arial, sans-serif';
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-      for (const [u, k] of [[0.75, 1], [0.25, 0.82]]) {
-        g.save(); g.translate(x + u * CW, y + CH * 0.52); g.scale(k * 0.8, k);
-        g.lineWidth = 12; g.strokeStyle = o.numberEdge; g.strokeText(String(o.nr), 0, 0);
+      for (const [u, k, v] of [[0.75, 1, 0.52], [0.25, 0.68, 0.64]]) {
+        g.save(); g.translate(x + u * CW, y + CH * v); g.scale(k * 0.8, k);
+        g.lineWidth = 24; g.strokeStyle = o.numberEdge; g.strokeText(String(o.nr), 0, 0);
         g.fillStyle = o.number; g.fillText(String(o.nr), 0, 0); g.restore();
       }
+      if (o.crest) drawCrest(g, o.crest, x + CW * 0.355, y + CH * 0.25, 58); // on the heart
       g.restore();
     });
   });
@@ -68,6 +83,9 @@ function hair(b, style, color) {
     b.ball(0.05, { color: '#ffffff', at: at(0, 0.1, -0.225), bone }, 8, 5);
     b.tube([[HEAD + 0.16, 0.02, 0.02, 0, -0.25], [HEAD + 0.13, 0.07, 0.06, 0, -0.28], [HEAD + 0.02, 0.085, 0.07, 0, -0.32],
       [HEAD - 0.14, 0.07, 0.06, 0, -0.32], [HEAD - 0.29, 0.012, 0.012, 0, -0.3]], { color, seg: 7, bone: B.tail });
+  } else if (style === 'bun') {
+    b.ball(0.055, { color: '#ffffff', at: at(0, 0.215, -0.07), scale: [1, 0.6, 1], bone }, 8, 5);
+    b.ball(0.1, { color, at: at(0, 0.295, -0.08), scale: [1, 0.88, 1], bone }, 9, 7);
   } else { // short: a tuft on top
     b.ball(0.09, { color, at: at(0.02, 0.2, 0.05), scale: [1.3, 0.5, 1], rot: [0.2, 0, -0.2], bone }, 8, 5);
   }

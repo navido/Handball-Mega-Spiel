@@ -119,6 +119,81 @@ test('pause stops the match', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => __game.mode)).toBe('match');
 });
 
+async function openTeam(page) {
+  await page.getByRole('button', { name: 'Mein Team' }).tap();
+  await expect.poll(() => page.evaluate(() => __game.mode)).toBe('team');
+}
+const pick = (page, set, value) => page.locator(`[data-set="${set}"][data-v="${value}"]`).tap();
+
+test('a child designs the own team, plays with it and finds it again', async ({ page }) => {
+  await open(page);
+  await openTeam(page);
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('<b>Löwen</b>');
+  await pick(page, 'symbol', 'crown');
+  await pick(page, 'tab', 'kit');
+  await pick(page, 'shirt', 'blue');
+  await pick(page, 'pattern', 'hoops');
+  await pick(page, 'tab', 'player');
+  await pick(page, 'player', '2');
+  await page.getByRole('textbox', { name: 'Name der Figur' }).fill('Zoë');
+  await page.getByRole('button', { name: 'Größere Nummer' }).tap(); // 10 is taken
+  await pick(page, 'hairStyle', 'bun');
+  await page.getByRole('button', { name: 'Fertig' }).tap();
+  await expect.poll(() => page.evaluate(() => __game.mode)).toBe('menu');
+
+  const check = async () => {
+    const [home, away] = await page.evaluate(() => __game.teams);
+    expect(home).toMatchObject({ name: 'bLöwenb', short: 'BLÖ', pattern: 'hoops', crest: { symbol: 'crown' }, colors: { shirt: '#1478d4' } });
+    expect(home.players[2]).toMatchObject({ name: 'Zoë', nr: 11, look: { hairStyle: 'bun' } });
+    expect(away.colors.shirt).not.toBe('#1478d4');
+    await expect(page.locator('.hms-versus')).toContainText('bLöwenb');
+  };
+  await check();
+  await page.reload();
+  await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
+  await check();
+  await start(page);
+  expect(await page.evaluate(() => __game.state.players[2])).toMatchObject({ name: 'Zoë', nr: 11 });
+  await expect(page.locator('.hms-bar')).toContainText('BLÖ');
+});
+
+test('undo takes back the dice and a typed name in one step', async ({ page }) => {
+  await open(page);
+  await openTeam(page);
+  const name = page.getByRole('textbox', { name: 'Name', exact: true }), undo = page.getByRole('button', { name: 'Zurücknehmen' });
+  await expect(undo).toBeDisabled();
+  await name.tap();
+  await name.press('End');
+  await name.pressSequentially('xyz');
+  await name.press('Enter');
+  await expect(name).toHaveValue('Blitzfüchsexyz');
+  await page.getByRole('button', { name: 'Würfeln' }).tap();
+  await expect(name).not.toHaveValue('Blitzfüchsexyz');
+  await undo.tap();
+  await expect(name).toHaveValue('Blitzfüchsexyz');
+  await undo.tap();
+  await expect(name).toHaveValue('Blitzfüchse');
+  await expect(undo).toBeDisabled();
+  await name.fill('');
+  await name.blur();
+  await expect(name).toHaveValue('Blitzfüchse');
+});
+
+test('a long team name does not cover the editor', async ({ page }) => {
+  await open(page);
+  await openTeam(page);
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('WWWWWWWWWWWWWW');
+  const [panel, crest, name] = await Promise.all(['.hms-panel', '.hms-badge span', '.hms-badge b'].map((s) => page.locator(s).boundingBox()));
+  expect(crest.x).toBeGreaterThanOrEqual(panel.x + panel.width);
+  expect(name.x + name.width).toBeLessThanOrEqual(844);
+});
+
+test('broken saved data does not stop the game', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('handball-mega-spiel-team-1', '{"players":[{"look":7}],"kit"'));
+  await open(page);
+  expect(await page.evaluate(() => __game.teams[0].name)).toBe('Blitzfüchse');
+});
+
 test.describe('offline', () => {
   base.use({ serviceWorkers: 'allow' });
   base('the game opens without a network after the first visit', async ({ page, context }) => {

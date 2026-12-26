@@ -15,7 +15,7 @@ test('German and English have the same keys and variables', () => {
 test('every key used in the UI exists', () => {
   const dir = new URL('../../src/ui/', import.meta.url);
   const code = readdirSync(dir).map((f) => readFileSync(new URL(f, dir), 'utf8')).join('\n');
-  const used = [...code.matchAll(/['"]((?:menu|title|sound|hud|turn|hint|msg|pause|half|end|stat|rotate|common|language|difficulty)\.\w+)['\"]/g)].map((m) => m[1]);
+  const used = [...code.matchAll(/['"]((?:menu|title|sound|hud|turn|hint|msg|pause|half|end|stat|rotate|common|team|language|difficulty)\.\w+)['\"]/g)].map((m) => m[1]);
   assert.ok(used.length > 40);
   for (const k of used) assert.ok(k in TEXTS.de, k);
 });
