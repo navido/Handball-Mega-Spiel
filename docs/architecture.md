@@ -14,6 +14,11 @@ ES modules, bundled by `build.mjs` into one `dist/index.html`. The parts talk on
   - attack: behind the attackers, opponent goal at the top of the screen.
   - defence: behind the own goal. Shots fly towards the viewer.
 
+## Line-up
+
+4 against 4 plus keepers. Each team has seven players, so two always sit on the bench. `LINEUP` in `src/shared/constants.js` says who plays in which half and in which place. LW and RW play the first half, LB and RB the second half. GK, CB and PV play the whole match.
+`offCourt(player)` is true for the bench and for a suspension. Use it before you treat a player as somebody on the court.
+
 ## Teams: `src/shared/team.js`
 
 The child's team has a saved form with names of colours, shapes and symbols:
@@ -56,17 +61,20 @@ Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands
     phaseT                 // seconds in this phase
     half: 1|2, clock       // clock = seconds left in this half, runs only in 'play' and 'seven'
     score: [n, n], possession: 0|1
-    slowmo                 // 1 = normal, smaller while an opponent shot flies, so a child can react
-    controlled             // id of the ball carrier (attack) or the active defender (defence), or null
+    slowmo                 // 1 = normal, smaller while an opponent shot flies, and for a short time while the child aims
+    controlled             // id of the ball carrier (attack) or the active defender (defence), or null.
+                           // The active defender steps out to the ball, or follows the thumb of the child
     players[14]            // index = id. 0-6 HOME, 7-13 AWAY, each in ROLES order (0 and 7 = GK)
-      { id, team, role, nr, name, x, z, y, face, speed, anim, animT, out, side }
+      { id, team, role, nr, name, x, z, y, face, speed, anim, animT, out, bench, side }
       // y = jump height of the feet; face = rotation about y, 0 looks to +z, PI/2 looks to +x
-      // anim: 'idle'|'run'|'dribble'|'pass'|'shoot'|'jumpshot'|'block'|'tackle'|'save'|'cheer'|'sad'
+      // anim: 'idle'|'run'|'dribble'|'pass'|'shoot'|'jumpshot'|'block'|'tackle'|'save'|'cheer'|'sad'|'sixseven'
       // animT = seconds since anim started; side = -1|0|1, direction of a save/block in z
       // out = seconds of suspension left. The player first runs to the side line and sits there at z = 11.
+      // bench = true: does not play in this half, sits at z = 11 with out = 0
     ball { x, y, z, vx, vy, vz, owner, mode: 'held'|'pass'|'shot'|'loose', target }
       // owner = player id or null; target = receiver id during a pass
     passOptions: [{ id, open }]  // HOME attack only; open 0..1, 1 = safe
+    aim: null | { z, y, chance }  // the child aims: spot in the goal plane, chance of a goal 0..1 right now
     shot: null | { team, y, z, t, eta }  // where (goal plane) and when the current shot arrives. t = seconds since release, eta = seconds left
     seven: null | { team, shooter, ready }  // seven-metre throw; ready = shooter may throw
     stats: [{ shots, goals, saves, steals }, {…}]
@@ -75,7 +83,11 @@ Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands
 
     { type: 'pass', to: id }                 // HOME has the ball
     { type: 'shoot', z: -1..1, h: 0..1 }     // aim: -1/1 = left/right post, 0/1 = floor/crossbar. Also for a seven-metre throw
-    { type: 'defend', target: id | null }    // AWAY has the ball. Tap an opponent: the nearest defender tackles or blocks. null = ball carrier
+    { type: 'aim', z: -1..1, h: 0..1 }       // shows where 'shoot' with the same values would go. z: null ends it.
+                                             // Accepted (true) only while a HOME player could shoot
+    { type: 'move', x: -1..1, z: -1..1 }     // thumb stick, stays until the next 'move'. Steers the HOME ball carrier or the
+                                             // active defender. 0, 0 = they run alone again
+    { type: 'defend', target: id | null }    // AWAY has the ball. Tap an opponent: a defender tackles or blocks, the steered one if near. null = ball carrier
     { type: 'save', z: -1..1, h: 0..1 }      // AWAY shot is in the air, or their seven-metre throw is near
     { type: 'resume' }                       // leaves 'halftime'
 
@@ -84,7 +96,11 @@ Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands
     { type, team?, player?, ... }
     'whistle', 'kickoff', 'pass', 'catch', 'intercept' , 'steal', 'shot', 'save', 'post', 'miss', 'block',
     'goal' {team, player, score}, 'foul' {team, player}, 'suspension' {team, player}, 'seven' {team},
+    'stop' {team, player} = a tackle without a steal or a foul: the attacker has to stop for a moment,
     'halftime', 'end' {score}, 'bounce' {player? = dribble}
+
+When a goal makes the score 7:6 or 6:7 (`isSixSeven` in `src/shared/constants.js`), the scorer gets the anim 'sixseven' for `TIME.sixSeven`.
+The phase 'goal' is longer by that time. The scorer looks to -x, the others step aside, and the view moves the camera in front of the scorer.
 
 Fouls, seven-metre throws and the end of a half also send 'whistle'.
 
@@ -101,20 +117,28 @@ Fouls, seven-metre throws and the end of a half also send 'whistle'.
     view.setHall(countryId)              // builds another hall, also createView(canvas, { teams, hall })
     view.setTeams(teams)                 // new clothes, looks, boards and crowd without a restart
     view.setQuality('low' | 'high')
-    view.stats() -> { calls, triangles }
+    view.stats() -> { calls, triangles, joke }  // joke = the boards show the "six seven" joke now
+
+The boards around the court sometimes show a "six seven" joke instead of the teams. `src/view/joke.js` decides when:
+first after 10 to 25 seconds, then for 6.7 seconds, then again after 25 to 50 seconds. It only changes the picture and never the match.
 
 ## Input: `src/input/index.js`
 
     createInput(element, { view, getState, onCommand, onHint }) -> { setEnabled(bool), destroy() }
 
-Tap and swipe only. What they mean depends on the state:
+What a gesture means depends on the state:
 
-| State | Tap | Swipe |
-|---|---|---|
-| HOME has the ball | pass to the tapped player | shoot |
-| AWAY has the ball | tackle or block | - |
-| AWAY shot in the air or AWAY seven | - | save in this direction, also just before the shot |
-| HOME seven, ready | - | throw |
+| State | Tap | Drag on the left | Drag on the right |
+|---|---|---|---|
+| HOME has the ball | pass to the tapped player | steer the ball carrier | aim, lift the finger to shoot |
+| AWAY has the ball | tackle or block | steer the active defender | save, if a shot may come |
+| AWAY shot in the air or AWAY seven | - | save in this direction | save in this direction |
+| HOME seven, ready | - | aim, lift the finger to throw | aim, lift the finger to throw |
+
+- Left means the left 42 % of the screen. The stick appears under the thumb. Steering is optional.
+- The aim depends only on the movement of the finger, not on the player. Pulling down or going back to the start cancels.
+- One finger can steer while another one taps or aims.
+- `onHint(kind, ok)`: kind is 'move', 'pass', 'shoot', 'defend' or 'save'.
 
 ## UI: `src/ui/index.js`
 

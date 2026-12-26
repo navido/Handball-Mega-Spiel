@@ -9,7 +9,7 @@ const N = Number(process.env.SIM_MATCHES) || 40;
 test('balance: idle loses, an average child wins on easy, 3 to 5 minutes', () => {
   const table = {};
   for (const difficulty of ['easy', 'normal', 'hard']) {
-    for (const skill of ['idle', 'average', 'good']) {
+    for (const skill of ['idle', 'average', 'runner', 'good']) {
       const r = { home: 0, away: 0, win: 0, draw: 0, minutes: 0 };
       for (let seed = 1; seed <= N; seed++) {
         const { match, real } = playMatch({ seed: seed + 500, difficulty, skill });
@@ -32,6 +32,8 @@ test('balance: idle loses, an average child wins on easy, 3 to 5 minutes', () =>
     const t = table[`${d} average`];
     assert.ok(t.home + t.away > 8 && t.home + t.away < 25);
   }
+  // Steering helps, but running alone must not win every match on every level.
+  assert.ok(table['easy runner'].win > 70 && table['hard runner'].win < 90);
   assert.ok(table['easy average'].win > 70);
   assert.ok(table['easy average'].win > table['hard average'].win);
 });

@@ -1,7 +1,7 @@
 // The camera always looks towards +x. Its angle is fixed per situation, and the position follows from
 // "all important points must be inside the picture". That can be solved directly, without searching.
 import * as THREE from 'three';
-import { AWAY, GOAL, HOME } from '../shared/constants.js';
+import { AWAY, GOAL, HOME, offCourt } from '../shared/constants.js';
 import { clamp, num, smooth } from './geo.js';
 
 const TOP_PX = 54, BOTTOM_PX = 14, SIDE_PX = 22; // free for HUD and rings
@@ -13,7 +13,7 @@ export function createRig() {
   let W = 844, H = 390, tx = 1, tTop = 1, tBot = 1;
   // current and target: x, y, z, pitch, yaw + velocities
   const cur = new Float64Array(5), goal = new Float64Array(5), vel = new Float64Array(5);
-  let first = true, mode = 'match', situation = '', soft = 0, menuT = 0, shake = 0, shakeT = 0;
+  let first = true, mode = 'match', situation = '', before = '', soft = 0, menuT = 0, shake = 0, shakeT = 0;
   const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const focus = new THREE.Vector3();
 
@@ -46,12 +46,12 @@ export function createRig() {
   function attack(state) {
     readBall(state);
     let minX = Math.min(bx, 11);
-    for (const p of state.players) if (p && p.team === HOME && p.role !== 'GK' && !(p.out > 0) && num(p.x) > Math.min(bx, 12) - 5) minX = Math.min(minX, num(p.x));
+    for (const p of state.players) if (p && p.team === HOME && p.role !== 'GK' && !offCourt(p) && num(p.x) > Math.min(bx, 12) - 5) minX = Math.min(minX, num(p.x));
     // far away from the goal: look flatter, so the player stays large
     start(0.56 - 0.26 * smooth(9, -8, minX));
     see(20, GOAL.height + 0.25, -GOAL.halfWidth - 0.4); see(20, GOAL.height + 0.25, GOAL.halfWidth + 0.4);
     see(bx - 0.75, 0, bz - 0.9); see(bx - 0.75, 0, bz + 0.9); see(bx, 2.2, bz);
-    for (const p of state.players) if (p && p.team === HOME && p.role !== 'GK' && !(p.out > 0) && num(p.x) > Math.min(bx, 12) - 5) person(p, 1.1);
+    for (const p of state.players) if (p && p.team === HOME && p.role !== 'GK' && !offCourt(p) && num(p.x) > Math.min(bx, 12) - 5) person(p, 1.1);
     solve(0.5, bz * 0.35);
     focus.set((minX + 18) / 2, 0, bz * 0.3);
   }
@@ -64,7 +64,7 @@ export function createRig() {
     see(bx, 2.3, bz); see(bx, 0, bz - 1); see(bx, 0, bz + 1);
     // own goal with keeper in the lower part
     for (const s of [-1, 1]) { see(gx - 0.25, 0, s * 2.1); see(gx, 2.2, s * 2.1); }
-    for (const p of state.players) if (p && p.team === AWAY && p.role !== 'GK' && !(p.out > 0) && num(p.x) < -5) person(p, 0.5);
+    for (const p of state.players) if (p && p.team === AWAY && p.role !== 'GK' && !offCourt(p) && num(p.x) < -5) person(p, 0.5);
     see(gx + 11, 2.1, 0);
     solve(0.1, bz * 0.1);
     focus.set(gx + 6 + away * 4, 0, 0);
@@ -97,12 +97,20 @@ export function createRig() {
     focus.set(1, 0, 0);
   }
 
+  // The scorer of 7:6 or 6:7 from the front, whole body.
+  const starOf = (state) => (state.phase === 'goal' && state.players.find((p) => p && p.anim === 'sixseven')) || null;
+  function star(p) {
+    goal[0] = num(p.x) - 4.4; goal[1] = 1.35; goal[2] = num(p.z); goal[3] = 0.07; goal[4] = 0;
+    focus.set(num(p.x), 0, 0);
+  }
+
   function choose(state) {
+    if (starOf(state)) return 'star';
     // keep the side after a goal or whistle until the next attack starts
     if (state.phase === 'seven' && state.seven) return state.seven.team === AWAY ? 'sevenDefence' : 'sevenAttack';
     if (state.shot && state.shot.team === AWAY) return situation === 'sevenDefence' ? situation : 'defence';
     if (state.shot && state.shot.team === HOME) return situation === 'sevenAttack' ? situation : 'attack';
-    if ((state.phase === 'goal' || state.phase === 'halftime' || state.phase === 'end') && situation && situation !== 'menu') return situation;
+    if ((state.phase === 'goal' || state.phase === 'halftime' || state.phase === 'end') && situation && situation !== 'menu') return situation === 'star' ? before || 'attack' : situation;
     return state.possession === AWAY ? 'defence' : 'attack';
   }
 
@@ -121,9 +129,10 @@ export function createRig() {
     },
     update(state, dt) {
       const s = mode === 'team' ? 'team' : mode === 'menu' || !state ? 'menu' : choose(state);
-      if (s !== situation) { situation = s; soft = 1; }
+      if (s !== situation) { before = situation; situation = s; soft = s === 'star' ? 0 : 1; }
       if (s === 'menu') menu(dt);
       else if (s === 'team') team();
+      else if (s === 'star') star(starOf(state));
       else if (s === 'defence') defence(state);
       else if (s === 'attack') attack(state);
       else seven(state, s === 'sevenDefence' ? -1 : 1);

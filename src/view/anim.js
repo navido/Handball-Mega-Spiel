@@ -102,6 +102,12 @@ export function animate(fig, m, p, c, dt) {
       P[J.y] = Math.abs(Math.sin(T * 5.5 + p.id)) * 0.24 * (1 - A * 0.6); P[J.hx] = -0.25; P[J.tx] = -0.06;
       break;
     }
+    case 'sixseven': { // palms up, the hands go up and down in turn
+      const h = Math.sin(T * 8);
+      arms(P, -0.62 - h * 0.34, 0.3, -1.0 - h * 0.3, -0.62 + h * 0.34, 0.3, -1.0 + h * 0.3); rate = 24;
+      P[J.tx] = -0.04; P[J.tz] = h * 0.08; P[J.hx] = -0.05; P[J.hy] = h * 0.14; P[J.y] = Math.abs(h) * 0.03;
+      break;
+    }
     case 'sad':
       arms(P, 0.05, 0.06, -0.15, 0.05, 0.06, -0.15);
       P[J.tx] = 0.24; P[J.hx] = 0.42; P[J.hy] = Math.sin(T * 1.5) * 0.2;

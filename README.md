@@ -1,13 +1,14 @@
 # Handball Mega Spiel
 
-Ein Handball-Actionspiel 7 gegen 7 für Kinder von 7 bis 10 Jahren. Es läuft im Browser auf dem iPhone, im Querformat und offline.
+Ein Handball-Actionspiel 4 gegen 4 plus Torwart für Kinder von 7 bis 10 Jahren. Es läuft im Browser auf dem iPhone, im Querformat und offline.
 
 ## Spielen
 
 | Situation | Finger |
 |---|---|
-| Dein Team hat den Ball | Mitspieler antippen: Pass. Zum Tor wischen: Wurf |
+| Dein Team hat den Ball | Mitspieler antippen: Pass. Rechts ziehen: zielen. Loslassen: Wurf. Nach unten ziehen: abbrechen |
 | Der Gegner hat den Ball | Gegner antippen: blocken oder Ball erobern |
+| Dein Team hat den Ball oder der Gegner | Links ziehen: selbst laufen. Ohne Daumen laufen alle allein |
 | Der Gegner wirft | In die Richtung des Balls wischen: Parade |
 
 ## Weltreise

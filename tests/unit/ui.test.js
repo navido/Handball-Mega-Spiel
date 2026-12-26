@@ -8,7 +8,7 @@ import { TEXTS } from '../../src/shared/i18n.js';
 import { createAudio } from '../../src/audio/index.js';
 
 const teams = [TEAMS.blitz, TEAMS.germany];
-const none = { pass: false, shoot: false, defend: false, save: false };
+const none = { move: false, pass: false, shoot: false, defend: false, save: false };
 const base = (o = {}) => ({ phase: 'play', possession: 0, shot: null, seven: null, controlled: 0, players: [{ x: 0 }], ball: { mode: 'held' }, passOptions: [{ id: 2, open: 1 }], ...o });
 
 test('UI and input agree on whose turn it is', () => {
@@ -26,8 +26,9 @@ test('UI and input agree on whose turn it is', () => {
 
 test('hints appear with the situation and stop once learned', () => {
   assert.equal(chooseHint(base(), none), 'pass');
-  assert.equal(chooseHint(base(), { ...none, pass: true }), null);
-  assert.equal(chooseHint(base({ players: [{ x: 11 }] }), { ...none, pass: true }), 'shoot');
+  assert.equal(chooseHint(base(), { ...none, pass: true }), 'move');
+  assert.equal(chooseHint(base(), { ...none, pass: true, move: true }), null);
+  assert.equal(chooseHint(base({ players: [{ x: 11 }] }), { ...none, pass: true, move: true }), 'shoot');
   assert.equal(chooseHint(base({ players: [{ x: 11 }] }), none, 6), 'shoot');
   assert.equal(chooseHint(base({ possession: 1 }), none), 'defend');
   assert.equal(chooseHint(base({ shot: { team: 1 } }), none), 'save');
@@ -43,7 +44,7 @@ test('result, clock and readable team colours', () => {
 });
 
 test('every message has a text', () => {
-  for (const type of ['goal', 'save', 'seven', 'suspension', 'post', 'miss', 'block', 'steal', 'intercept', 'foul', 'kickoff']) {
+  for (const type of ['goal', 'save', 'seven', 'suspension', 'post', 'miss', 'block', 'steal', 'intercept', 'foul', 'stop', 'kickoff']) {
     for (const team of [0, 1]) {
       const m = messageFor({ type, team, player: team * 7 + 2 }, teams);
       if (!m) continue;
@@ -52,6 +53,12 @@ test('every message has a text', () => {
     }
   }
   assert.equal(messageFor({ type: 'goal', team: 0, player: 2 }, teams).vars.name, 'Lina');
+  const goal = (team, score) => messageFor({ type: 'goal', team, player: team * 7 + 2, score }, teams);
+  for (const m of [goal(0, [7, 6]), goal(0, [6, 7]), goal(1, [7, 6]), goal(1, [6, 7])]) {
+    assert.equal(m.key, 'msg.sixSeven');
+    for (const lang of ['de', 'en']) assert.ok(TEXTS[lang][m.key] && TEXTS[lang][m.sub]);
+  }
+  assert.equal(goal(0, [7, 7]).key, 'msg.goal');
   assert.equal(messageFor({ type: 'bounce' }, teams), null);
 });
 
