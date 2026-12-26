@@ -311,3 +311,18 @@ test.describe('offline', () => {
     await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
   });
 });
+
+test('the six seven joke on the boards comes and goes', async ({ page }) => {
+  await open(page);
+  await start(page);
+  const seen = await page.evaluate(() => {
+    const { view, state } = __game, list = [view.stats().joke];
+    for (let i = 0; i < 1200 && list.length < 3; i++) {
+      view.render(state, 0.1);
+      const { joke } = view.stats();
+      if (joke !== list[list.length - 1]) list.push(joke);
+    }
+    return list;
+  });
+  expect(seen).toEqual([false, true, false]);
+});

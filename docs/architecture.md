@@ -104,7 +104,10 @@ Fouls, seven-metre throws and the end of a half also send 'whistle'.
     view.setHall(countryId)              // builds another hall, also createView(canvas, { teams, hall })
     view.setTeams(teams)                 // new clothes, looks, boards and crowd without a restart
     view.setQuality('low' | 'high')
-    view.stats() -> { calls, triangles }
+    view.stats() -> { calls, triangles, joke }  // joke = the boards show the "six seven" joke now
+
+The boards around the court sometimes show a "six seven" joke instead of the teams. `src/view/joke.js` decides when:
+first after 10 to 25 seconds, then for 6.7 seconds, then again after 25 to 50 seconds. It only changes the picture and never the match.
 
 ## Input: `src/input/index.js`
 
