@@ -1,10 +1,12 @@
 // Sound with the Web Audio API only: no files, no network. Kit adapted from kick-manager/z_sound.js (same owner, MIT).
 // Without AudioContext every call is a silent no-op.
+import { introStage } from '../shared/intro.js';
+
 const LEVEL = 0.7;
 
 export function createAudio() {
   const win = globalThis.window, doc = globalThis.document;
-  let ctx = null, master = null, noiseBuffer = null, crowd = null;
+  let ctx = null, master = null, noiseBuffer = null, crowd = null, rotor = null, introPart = null;
   let on = true, paused = false, crowdLevel = 0, holdUntil = 0, lastUpdate = 0;
   const last = {};
 
@@ -35,6 +37,12 @@ export function createAudio() {
     const lfo = ctx.createOscillator(), depth = ctx.createGain();
     lfo.frequency.value = 0.13; depth.gain.value = 90; lfo.connect(depth); depth.connect(filter.frequency); lfo.start();
     crowd = { gain, filter };
+    // helicopter of the TV intro: deep noise, chopped 11 times per second
+    const wind = ctx.createBufferSource(), low2 = ctx.createBiquadFilter(), chop = ctx.createGain(), blades = ctx.createOscillator(), depth2 = ctx.createGain();
+    wind.buffer = noiseBuffer; wind.loop = true; wind.playbackRate.value = 0.6;
+    low2.type = 'lowpass'; low2.frequency.value = 240; chop.gain.value = 0.5; blades.frequency.value = 11; depth2.gain.value = 0.5;
+    rotor = ctx.createGain(); rotor.gain.value = 0;
+    wind.connect(low2); low2.connect(chop); blades.connect(depth2); depth2.connect(chop.gain); chop.connect(rotor); rotor.connect(master); wind.start(); blades.start();
     return ctx;
   }
 
@@ -172,6 +180,15 @@ export function createAudio() {
       const live = state && (state.phase === 'play' || state.phase === 'seven');
       const near = live ? Math.max(0, (Math.abs(state.ball.x) - 6) / 14) : 0;
       setCrowd(live ? 0.035 + Math.min(1, near) * 0.07 + (state.phase === 'seven' ? 0.02 : 0) : 0.03);
+    },
+    // Every frame of the TV intro with view.intro(), and null at its end.
+    intro(info) {
+      const part = info && ready() ? (introStage(info.t, info.open).outside ? 'outside' : 'inside') : null;
+      if (part === introPart || !ctx) return;
+      introPart = part;
+      rotor.gain.setTargetAtTime(part === 'outside' ? 0.2 : 0, ctx.currentTime, 0.3);
+      if (part === 'outside') { try { sfx.fanfare(); } catch { /* ignore */ } }
+      if (part === 'inside') { try { sfx.cheer(0.7); } catch { /* ignore */ } }
     },
     pause(value) {
       paused = !!value;

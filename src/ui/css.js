@@ -137,6 +137,26 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms .go:disabled{opacity:.4;filter:grayscale(1)}
 .hms-place .go{font-size:24px}
 
+/* TV intro: the stadium stays visible, texts are at the bottom. A tap anywhere goes on */
+.hms-intro{overflow:hidden}
+.hms-wipe{position:absolute;inset:-2% -35%;display:flex}
+.hms-wipe i{flex:1;background:var(--c)}.hms-wipe i+i{border-left:14px solid #fff}
+.hms-live-tv{position:absolute;top:calc(12px + var(--st));left:var(--sl);display:flex;align-items:center;gap:7px;font-size:18px;font-weight:900;letter-spacing:.06em}
+.hms-live-tv i{width:13px;height:13px;border-radius:50%;background:#ff3b4a;box-shadow:0 0 0 2px #fff;animation:hms-pulse .6s infinite alternate}
+.hms-lower{position:absolute;left:var(--sl);bottom:calc(16px + var(--sb));max-width:70%;display:flex;align-items:center;gap:10px;animation:hms-slide .45s cubic-bezier(.2,1,.4,1)}
+.hms-lower.place{flex-direction:column;align-items:flex-start;gap:0;background:var(--panel);border-left:9px solid var(--sun);border-radius:12px;padding:8px 20px 9px 14px}
+.hms-lower.place b{font-size:30px;font-weight:900;line-height:1.1}
+.hms-lower.place span{font-size:18px;color:var(--sun)}
+.hms-lower .tm{display:flex;align-items:center;gap:9px;min-width:0;background:var(--c);color:var(--ink);border-radius:14px;padding:8px 14px;font-size:20px}
+.hms-lower .tm b{font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hms-lower .cr{width:42px;height:42px;flex:none}
+.hms-lower>i{font-style:normal;font-size:26px;text-shadow:0 1px 4px var(--navy)}
+.hms .hms-skip{position:absolute;inset:0;width:100%;height:100%;border-radius:0;background:none;align-items:flex-end;justify-content:flex-end;padding:0 var(--sr) calc(16px + var(--sb)) 0}
+.hms .hms-skip:active{transform:none}
+.hms .hms-skip:focus-visible{outline:none}
+.hms .hms-skip:focus-visible>span{outline:4px solid var(--sky);outline-offset:3px}
+.hms-skip>span{display:flex;align-items:center;gap:6px;background:var(--sun);color:var(--navy);border-radius:14px;padding:9px 16px 9px 11px;font-size:20px;font-weight:900}
+
 /* match HUD, in px so that it never grows above 44 px */
 .hms-hud{position:absolute;inset:0;font-size:16px}
 .hms-bar{position:absolute;top:calc(5px + var(--st));left:50%;transform:translateX(-50%);height:38px;display:flex;align-items:stretch;border-radius:12px;overflow:hidden;background:var(--panel);font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -219,6 +239,7 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 
 .hms-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @keyframes hms-pulse{to{transform:scale(1.07)}}
+@keyframes hms-slide{from{transform:translateX(-110%)}}
 @keyframes hms-pop{from{transform:scale(.4)}}
 @keyframes hms-star{from{transform:scale(0) rotate(-50deg)}}
 @keyframes hms-tap{0%,60%,100%{transform:translate(8px,16px)}22%,38%{transform:none}}

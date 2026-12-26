@@ -6,6 +6,9 @@ import { inkOn } from '../shared/color.js';
 import { drawCrest } from '../shared/crest.js';
 import { t } from '../shared/i18n.js';
 import { createJoke } from './joke.js';
+import { buildRoom } from './room.js';
+import { buildOutside } from './outside.js';
+import { loft } from './shapes.js';
 
 const L = COURT.halfLength, W = COURT.halfWidth, G = GOAL.halfWidth;
 
@@ -35,7 +38,6 @@ function dashed(b, pts, width, on, off, o) {
 function buildFloor(scene, look) {
   const floor = new Builder(), wood = look.wood, blue = look.out, line = '#ffffff';
   const rect = (x0, z0, x1, z1, color) => floor.fan([(x0 + x1) / 2, (z0 + z1) / 2], [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]], { color });
-  rect(-48, -30, 40, 30, '#3a4a66');
   rect(-L - 3, -W - 3.4, L + 3, W + 3.4, blue);
   rect(-L, -W, L, W, wood);
   floor.fan([-L, 0], areaLine(-1, AREA.radius), { color: '#4d9fd6' });
@@ -86,6 +88,11 @@ function seats() {
       if (rnd() < 0.86) out.push([-14.5 + i * 1 + rnd() * 0.25, y, s * (W + 5.6 + row * 1.05), s < 0 ? 0 : Math.PI, rnd()]);
     }
   }
+  // the two far corners between the stands
+  for (let row = 0; row < ROWS; row++) for (const s of [-1, 1]) {
+    const o = row * 1.05 + 0.6, n = Math.max(1, Math.round(o * 1.4));
+    for (let i = 0; i < n; i++) if (rnd() < 0.86) { const a = (i + 0.5) / n * Math.PI / 2; out.push([L + 5 + Math.cos(a) * o, 0.75 + row * 0.62, s * (W + 5.1 + Math.sin(a) * o), -Math.PI / 2 - s * a, rnd()]); }
+  }
   return out;
 }
 
@@ -134,25 +141,10 @@ function buildStands(scene, teams, look) {
     b.box(1.05, h, 32, { color: c, at: [L + 5.7 + o, h / 2, 0] });
     for (const s of [-1, 1]) b.box(41, h, 1.05, { color: c, at: [4.5, h / 2, s * (W + 5.7 + o)] });
   }
-  // walls and roof
-  b.box(0.4, 13, 60, { color: look.wall, at: [L + 14, 6.5, 0] });
-  b.box(0.45, 1.2, 60, { color: look.band, at: [L + 13.95, 7.2, 0] });
-  for (const s of [-1, 1]) {
-    b.box(90, 13, 0.4, { color: look.side, at: [0, 6.5, s * (W + 14)] });
-    b.box(90, 1.2, 0.45, { color: look.band, at: [0, 7.2, s * (W + 13.95)] });
+  for (let row = 0; row < ROWS; row++) for (const s of [-1, 1]) {
+    const h = 0.75 + row * 0.62, r = 0.18 + row * 1.05, c = step[row % 2];
+    loft(b, [[0, r + 1.05, r + 1.05, c], [h, r + 1.05, r + 1.05, c], [h, r, r]], { seg: 6, at: [L + 5, 0, s * (W + 5.1)], from: s > 0 ? 0 : -Math.PI / 2, to: s > 0 ? Math.PI / 2 : 0 });
   }
-  // pictures of the country on the three walls, above the band
-  const mural = canvasTexture(1024, 256, (g, w, h) => { g.fillStyle = look.wall; g.fillRect(0, 0, w, h); look.mural(g, w, h); });
-  mural.wrapS = THREE.RepeatWrapping;
-  const picture = new THREE.MeshBasicMaterial({ map: mural, color: '#d8d8d8' });
-  for (const [x, z, turn, width] of [[L + 13.7, 0, -Math.PI / 2, 48], [10, -W - 13.7, 0, 48], [10, W + 13.7, Math.PI, 48]]) {
-    const geometry = new THREE.PlaneGeometry(width, 5.9), uv = geometry.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * width / 23.6);
-    const m = new THREE.Mesh(geometry, picture); m.position.set(x, 10.75, z); m.rotation.y = turn; scene.add(m);
-  }
-  const roof = new Builder(); // hidden when the camera is higher, which happens on an iPad
-  roof.box(90, 0.3, 50, { color: '#3b4d70', at: [0, 13, 0] });
-  for (let x = -30; x <= 30; x += 7.5) roof.box(0.35, 0.5, 48, { color: '#8ea6c9', at: [x, 12.2, 0] });
   // benches, one per team on the side of the suspended players; the back has the team colour
   const backs = teams.map((t, i) => {
     const x = i ? 7 : -7;
@@ -162,17 +154,8 @@ function buildStands(scene, teams, look) {
     back.position.set(x, 0.85, W + 2.86); scene.add(back);
     return back;
   });
-  const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const mesh = new THREE.Mesh(b.build(), paint), top = new THREE.Group();
-  mesh.frustumCulled = false;
-  top.add(new THREE.Mesh(roof.build(), paint));
-  scene.add(mesh, top);
-
-  const lamps = new Builder();
-  for (let x = -24; x <= 27; x += 7.5) for (const z of [-9, -3, 3, 9]) lamps.box(3, 0.12, 0.7, { color: '#ffffff', at: [x, 11.85, z] });
-  const lm = new THREE.Mesh(lamps.build(), new THREE.MeshBasicMaterial({ color: '#fffbe8' }));
-  lm.frustumCulled = false;
-  top.add(lm);
+  const mesh = new THREE.Mesh(b.build(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  mesh.frustumCulled = false; scene.add(mesh);
 
   const pos = [], uv = [], idx = [];
   const quad = (a, e, rep, off) => { // from the left to the right end, seen from the court
@@ -203,7 +186,7 @@ function buildStands(scene, teams, look) {
     backs.forEach((m, i) => m.material.color.copy(linear(list[i].colors.shirt)));
   };
   setTeams(teams);
-  return { top, setTeams, update, endJoke, joking: () => !!funny };
+  return { setTeams, update, endJoke, joking: () => !!funny };
 }
 
 function buildCrowd(scene, teams) {
@@ -315,10 +298,11 @@ function buildGoal(scene, side, color, netTexture) {
 }
 
 // look: one of HALLS in halls.js
-export function buildHall(parent, teams, look) {
+export function buildHall(parent, teams, look, id) {
   const scene = new THREE.Group(); parent.add(scene);
   buildFloor(scene, look);
-  const stands = buildStands(scene, teams, look), roof = stands.top;
+  const stands = buildStands(scene, teams, look), outside = buildOutside(scene, teams, look, id);
+  const room = outside.open ? null : buildRoom(scene, look, outside.glass); // walls and roof
   const crowd = buildCrowd(scene, teams);
   const netTexture = canvasTexture(128, 128, (g, w) => {
     g.clearRect(0, 0, w, w); g.strokeStyle = '#ffffff'; g.lineWidth = 4;
@@ -331,5 +315,12 @@ export function buildHall(parent, teams, look) {
     parent.remove(scene);
     scene.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); if (o.isInstancedMesh) o.dispose(); });
   }
-  return { crowd, goals, dispose, joking: stands.joking, setTeams(list) { stands.setTeams(list); crowd.setTeams(list); }, update(dt, excitement, cameraHeight) { roof.visible = cameraHeight < 11; stands.update(dt); crowd.update(dt, excitement); goals[0].update(dt); goals[1].update(dt); } };
+  // aerial: the camera is outside, for the TV intro
+  function update(dt, excitement, cameraHeight, aerial = false) {
+    outside.show(aerial);
+    if (room) { room.all.visible = !aerial; room.roof.visible = cameraHeight < 11; }
+    stands.update(dt); crowd.update(dt, excitement); goals[0].update(dt); goals[1].update(dt);
+  }
+  outside.show(false);
+  return { crowd, goals, dispose, update, open: outside.open, flip: outside.flip, joking: stands.joking, setTeams(list) { stands.setTeams(list); crowd.setTeams(list); outside.setTeams(list); } };
 }

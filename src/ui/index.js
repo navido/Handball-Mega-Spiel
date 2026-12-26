@@ -10,13 +10,14 @@ import { turnOf, chooseHint, resultOf, clockText, messageFor } from './logic.js'
 import { createHints } from './hints.js';
 import { createWorld, worldHtml } from './world.js';
 import { createTeamEditor, teamHtml } from './team.js';
+import { introStage } from '../shared/intro.js';
 import { VERSION } from '../shared/version.js';
 import { cleanProgress } from '../shared/world.js';
 import { crestSvg } from '../shared/crest.js';
 import { inkOn } from '../shared/color.js';
 
 export function createUI(root, options) {
-  const { onTeamOpen, onTeam, onTeamFocus, onTeamDone, onStart, onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings, onWorld, project } = options;
+  const { onTeamOpen, onTeam, onTeamFocus, onTeamDone, onStart, onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings, onWorld, onSkip, project } = options;
   let teams = options.teams, progress = options.progress || cleanProgress(null);
   const doc = root.ownerDocument, win = doc.defaultView;
   const settings = { sound: true, difficulty: 'easy', language: getLanguage(), ...options.settings };
@@ -65,6 +66,13 @@ export function createUI(root, options) {
 </div>
 ${worldHtml(difficulty)}
 ${teamHtml}
+<div class="hms-screen hms-intro" data-screen="intro" hidden>
+  <div class="hms-wipe"><i data-kit="0"></i><i data-kit="1"></i></div>
+  <div class="hms-live-tv ink" aria-hidden="true"><i></i>LIVE</div>
+  <div class="hms-lower place" data-card="place" hidden><b data-r="hall"></b><span data-r="land"></span></div>
+  <div class="hms-lower" data-card="teams" hidden><div class="tm" data-kit="0">${crest(0)}<b data-name="0"></b></div><i>–</i><div class="tm" data-kit="1"><b data-name="1"></b>${crest(1)}</div></div>
+  <button type="button" class="hms-skip" data-act="skip"><span>${ICONS.play}<span data-t="intro.skip"></span></span></button>
+</div>
 <div class="hms-screen hms-over" data-screen="pause" role="dialog" aria-modal="true" data-l="pause.title" hidden><div class="hms-card">
   <h2 data-t="pause.title"></h2>${btn('resume', 'go', 'play', 'pause.resume')}
   <div class="hms-row">${btn('restart', 'side', 'again', 'pause.restart')}${btn('quit', 'side', 'home', 'common.menu')}<button type="button" class="side round" data-act="sound"></button></div>
@@ -88,6 +96,7 @@ ${teamHtml}
     bar: $('.hms-bar'), s0: ref('match', 's0'), s1: ref('match', 's1'), clock: ref('match', 'clock'), half: ref('match', 'half'),
     ck: $('.hms-bar .ck'), turn: $('.hms-turn'), glow: $('.hms-glow'), out: [$('.hms-out.h'), $('.hms-out.a')], msg: $('.hms-msg'), live: $('.hms-live'),
   };
+  const wipeBand = $('.hms-wipe');
   const editor = createTeamEditor(screens.team, {
     team: options.team, onFocus: (i) => onTeamFocus?.(i),
     onChange: (team) => onTeam?.(team),
@@ -151,7 +160,7 @@ ${teamHtml}
     clearTimeout(guardTimer);
     ui.classList.toggle('guard', name !== 'match');
     guardTimer = setTimeout(() => ui.classList.remove('guard'), name === 'menu' || name === 'team' || name === 'world' ? 150 : 500);
-    if (name !== 'match') [...screens[name].querySelectorAll('.go')].find((b) => !b.hidden && !b.disabled)?.focus({ preventScroll: true });
+    if (name !== 'match') [...screens[name].querySelectorAll('.go,.hms-skip')].find((b) => !b.hidden && !b.disabled)?.focus({ preventScroll: true });
     else if (ui.contains(doc.activeElement)) doc.activeElement.blur();
   }
 
@@ -217,6 +226,7 @@ ${teamHtml}
   const set = (patch) => { Object.assign(settings, patch); applySettings(); onSettings?.({ ...settings }); };
   const actions = {
     world: () => onWorld?.(),
+    skip: () => onSkip?.(),
     play: () => onStart?.({ country: world.chosen, difficulty: settings.difficulty }),
     team: () => onTeamOpen?.(),
     teamDone: () => onTeamDone?.(),
@@ -255,6 +265,17 @@ ${teamHtml}
     showMenu() { lastState = null; show('menu'); },
     showTeam() { editor.open(); show('team'); },
     showMatch() { show('match'); if (upright.matches) onUpright(); },
+    showIntro(id) {
+      ref('intro', 'hall').textContent = t(`hall.${id}`); ref('intro', 'land').textContent = t(`country.${id}`);
+      shown.card = undefined; lastState = null; show('intro');
+    },
+    // every frame of the flight, with view.intro()
+    updateIntro({ t: time, open }) {
+      const { card, wipe } = introStage(time, open);
+      changed('card', card, () => { for (const n of screens.intro.querySelectorAll('[data-card]')) n.hidden = n.dataset.card !== card; });
+      wipeBand.hidden = wipe === null;
+      if (wipe !== null) wipeBand.style.transform = `translateX(${wipe * 125}%) skewX(-14deg)`;
+    },
     showPause() { show('pause'); },
     showHalftime(state) { lastState = state; fillHalftime(state); show('halftime'); },
     showWorld(id) { world.set(progress, id); show('world'); },
