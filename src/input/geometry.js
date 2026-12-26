@@ -34,32 +34,19 @@ export function swipeFrom(points, now) {
   return { from, dx, dy, length: Math.hypot(dx, dy), ms: Math.max(8, to.t - start) };
 }
 
-// Length of a swipe that aims at the crossbar.
-export const fullSwipe = (screenMin) => clamp(screenMin * 0.4, 110, 220);
-
-// Short = low, long = high. A fast flick lifts the ball a little.
-export function shotHeight(length, ms, screenMin) {
-  const full = fullSwipe(screenMin);
-  const byLength = clamp((length - SWIPE_MIN) / (full - SWIPE_MIN), 0, 1);
-  const bySpeed = clamp((length / ms - 0.4) / 1.6, 0, 1);
-  return 0.06 + 0.88 * clamp(byLength * 0.88 + bySpeed * 0.12, 0, 1);
+// Aiming: the marker moves in the goal like the finger on the screen. The same movement always gives the
+// same aim, no matter where the ball carrier stands. Returns { z, h }, or null = pulled down, no shot.
+export function aimDrag(dx, dy, screenMin) {
+  if (dy > 40 && dy > Math.abs(dx)) return null;
+  return { z: clamp(dx / (screenMin * 0.2), -1, 1), h: clamp(0.1 - dy / (screenMin * 0.36), 0, 1) };
 }
 
-// from: ball carrier on the screen. goal: { lb, rb, lt, rt } corners as { sx, sy }.
-// The swipe is a ray from the ball carrier; z is where it crosses the goal line. This is measured as an angle
-// between the posts: from the wing the goal looks narrow, and a true intersection would jump from post to post.
-// Returns { z, h }, or null if the child swiped away from the goal.
-const MIN_HALF_ANGLE = 17 * Math.PI / 180;
-export function aimShot({ from, dx, dy, length, ms, goal, screenMin }) {
-  const h = shotHeight(length, ms, screenMin);
-  const to = (low, high) => Math.atan2(lerp(low.sy, high.sy, h) - from.sy, lerp(low.sx, high.sx, h) - from.sx);
-  const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)); // signed, clockwise on the screen
-  const left = to(goal.lb, goal.lt), width = turn(left, to(goal.rb, goal.rt));
-  const off = turn(left + width / 2, Math.atan2(dy, dx));
-  if (Math.abs(off) > 110 * Math.PI / 180) return null;
-  const z = (off / Math.max(MIN_HALF_ANGLE, Math.abs(width) / 2)) * (width < 0 ? -1 : 1);
-  // Gentle help: a swipe at the post still goes in, and nothing leaves the goal.
-  return { z: clamp(z * 0.82, -0.92, 0.92), h };
+// The thumb stick: finger relative to the base, as { x, z } on the court (screen up = +x, right = +z).
+export const STICK_RADIUS = 44; // px
+export const STICK_ZONE = 0.42; // left part of the screen
+export function stickMove(dx, dy) {
+  const len = Math.hypot(dx, dy) || 1, k = Math.min(1, len / STICK_RADIUS) / len;
+  return len < 8 ? { x: 0, z: 0 } : { x: -dy * k, z: dx * k };
 }
 
 // Swipe direction seen from the keeper: up = high middle, diagonal = high corner, sideways = low corner.

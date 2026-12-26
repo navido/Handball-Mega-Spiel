@@ -2,8 +2,8 @@
 import { t } from '../shared/i18n.js';
 import { HINTS } from './logic.js';
 
-const KEY = 'hms-hints';
-const TRIES = { pass: 1, shoot: 1, defend: 4, save: 4 }; // gestures that also count without success
+const KEY = 'hms-hints-2';
+const TRIES = { move: 1, pass: 1, shoot: 1, defend: 4, save: 4 }; // gestures that also count without success
 
 export function createHints(box, { project, win }) {
   const spot = box.querySelector('.hms-spot'), label = box.querySelector('p');
@@ -31,12 +31,11 @@ export function createHints(box, { project, win }) {
       const n = Math.hypot(side, up) || 1; // the finger shows the way to the ball
       return [...start, (side / n) * len, (-up / n) * len];
     }
+    if (kind === 'move') return [w * 0.16, h * 0.68, h * 0.1, -h * 0.16]; // left thumb
     if (kind === 'shoot') {
-      if (!project) return [w / 2, h * 0.62, w * 0.05, -h * 0.3];
+      // right thumb: drag towards the free corner, up and to the side
       const shooter = state.players[state.phase === 'seven' ? state.seven.shooter : state.controlled] || state.ball;
-      const [x, y] = inside(at(shooter, 1)), g = project(20, 1.2, shooter.z > 0 ? -0.9 : 0.9);
-      const dx = g.sx - x, dy = Math.min(-20, g.sy - y), len = Math.hypot(dx, dy) || 1, use = Math.min(h * 0.38, Math.max(80, len * 0.8));
-      return [x, y, (dx / len) * use, (dy / len) * use];
+      return [w * 0.76, h * 0.72, h * (shooter.z > 0 ? -0.17 : 0.17), -h * 0.26];
     }
     if (!project) return [w * (kind === 'pass' ? 0.68 : 0.5), h * 0.45];
     if (kind === 'pass') {
@@ -50,6 +49,7 @@ export function createHints(box, { project, win }) {
     hide,
     refresh() { last = ''; if (kind) label.textContent = t(`hint.${kind}`); },
     update(state, choose) {
+      if (state.aim) return hide(); // the child is aiming: leave the view free
       const now = Date.now();
       const missing = again && now < again.until ? { ...known, [again.kind]: false } : known;
       const next = now < quietUntil ? null : choose(state, missing, kind ? (now - since) / 1000 : 0);
@@ -61,7 +61,7 @@ export function createHints(box, { project, win }) {
           kind = next; since = now;
           spot.className = `hms-spot ${kind === 'pass' || kind === 'defend' ? 'tap' : 'swipe'}`;
           label.textContent = t(`hint.${kind}`);
-          box.classList.toggle('up', kind === 'defend' || kind === 'save'); // the own goal is at the bottom
+          box.classList.toggle('up', kind === 'save'); // the own goal is at the bottom
           box.hidden = false;
         }
       }

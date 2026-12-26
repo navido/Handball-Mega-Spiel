@@ -69,6 +69,18 @@ export function createMarkers(scene) {
   const aim = new THREE.Mesh(aimB.build().rotateZ(Math.PI / 2), flat('#fff27a', 0.8));
   aim.position.set(19.93, 0, 0); aim.renderOrder = 7; aim.visible = false; aim.frustumCulled = false; group.add(aim);
 
+  // where the child aims: a big cross-hair in the goal and the way of the ball on the floor
+  const cross = new THREE.Group(); cross.visible = false; group.add(cross);
+  const X = (geometry, color, order) => {
+    const m = new THREE.Mesh(geometry, flat(color)); m.rotation.z = Math.PI / 2; m.material.depthTest = false; m.renderOrder = order; m.frustumCulled = false; cross.add(m); return m;
+  };
+  X(ringGeometry(0.24, 0.46), '#12224a', 20);
+  const crossRing = X(ringGeometry(0.28, 0.42), GREEN, 21);
+  X(new THREE.CircleGeometry(0.1, 16).rotateX(-Math.PI / 2), '#ffffff', 21);
+  const laneEdge = floor(new THREE.PlaneGeometry(1, 0.42).rotateX(-Math.PI / 2), '#12224a', 2, 0.5);
+  const lane = floor(new THREE.PlaneGeometry(1, 0.22).rotateX(-Math.PI / 2), GREEN, 3, 0.95);
+  const chanceColors = [RISK, YELLOW, GREEN].map(linear);
+
   let time = 0;
   const put = (m, f, s = 1) => { m.visible = true; m.position.x = f.x; m.position.z = f.z; m.scale.setScalar(s); };
   const list = group.children;
@@ -125,7 +137,16 @@ export function createMarkers(scene) {
       } else shotRef = null;
 
       const c = owner && state.players[ball.owner].team === HOME ? owner : null;
-      if (active && homeBall && c && c.x > 6) { aim.visible = true; aim.material.opacity = 0.62 + Math.sin(time * 3.5) * 0.2; }
+      if (c && state.aim) {
+        const { z, y, chance } = state.aim, color = chanceColors[chance > 0.6 ? 2 : chance > 0.35 ? 1 : 0];
+        cross.visible = true; cross.position.set(19.9, y, z); cross.scale.setScalar(1.35 * beat);
+        crossRing.material.color.copy(color); lane.material.color.copy(color);
+        const dx = 20 - c.x, dz = z - c.z;
+        for (const l of [laneEdge, lane]) {
+          l.visible = true; l.position.x = c.x + dx / 2; l.position.z = c.z + dz / 2;
+          l.scale.x = Math.hypot(dx, dz); l.rotation.y = -Math.atan2(dz, dx);
+        }
+      } else if (active && homeBall && c && c.x > 6) { aim.visible = true; aim.material.opacity = 0.62 + Math.sin(time * 3.5) * 0.2; }
     },
   };
 }

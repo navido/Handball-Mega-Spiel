@@ -8,17 +8,17 @@ import { SPEED, TIME } from './tuning.js';
 
 // Attack positions in local coordinates (goal at x = 20, left wing at -z).
 const ATTACK = {
-  LW: [17.4, -8.7], LB: [10.7, -5.2], CB: [9.5, 0], RB: [10.7, 5.2], RW: [17.4, 8.7], PV: [13.6, 0],
+  LW: [13.2, -6.4], CB: [10, 0], RW: [13.2, 6.4], PV: [13.6, 0],
 };
 // Where the outlets wait while their keeper has the ball.
-const OUTLET = { LW: [4, -8.4], LB: [-6, -5], CB: [-8, 0], RB: [-6, 5], RW: [4, 8.4], PV: [3, 1] };
+const OUTLET = { LW: [2, -7.5], CB: [-8, 0], RW: [2, 7.5], PV: [5, 1] };
 // Order of the defenders from left to right.
-const DEFENCE_ORDER = ['LW', 'LB', 'CB', 'PV', 'RB', 'RW'];
-const WAVE = { LW: [0.6, 0.3], LB: [0.9, 1.1], CB: [0.7, 1.3], RB: [0.9, 1.1], RW: [0.6, 0.3], PV: [0, 2.7] };
+const DEFENCE_ORDER = ['LW', 'CB', 'PV', 'RW'];
+const WAVE = { LW: [1, 1.3], CB: [0.8, 1.6], RW: [1, 1.3], PV: [0, 3] };
 
 // ---- Attack ---------------------------------------------------------------
 
-// Two neighbouring backs change places now and then.
+// The centre and a wing change places now and then.
 function updateCrossing(m, dt) {
   const a = m.attack;
   a.crossIn -= dt;
@@ -26,21 +26,55 @@ function updateCrossing(m, dt) {
   a.crossIn = m.rng.range(3.5, 6);
   const mates = fieldPlayers(m, m.state.possession);
   const cb = mates.find((p) => m.body[p.id].slot === 'CB');
-  const back = mates.find((p) => m.body[p.id].slot === (m.rng.chance(0.5) ? 'LB' : 'RB'));
+  const back = mates.find((p) => m.body[p.id].slot === (m.rng.chance(0.5) ? 'LW' : 'RW'));
   if (!cb || !back) return;
   const slot = m.body[back.id].slot;
   m.body[back.id].slot = 'CB';
   m.body[cb.id].slot = slot;
 }
 
+// The pivot moves along the 6 m line, never in front of the ball carrier or the centre:
+// there they would hide each other and one tap would mean both.
+const PIVOT_GAP = 3;
+function pivotSpot(m, p, owner) {
+  const s = m.state, dir = dirOf(p.team);
+  const wish = WAVE.PV[1] * Math.sin(m.time * 0.75 + m.body[p.id].seed) + 0.18 * dir * s.ball.z;
+  const others = fieldPlayers(m, p.team).filter((o) => o !== p && (o === owner || s.ball.target === o.id || m.body[o.id].slot === 'CB')).map((o) => dir * o.z);
+  const now = dir * p.z;
+  let best = wish, cost = Infinity;
+  for (const z of [wish, ...others.flatMap((o) => [o - PIVOT_GAP, o + PIVOT_GAP])]) {
+    if (Math.abs(z) > 6) continue;
+    const c = Math.abs(z - wish) + Math.abs(z - now) + others.reduce((n, o) => n + 9 * Math.max(0, PIVOT_GAP - 0.01 - Math.abs(z - o)), 0);
+    if (c < cost) { cost = c; best = z; }
+  }
+  const side = Math.max(0, Math.abs(best) - 1.5);
+  return [COURT.halfLength - Math.sqrt(6.35 ** 2 - side ** 2), best];
+}
+
 function attackSpot(m, p) {
   const s = m.state, dir = dirOf(p.team), slot = m.body[p.id].slot;
   const owner = s.ball.owner === null ? null : s.players[s.ball.owner];
   if (owner && owner.role === 'GK') return OUTLET[slot];
+  if (slot === 'PV') return pivotSpot(m, p, owner);
   const [x, z] = ATTACK[slot], [wx, wz] = WAVE[slot];
-  const t = m.time * (slot === 'PV' ? 0.75 : 1.15) + m.body[p.id].seed;
+  const t = m.time * 1.15 + m.body[p.id].seed;
   // Feints: small waves, plus a slight shift towards the ball.
-  return [x + wx * Math.sin(t * 1.3), z + wz * Math.sin(t) + (slot === 'PV' ? 0.18 : 0.08) * dir * s.ball.z];
+  return [x + wx * Math.sin(t * 1.3), z + wz * Math.sin(t) + 0.08 * dir * s.ball.z];
+}
+
+function stopNow(m, p) {
+  goTo(m, p, p.x, p.z, 1);
+  m.body[p.id].steered = true;
+}
+const steers = (m, p) => m.move || (m.still > 0 && m.steeredId === p.id);
+
+// The child steers this player with the left thumb.
+function steerBy(m, p, speed) {
+  if (!m.move) return stopNow(m, p);
+  const { x, z } = m.move;
+  goTo(m, p, p.x + x * 4, p.z + z * 4, speed * Math.min(1, Math.hypot(x, z)));
+  m.body[p.id].steered = true;
+  m.steeredId = p.id;
 }
 
 function moveCarrier(m, p, dt) {
@@ -48,6 +82,7 @@ function moveCarrier(m, p, dt) {
   const b = m.body[p.id], a = m.attack;
   if (m.freeThrow > 0) return goTo(m, p, p.x, p.z, 1);
   if (p.role === 'GK') return goTo(m, p, -dir * 16.8, clamp(p.z, -1.5, 1.5), 3);
+  if (p.team === HOME && steers(m, p)) return steerBy(m, p, SPEED.ball);
   const gd = goalDist(p.x, p.z, gx);
   if (isClear(m, p) && Math.abs(thetaOf(p, gx)) < 1.15) {
     // Free way: run to the 6 m line.
@@ -64,14 +99,13 @@ function moveCarrier(m, p, dt) {
     a.gapIn = m.rng.range(0.45, 0.8);
     a.gapFor = p.id;
     const here = thetaOf(p, gx);
-    const wing = b.slot === 'LW' || b.slot === 'RW';
-    const r = b.slot === 'PV' ? 6.3 : wing ? 6.6 : clamp(gd - 0.5, 7.6, 9.2);
+    const r = b.slot === 'PV' ? 6.3 : clamp(gd - 0.5, 7.6, 9.2);
     let best = -9;
     for (let i = -2; i <= 2; i++) {
       const t = arcPoint(clamp(here + i * 0.13, -1.15, 1.15), r, gx);
       const spot = { x: t.x, z: t.z, team: p.team };
       const block = Math.min(blockChance(m, spot, -1.2), blockChance(m, spot, 1.2));
-      const v = 1 - block - 0.05 * Math.abs(i) + m.rng.range(0, 0.15) - (wing ? 0.12 * Math.abs(here + i * 0.13) : 0);
+      const v = 1 - block - 0.05 * Math.abs(i) + m.rng.range(0, 0.15);
       if (v > best) { best = v; a.gap = t; }
     }
   }
@@ -84,10 +118,16 @@ export function moveAttack(m, team, dt) {
   for (const p of fieldPlayers(m, team)) {
     if (s.ball.owner === p.id) { moveCarrier(m, p, dt); continue; }
     const [lx, lz] = attackSpot(m, p);
-    const x = dir * lx, z = clamp(dir * lz, -9.2, 9.2);
+    const slot = m.body[p.id].slot, z = clamp(dir * lz, -9.2, 9.2);
+    const catching = s.ball.mode === 'pass' && s.ball.target === p.id;
+    let x = dir * lx;
+    if (slot !== 'PV' && dir * s.ball.x > 6) {
+      // All but the pivot wait a little deeper and catch the ball at a run towards the goal.
+      if (catching && goalDist(p.x, p.z, dir * COURT.halfLength) > 7.6) { goTo(m, p, p.x + dir * 3, p.z * 0.97, SPEED.run); continue; }
+      x -= dir * 1.2;
+    }
     const far = Math.hypot(x - p.x, z - p.z);
     // Nobody waits for the ball while running away from it.
-    const catching = s.ball.mode === 'pass' && s.ball.target === p.id;
     goTo(m, p, x, z, catching ? 3.5 : far > 3.5 ? SPEED.sprint * quick : SPEED.set);
   }
   const owner = s.ball.owner;
@@ -96,29 +136,40 @@ export function moveAttack(m, team, dt) {
 
 // ---- Defence --------------------------------------------------------------
 
-// A 6-0: everybody stands on the 6 m line between ball and goal. Each defender
+// Everybody stands on the 6 m line between ball and goal. Each defender
 // follows an attacker a little; the one at the ball steps out.
 export function moveDefence(m, team) {
   const s = m.state, dir = dirOf(team), gx = -dir * COURT.halfLength;
-  const mine = fieldPlayers(m, team).sort((a, b) => DEFENCE_ORDER.indexOf(a.role) - DEFENCE_ORDER.indexOf(b.role));
+  const mine = fieldPlayers(m, team).sort((a, b) => DEFENCE_ORDER.indexOf(m.place[a.id]) - DEFENCE_ORDER.indexOf(m.place[b.id]));
   const ballTheta = thetaOf(s.ball, gx);
   const rivals = fieldPlayers(m, 1 - team).map((p) => ({ p, theta: dir * thetaOf(p, gx) })).sort((a, b) => a.theta - b.theta);
   const carrier = s.ball.owner !== null ? s.players[s.ball.owner] : s.ball.target !== null ? s.players[s.ball.target] : null;
   const slots = mine.map((p, i) => {
     const n = mine.length;
-    let theta = n > 1 ? lerp(-0.98, 0.98, i / (n - 1)) : 0;
+    const wide = 0.24 * (n - 1);
+    let theta = n > 1 ? lerp(-wide, wide, i / (n - 1)) : 0;
     const r = rivals[Math.round((i * (rivals.length - 1)) / Math.max(1, n - 1))];
     if (r) theta = lerp(theta, clamp(r.theta, -1.1, 1.1), 0.35);
     return lerp(dir * theta, ballTheta, 0.16);
   });
+  // One defender steps out. For HOME this is also the marked player. They keep the job until
+  // somebody else stands clearly better, so nobody turns back and forth.
   let out = -1;
+  const steered = team === HOME && m.move;
   if (carrier && carrier.team !== team) {
     const ct = thetaOf(carrier, gx);
-    slots.forEach((t, i) => { if (out < 0 || Math.abs(t - ct) < Math.abs(slots[out] - ct)) out = i; });
-    slots[out] = lerp(slots[out], ct, 0.75);
+    const off = (i) => Math.abs(slots[i] - ct);
+    slots.forEach((t, i) => { if (out < 0 || off(i) < off(out)) out = i; });
+    const old = mine.findIndex((p) => p.id === m.out[team]);
+    if (old >= 0 && off(old) < off(out) + 0.14) out = old;
+    if (old >= 0 && steered && dist(mine[old], carrier) < 6) out = old;
+    if (m.tackle && team === HOME) out = Math.max(mine.findIndex((p) => p.id === m.tackle.id), 0);
+    slots[out] = lerp(slots[out], ct, team === AWAY ? m.diff.cover : 0.75);
+    m.out[team] = mine[out].id;
   }
   mine.forEach((p, i) => {
     if (m.tackle && m.tackle.id === p.id) return; // runs after the opponent
+    if (team === HOME && i === out && steers(m, p)) return steerBy(m, p, SPEED.step);
     const max = team === AWAY ? m.diff.stepOut : 7.7;
     const r = i === out ? clamp(goalDist(carrier.x, carrier.z, gx) - 1.25, 6.5, max) : 6.6;
     const t = arcPoint(slots[i], r, gx);

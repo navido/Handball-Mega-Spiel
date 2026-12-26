@@ -83,11 +83,106 @@ test('a swipe to the goal shoots', async ({ page }) => {
   const p = await page.evaluate(() => {
     const s = __game.state;
     for (let i = 0; i < 40; i++) __game.view.render(s, 0.05);
-    const c = s.players[s.ball.owner];
-    return { a: __game.view.project(c.x, 1, c.z), b: __game.view.project(20, 1, 0.8), shots: s.stats[0].shots };
+    return { shots: s.stats[0].shots };
   });
-  await swipe(page, p.a.sx, p.a.sy, p.b.sx, p.b.sy);
+  await swipe(page, 620, 280, 690, 190);
   await until(page, `s.stats[0].shots>${p.shots} || s.ball.mode==='shot'`, 3);
+});
+
+/** Fingers that stay on the glass. fingers: [[x, y], …], the index is the finger. */
+async function hand(page) {
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type, fingers) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: fingers.map(([x, y], id) => ({ x, y, id })) });
+  return { down: (f) => send('touchStart', f), move: (f) => send('touchMove', f), up: (f = []) => send('touchEnd', f) };
+}
+const look = (page) => page.evaluate(() => {
+  const s = __game.state, p = s.players[s.ball.owner];
+  return { aim: s.aim, owner: s.ball.owner, mode: s.ball.mode, shots: s.stats[0].shots, anim: p?.anim, speed: p?.speed, z: p?.z, phase: s.phase, slowmo: s.slowmo };
+});
+
+test('dragging shows the aim marker, lifting the finger throws there', async ({ page }) => {
+  await open(page);
+  await start(page);
+  await until(page, attack);
+  const h = await hand(page);
+  await h.down([[620, 280]]);
+  await h.move([[650, 250]]);
+  await h.move([[690, 190]]);
+  const right = (await look(page)).aim;
+  expect(right.z).toBeGreaterThan(0.8);
+  await h.move([[550, 270]]);
+  const left = (await look(page)).aim;
+  expect(left.z).toBeLessThan(-0.8);
+  expect(left.y).toBeLessThan(right.y);
+  await page.waitForTimeout(300); // a resting finger does not throw
+  await page.evaluate(() => __game.run(0.05));
+  expect(await look(page)).toMatchObject({ mode: 'held', shots: 0, phase: 'play' });
+  expect((await look(page)).slowmo).toBeLessThan(1);
+  await expect(page.locator('.hms-hint')).toBeHidden(); // free view while aiming
+  await h.up();
+  expect((await look(page)).aim).toBe(null);
+  await until(page, "s.stats[0].shots===1 || s.phase==='seven'", 1);
+});
+
+test('pulling the finger down cancels the shot', async ({ page }) => {
+  await open(page);
+  await start(page);
+  await until(page, attack);
+  const h = await hand(page), before = await look(page);
+  await h.down([[620, 200]]);
+  await h.move([[660, 150]]);
+  expect((await look(page)).aim).not.toBe(null);
+  await h.move([[625, 290]]);
+  expect((await look(page)).aim).toBe(null);
+  await h.up();
+  expect(await look(page)).toMatchObject({ owner: before.owner, mode: 'held', shots: 0 });
+  await page.evaluate(() => __game.run(0.4));
+  expect((await look(page)).shots).toBe(0);
+});
+
+test('the left thumb steers the ball carrier, a second finger aims', async ({ page }) => {
+  await open(page);
+  await start(page);
+  await until(page, "s.phase==='play' && s.possession===0 && s.ball.mode==='held' && s.ball.owner>0 && s.players[s.ball.owner].x<6");
+  const h = await hand(page), before = await look(page);
+  const dir = before.z > 0 ? -1 : 1; // towards the free side
+  await h.down([[150, 280]]);
+  await h.move([[150 + dir * 25, 280]]);
+  await h.move([[150 + dir * 60, 280]]);
+  await page.evaluate(() => __game.run(0.5));
+  const ran = await look(page);
+  expect(ran.owner).toBe(before.owner);
+  expect((ran.z - before.z) * dir).toBeGreaterThan(1);
+  await page.evaluate(() => { for (let i = 0; i < 100 && __game.state.players[__game.state.ball.owner]?.x < 9; i++) __game.run(0.05); });
+  // first finger towards the goal, second finger aims
+  const thumb = [150, 200];
+  await h.move([thumb]);
+  await until(page, 's.ball.owner!==null && s.possession===0 && s.players[s.ball.owner].x>8', 6);
+  await h.down([thumb, [640, 280]]);
+  await h.move([thumb, [670, 240]]);
+  await h.move([[152, 198], [710, 210]]);
+  expect((await look(page)).aim.z).toBeGreaterThan(0.8);
+  expect((await look(page)).shots).toBe(0);
+  await h.up([]);
+  await until(page, "s.stats[0].shots===1 || s.phase==='seven'", 1);
+});
+
+test('letting go of the stick stops the steering', async ({ page }) => {
+  await open(page);
+  await start(page);
+  await until(page, "s.phase==='play' && s.possession===0 && s.ball.mode==='held' && s.ball.owner>0 && s.players[s.ball.owner].x<6");
+  const h = await hand(page);
+  const x = () => page.evaluate(() => __game.state.players[__game.state.ball.owner].x);
+  const x0 = await x();
+  await h.down([[150, 200]]);
+  await h.move([[150, 225]]);
+  await h.move([[150, 262]]); // back towards the own goal
+  await page.evaluate(() => __game.run(0.7));
+  const x1 = await x();
+  expect(x1).toBeLessThan(x0 - 1);
+  await h.up();
+  await page.evaluate(() => __game.run(1.5)); // brakes, then the player runs to the goal alone again
+  expect(await x()).toBeGreaterThan(x1);
 });
 
 test('a swipe during an opponent shot saves', async ({ page }) => {
@@ -121,6 +216,45 @@ test('a whole match runs through half-time to a second match', async ({ page }) 
   await expect.poll(() => page.evaluate(() => __game.mode)).toBe('match');
   expect(await page.evaluate(() => __game.state.score)).toEqual([0, 0]);
 });
+
+for (const [team, before, name] of [[0, [6, 6], '7:6'], [1, [6, 6], '6:7']]) {
+  test(`at ${name} the scorer fills the picture and the camera comes back`, async ({ page }, info) => {
+    await open(page, '?seed=5&half=90');
+    await start(page);
+    const [id, text] = await page.evaluate(([side, score]) => {
+      const g = __game;
+      for (let i = 0; i < 3000; i++) {
+        const s = g.state;
+        if (g.mode === 'halftime') document.querySelector('[data-act=halftime]').click();
+        if (s.phase !== 'goal') s.score.splice(0, 2, ...score);
+        if (side === 0 && s.phase === 'play' && s.possession === 0 && s.ball.x > 10) g.command({ type: 'shoot', z: 0.9, h: 0.9 });
+        g.run(0.1); // draws one frame, so larger steps are much faster
+        const star = s.players.find((p) => p.anim === 'sixseven');
+        if (star && star.team === side) return [star.id, document.querySelector('.hms-msg b').textContent];
+      }
+      return [-1, ''];
+    }, [team, before]);
+    expect(Math.floor(id / 7)).toBe(team);
+    expect(text).toBe('SIX SEVEN!');
+    const box = await page.evaluate((i) => {
+      // run() draws 1/60 s per call: a second frame gives the camera the same 1.5 s as the game
+      for (let k = 0; k < 45; k++) { __game.run(1 / 30); __game.view.render(__game.state, 1 / 60); }
+      const p = __game.state.players[i];
+      return { head: __game.view.project(p.x, 1.85, p.z), feet: __game.view.project(p.x, 0, p.z) };
+    }, id);
+    await page.screenshot({ path: info.outputPath('six-seven.png') });
+    expect(Math.abs(box.head.sx - 422)).toBeLessThan(60);
+    expect(box.head.sy).toBeGreaterThan(40);
+    expect(box.feet.sy - box.head.sy).toBeGreaterThan(200);
+    await until(page, "s.phase!=='goal'", 6);
+    const size = await page.evaluate((i) => {
+      for (let k = 0; k < 20; k++) __game.view.render(__game.state, 0.05);
+      const p = __game.state.players[i];
+      return __game.view.project(p.x, 0, p.z).sy - __game.view.project(p.x, 1.85, p.z).sy;
+    }, id);
+    expect(size).toBeLessThan(150);
+  });
+}
 
 test('pause stops the match', async ({ page }) => {
   await open(page);
@@ -272,4 +406,19 @@ test.describe('offline', () => {
     await page.reload();
     await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
   });
+});
+
+test('the six seven joke on the boards comes and goes', async ({ page }) => {
+  await open(page);
+  await start(page);
+  const seen = await page.evaluate(() => {
+    const { view, state } = __game, list = [view.stats().joke];
+    for (let i = 0; i < 1200 && list.length < 3; i++) {
+      view.render(state, 0.1);
+      const { joke } = view.stats();
+      if (joke !== list[list.length - 1]) list.push(joke);
+    }
+    return list;
+  });
+  expect(seen).toEqual([false, true, false]);
 });

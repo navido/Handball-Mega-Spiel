@@ -1,13 +1,14 @@
 // Moves the players: acceleration limits, no overlaps, court limits, facing,
 // jumps and the basic animations. The other files only set targets.
-import { COURT, GOAL } from '../shared/constants.js';
+import { COURT, GOAL, offCourt } from '../shared/constants.js';
 import { clamp, dirOf, dist, goalDist, KEEP_OUT, lerp, pushOutOfArea } from './geometry.js';
 
 const ACCEL = 13;
+const THUMB_ACCEL = 40; // a player steered by the child starts and stops at once
 const TURN = 10; // rad/s
 const BODY = 0.8; // smallest distance between two players
 // How long an action animation is shown before run/idle comes back.
-const ANIM_TIME = { pass: 0.4, shoot: 0.6, jumpshot: 0.85, block: 0.65, tackle: 0.55, save: 0.9, cheer: 99, sad: 99 };
+const ANIM_TIME = { pass: 0.4, shoot: 0.6, jumpshot: 0.85, block: 0.65, tackle: 0.55, save: 0.9, cheer: 99, sad: 99, sixseven: 99 };
 
 export function setAnim(p, name, side = 0) {
   p.anim = name;
@@ -18,7 +19,7 @@ export const isBusy = (p) => p.anim in ANIM_TIME && p.animT < ANIM_TIME[p.anim];
 
 export function goTo(m, p, x, z, speed) {
   const b = m.body[p.id];
-  b.tx = x; b.tz = z; b.vmax = speed;
+  b.tx = x; b.tz = z; b.vmax = speed; b.steered = false;
 }
 
 export function startJump(m, p, height, time) {
@@ -37,9 +38,9 @@ function steer(m, p, b, dt) {
   const want = d < 0.08 ? 0 : Math.min(b.vmax, d * 3.5);
   if (d > 1e-6) { dx /= d; dz /= d; }
   // Runners bend their path around somebody who stands in the way.
-  if (want > 1.5) {
+  if (want > 1.5 && !b.steered) {
     for (const o of m.state.players) {
-      if (o === p || o.out > 0) continue;
+      if (o === p || offCourt(o)) continue;
       const ox = o.x - p.x, oz = o.z - p.z;
       const ahead = ox * dx + oz * dz;
       if (ahead < 0.1 || ahead > 2.2 || ahead > d) continue;
@@ -52,7 +53,7 @@ function steer(m, p, b, dt) {
     }
   }
   let ax = dx * want - b.vx, az = dz * want - b.vz;
-  const a = Math.hypot(ax, az), max = ACCEL * dt;
+  const a = Math.hypot(ax, az), max = (b.steered ? THUMB_ACCEL : ACCEL) * dt;
   if (a > max) { ax *= max / a; az *= max / a; }
   b.vx += ax; b.vz += az;
 }
@@ -88,6 +89,8 @@ function keepInBounds(m, p, b) {
   }
 }
 
+const firm = (p) => p.role === 'GK' || p.bench;
+
 function separate(m) {
   const ps = m.state.players;
   for (let i = 0; i < 14; i++) {
@@ -99,10 +102,11 @@ function separate(m) {
       if (d >= BODY) continue;
       if (d < 1e-4) { dx = 0; dz = 1; d = 1; }
       const push = (BODY - d) / 2 / d;
-      // Keepers do not give way, others move the full distance.
-      const wa = a.role === 'GK' ? 0 : b.role === 'GK' ? 2 : 1;
+      // Keepers and substitutes do not give way, others move the full distance.
+      const fa = firm(a), fb = firm(b);
+      const wa = fa ? 0 : fb ? 2 : 1, wb = fb ? 0 : fa ? 2 : 1;
       a.x -= dx * push * wa; a.z -= dz * push * wa;
-      b.x += dx * push * (2 - wa); b.z += dz * push * (2 - wa);
+      b.x += dx * push * wb; b.z += dz * push * wb;
     }
   }
 }
@@ -132,6 +136,7 @@ export function movePlayers(m, dt) {
   for (const p of players) {
     const b = m.body[p.id];
     p.animT += dt;
+    if (p.bench) continue;
     b.cool = Math.max(0, b.cool - dt);
     if (b.dive) {
       const v = b.dive;
@@ -161,10 +166,11 @@ export function movePlayers(m, dt) {
   }
   for (let i = 0; i < 3; i++) {
     separate(m);
-    for (const p of players) keepInBounds(m, p, m.body[p.id]);
+    for (const p of players) if (!p.bench) keepInBounds(m, p, m.body[p.id]);
   }
   for (const p of players) {
     const b = m.body[p.id];
+    if (p.bench) { p.face = Math.PI; continue; }
     p.speed = Math.hypot(b.vx, b.vz);
     turn(m, p, b, dt);
     if (isBusy(p)) continue;
@@ -175,7 +181,7 @@ export function movePlayers(m, dt) {
 
 // Who can currently play: not suspended. `field` leaves the keeper out.
 export const fieldPlayers = (m, team) =>
-  m.state.players.filter((p) => p.team === team && p.role !== 'GK' && !(p.out > 0) && !m.body[p.id].comingBack);
+  m.state.players.filter((p) => p.team === team && p.role !== 'GK' && !offCourt(p) && !m.body[p.id].comingBack);
 
 export function nearest(list, point) {
   let best = null, bd = Infinity;

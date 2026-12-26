@@ -1,4 +1,5 @@
 // Pure decisions of the UI. Tested in tests/unit/ui.test.js.
+import { isSixSeven } from '../shared/constants.js';
 
 // Whose turn is it? 'attack' | 'defend' | 'save' | 'throw' | 'ready' (their seven-metre throw comes) | null (nothing to do).
 export function turnOf(state) {
@@ -12,7 +13,7 @@ export function turnOf(state) {
   return state.possession === 1 ? 'defend' : 'attack';
 }
 
-export const HINTS = ['pass', 'shoot', 'defend', 'save'];
+export const HINTS = ['move', 'pass', 'shoot', 'defend', 'save'];
 const SHOOT_FROM = 8; // metres from the middle line
 
 // learned: { pass: bool, … }. waited: seconds the child has had the ball without a hint being followed.
@@ -26,6 +27,7 @@ export function chooseHint(state, learned, waited = 0) {
   if (!carrier || state.ball.mode !== 'held') return null;
   const near = carrier.x >= SHOOT_FROM;
   if (!learned.pass && state.passOptions?.length && !(near && !learned.shoot && waited > 5)) return 'pass';
+  if (!learned.move && !(near && waited > 5)) return 'move';
   return !learned.shoot && near ? 'shoot' : null;
 }
 
@@ -42,7 +44,9 @@ export function messageFor(ev, teams) {
   const name = ev.player == null ? '' : teams[ev.player < 7 ? 0 : 1].players[ev.player % 7]?.name ?? '';
   const m = (key, kind, prio, ms, sub = null, vars = {}) => ({ key, kind, prio, ms, sub, vars: { name, ...vars } });
   switch (ev.type) {
-    case 'goal': return us ? m('msg.goal', 'party', 9, 2200, name && 'msg.goalBy') : m('msg.conceded', 'calm', 9, 1900, 'msg.concededSub', { team: teams[1].name });
+    case 'goal':
+      if (ev.score && isSixSeven(ev.score)) return m('msg.sixSeven', 'star', 9, 3500, us ? name && 'msg.goalBy' : 'msg.conceded', { team: teams[1].name });
+      return us ? m('msg.goal', 'party', 9, 2200, name && 'msg.goalBy') : m('msg.conceded', 'calm', 9, 1900, 'msg.concededSub', { team: teams[1].name });
     case 'save': return us ? m('msg.save', 'party', 7, 1500, name && 'msg.saveSub') : m('msg.saveAway', 'small', 5, 1100);
     case 'seven': return m('msg.seven', 'big', 8, 1800, us ? 'msg.sevenUs' : 'msg.sevenThem');
     case 'suspension': return m('msg.suspension', 'small', 7, 1800, name && 'msg.suspensionSub');
@@ -50,6 +54,7 @@ export function messageFor(ev, teams) {
     case 'miss': return m('msg.miss', 'small', 4, 1000);
     case 'block': return us ? m('msg.block', 'small', 4, 1000) : null;
     case 'steal': case 'intercept': return us ? m('msg.steal', 'small', 4, 1000) : m('msg.lost', 'small', 3, 800);
+    case 'stop': return m('msg.stop', 'small', 3, 800);
     case 'foul': return m('msg.foul', 'small', 3, 900);
     case 'kickoff': return m('msg.kickoff', 'small', 2, 1000);
     default: return null;

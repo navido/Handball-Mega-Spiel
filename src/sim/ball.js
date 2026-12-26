@@ -31,7 +31,7 @@ export function giveBall(m, p) {
 export function throwPass(m, from, to, quiet = false) {
   const s = m.state, b = s.ball;
   const d = Math.hypot(to.x - b.x, to.z - b.z);
-  const speed = quiet ? 19 : d > 14 ? 18 : 15;
+  const speed = quiet ? 19 : d > 14 ? 22 : 18;
   const f = { kind: 'pass', from: from ? from.id : null, to: to.id, quiet, t: 0, time: Math.max(0.16, d / speed), x: b.x, y: b.y, z: b.z, arc: 0.1 + d * 0.035, rival: null, at: 0 };
   if (from) {
     setAnim(from, 'pass');
@@ -82,13 +82,34 @@ function movePass(m, dt) {
 
 // ---- Shots --------------------------------------------------------------
 
+// Where a HOME aim ends in the goal plane. The aim marker shows the same point.
+export const aimPoint = (z, h) => ({ z: clamp(z, -1, 1) * GOAL.halfWidth * 0.84, y: 0.22 + clamp(h, 0, 1) * 1.5 });
+
+// Chance that the AWAY keeper saves a shot at (z, y): strong at the body, weak in the corners.
+function keeperChance(m, p, z, y) {
+  const gx = dirOf(p.team) * COURT.halfLength;
+  const corner = clamp(0.8 * Math.abs(z) / 1.26 + 0.2 * Math.abs(y - 1) / 0.75, 0, 1);
+  const cos = Math.abs(gx - p.x) / Math.hypot(gx - p.x, p.z);
+  const save = lerp(m.diff.keeperCentre, m.diff.keeperCorner, smooth(0.25, 0.8, corner));
+  return clamp(save + 0.05 * Math.max(0, goalDist(p.x, p.z, gx) - 7) + 0.16 * (1 - cos), 0, 0.96);
+}
+
+// Chance of a goal for a HOME shot right now. The colour of the aim marker comes from here.
+export function goalChance(m, p, z, y, seven = false) {
+  let free = 1 - keeperChance(m, p, z, y);
+  if (!seven) for (const c of blockers(m, p, z)) free *= 1 - clamp(c.chance * m.diff.wall, 0, 0.95);
+  return free;
+}
+
 // The shooter starts the throw. The ball leaves the hand in releaseShot().
 export function startShot(m, p, z, h) {
   const seven = m.state.phase === 'seven';
   const gx = dirOf(p.team) * COURT.halfLength;
   const gd = goalDist(p.x, p.z, gx);
   const time = p.team === HOME ? TIME.windup : TIME.awayWindup;
-  m.windup = { id: p.id, z, h, t: 0, time, seven };
+  m.windup = { id: p.id, z, h, t: 0, time, seven, wall: null };
+  // The lane counts at the moment the child lets go, just as the colour of the aim marker showed it.
+  if (p.team === HOME && !seven) m.windup.wall = blockers(m, p, aimPoint(z, h).z);
   faceTo(m, p, gx, 0, time + 0.3);
   if (seven || gd > 11) {
     setAnim(p, 'shoot');
@@ -124,9 +145,10 @@ function releaseShot(m, w) {
 
   let z, y, result = 'goal';
   if (home) {
-    const sigma = diff.aimNoise + 0.03 * Math.max(0, gd - 7) + 0.1 * pressure;
-    z = clamp(w.z, -1, 1) * GOAL.halfWidth * 0.84 + rng.noise(sigma);
-    y = 0.22 + clamp(w.h, 0, 1) * 1.5 + rng.noise(sigma * 0.7);
+    const sigma = diff.aimNoise + 0.012 * Math.max(0, gd - 7) + 0.03 * pressure;
+    const at = aimPoint(w.z, w.h);
+    z = at.z + rng.noise(sigma);
+    y = at.y + rng.noise(sigma * 0.7);
   } else {
     z = clamp(w.z, -1, 1) * GOAL.halfWidth * 0.88;
     y = 0.25 + clamp(w.h, 0, 1) * 1.45;
@@ -139,7 +161,7 @@ function releaseShot(m, w) {
   // Defenders in the lane.
   let block = null;
   if (!w.seven) {
-    const list = blockers(m, p, z);
+    const list = w.wall || blockers(m, p, z);
     const tapped = m.tackle && m.tackle.block ? s.players[m.tackle.id] : null;
     if (tapped && !list.some((c) => c.p === tapped)) {
       const { u, gap } = lineGap(p, { x: gx, z }, tapped);
@@ -152,17 +174,10 @@ function releaseShot(m, w) {
     }
   }
 
-  // AWAY keeper: strong against shots at the body, weaker in the corners.
-  if (home && result === 'goal' && !block) {
-    const corner = clamp(0.8 * Math.abs(z) / 1.26 + 0.2 * Math.abs(y - 1) / 0.75, 0, 1);
-    const cos = Math.abs(gx - p.x) / Math.hypot(gx - p.x, p.z);
-    let save = lerp(diff.keeperCentre, diff.keeperCorner, smooth(0.15, 0.95, corner));
-    save += 0.05 * Math.max(0, gd - 7) + 0.16 * (1 - cos);
-    if (rng.chance(clamp(save, 0, 0.96))) result = 'save';
-  }
+  if (home && result === 'goal' && !block && rng.chance(keeperChance(m, p, z, y))) result = 'save';
 
   const d = Math.hypot(gx - b.x, z - b.z);
-  const speed = home ? 18 : diff.awayShotSpeed;
+  const speed = home ? 21 : diff.awayShotSpeed;
   const time = Math.max(home ? 0.25 : 0.42, d / speed);
   b.vx = (gx - b.x) / time;
   b.vz = (z - b.z) / time;
