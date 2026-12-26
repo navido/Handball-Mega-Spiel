@@ -1,7 +1,7 @@
 // Owns the loop and connects sim, view, ui, input and audio. See docs/architecture.md.
 import { STEP } from './shared/constants.js';
-import { TEAMS } from './shared/teams.js';
 import { cleanTeam, dressTeams } from './shared/team.js';
+import { cleanProgress, countryOf, isOpen, needsHelp, nextCountry, recordResult } from './shared/world.js';
 import { detectLanguage, setLanguage } from './shared/i18n.js';
 import { createMatch } from './sim/index.js';
 import { createView } from './view/index.js';
@@ -11,6 +11,7 @@ import { createAudio } from './audio/index.js';
 
 const KEY = 'handball-mega-spiel-1';
 const TEAM_KEY = 'handball-mega-spiel-team-1';
+const WORLD_KEY = 'handball-mega-spiel-world-1';
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('game');
 
@@ -25,19 +26,27 @@ function saveSettings() {
 function loadTeam() {
   try { return cleanTeam(JSON.parse(localStorage.getItem(TEAM_KEY))); } catch { return cleanTeam(null); }
 }
+function loadProgress() {
+  try { return cleanProgress(JSON.parse(localStorage.getItem(WORLD_KEY))); } catch { return cleanProgress(null); }
+}
+function saveProgress() {
+  try { localStorage.setItem(WORLD_KEY, JSON.stringify(progress)); } catch { /* private mode: play without saving */ }
+}
 function saveTeam() {
   try { localStorage.setItem(TEAM_KEY, JSON.stringify(myTeam)); } catch { /* private mode: play without saving */ }
 }
 
 let myTeam = loadTeam();
-let teams = dressTeams(myTeam, TEAMS.hafen);
+let progress = loadProgress();
+let country = nextCountry(progress); // where the next or current match takes place
+let teams = dressTeams(myTeam, countryOf(country).team);
 const settings = loadSettings();
 setLanguage(settings.language);
 const audio = createAudio();
 audio.setOn(settings.sound);
-const view = createView(canvas, { teams });
+const view = createView(canvas, { teams, hall: country });
 
-let mode = 'menu'; // 'menu' | 'team' | 'match' | 'pause' | 'halftime' | 'end'
+let mode = 'menu'; // 'menu' | 'world' | 'team' | 'match' | 'pause' | 'halftime' | 'end'
 let match = null;
 let rest = 0; // time that is not simulated yet
 
@@ -45,6 +54,9 @@ const newMatch = () => createMatch({
   seed: Number(params.get('seed')) || (Math.random() * 2 ** 31) | 0,
   difficulty: settings.difficulty,
   teams,
+  level: countryOf(country).level,
+  style: countryOf(country).style,
+  help: needsHelp(progress, country),
   halfSeconds: Number(params.get('half')) || 90,
 });
 
@@ -53,6 +65,30 @@ function setMode(next) {
   mode = next;
   audio.pause(mode === 'pause');
 }
+
+function dress() {
+  teams = dressTeams(myTeam, countryOf(country).team);
+  view.setTeams(teams);
+  ui.setTeams(teams);
+}
+
+function travel(id) {
+  if (id === country || !isOpen(progress, id)) return;
+  country = id;
+  dress();
+  view.setHall(id);
+}
+
+function finish() {
+  const result = recordResult(progress, country, match.state.score, settings.difficulty);
+  progress = result.progress;
+  saveProgress();
+  ui.setProgress(progress);
+  setMode('end');
+  ui.showEnd(match.state, result);
+  goal = result.next || country;
+}
+let goal = country; // the country that the map shows first
 
 function start() {
   audio.unlock();
@@ -72,19 +108,24 @@ function pause() {
 const ui = createUI(document.getElementById('ui'), {
   teams,
   team: myTeam,
+  progress,
   settings,
   project: (x, y, z) => view.project(x, y, z),
   onStart(options) {
+    if (options?.country) travel(options.country);
     if (options?.difficulty) settings.difficulty = options.difficulty;
     saveSettings();
     start();
   },
+  onWorld() {
+    audio.unlock();
+    match = newMatch();
+    view.setMode('menu'); ui.showWorld(goal); setMode('world');
+  },
   onTeamOpen() { audio.unlock(); view.setMode('team'); ui.showTeam(); setMode('team'); },
   onTeam(team) {
     myTeam = team;
-    teams = dressTeams(myTeam, TEAMS.hafen);
-    view.setTeams(teams);
-    ui.setTeams(teams);
+    dress();
     saveTeam();
   },
   onTeamFocus: index => view.showPlayer(index),
@@ -123,7 +164,7 @@ function advance(seconds) {
       audio.event(ev);
     }
     if (match.state.phase === 'halftime') { setMode('halftime'); ui.showHalftime(match.state); }
-    if (match.state.phase === 'end') { setMode('end'); ui.showEnd(match.state); }
+    if (match.state.phase === 'end') finish();
   }
 }
 
@@ -167,6 +208,8 @@ window.__game = {
   get state() { return match.state; },
   get mode() { return mode; },
   get teams() { return teams; },
+  get country() { return country; },
+  get progress() { return progress; },
   view,
   command: cmd => match.command(cmd),
   manual(on) { manual = on; last = performance.now(); },

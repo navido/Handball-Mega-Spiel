@@ -8,7 +8,7 @@ import { createUI } from '../../src/ui/index.js';
 import { createInput } from '../../src/input/index.js';
 import { createAudio } from '../../src/audio/index.js';
 
-let teams = dressTeams(cleanTeam(null), TEAMS.hafen);
+let teams = dressTeams(cleanTeam(null), TEAMS.germany);
 const canvas = document.getElementById('court'), g = canvas.getContext('2d');
 const log = [];
 let cam = { x: -2, y: 7, pitch: 0.42 };
@@ -79,8 +79,9 @@ function draw() {
 const audio = createAudio();
 const ui = createUI(document.getElementById('ui'), {
   teams, team: cleanTeam(null), project: view.project,
+  onWorld: () => { log.push(['world']); ui.showWorld('germany'); },
   onTeamOpen: () => { log.push(['teamOpen']); ui.showTeam(); },
-  onTeam: (team) => { log.push(['team', team]); teams = dressTeams(team, TEAMS.hafen); ui.setTeams(teams); },
+  onTeam: (team) => { log.push(['team', team]); teams = dressTeams(team, TEAMS.germany); ui.setTeams(teams); },
   onTeamFocus: (i) => log.push(['teamFocus', i]),
   onTeamDone: () => { log.push(['teamDone']); ui.showMenu(); },
   settings: { sound: true, language: new URLSearchParams(location.search).get('lang') || undefined, difficulty: 'easy' },

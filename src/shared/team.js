@@ -10,7 +10,7 @@ export const PALETTE = {
   white: '#ffffff', yellow: '#ffd23f', orange: '#ff7a1a', red: '#e0313d', pink: '#ff6fb1',
   purple: '#7a3fc4', blue: '#1478d4', green: '#1f9d55', navy: '#1f2a5a',
 };
-export const PATTERNS = ['sides', 'stripes', 'hoops', 'sash', 'half'];
+export const PATTERNS = ['sides', 'stripes', 'hoops', 'sash', 'half', 'stars', 'dots', 'zigzag'];
 export const HAIR_STYLES = ['short', 'curly', 'long', 'ponytail', 'bun'];
 export const SKINS = ['#f7d7bd', '#f3c9a5', '#e0a679', '#c68a5e', '#a86f48', '#8d5a3b', '#5d3a26'];
 export const HAIR_COLORS = ['#17120f', '#3a2414', '#5a3820', '#b5502a', '#d9a441', '#e8579b', '#3d8bfd'];
@@ -89,15 +89,15 @@ export function dressTeams(saved, opponent) {
   return [home, { ...opponent, colors: { ...away, keeper: keeperColor(away.keeper, [shirt, away.shirt, homeKeeper]) } }];
 }
 
-// Dice. part: 'crest' | 'kit' | 'player'. names: possible team names. random: () => 0..1
-export function shuffle(team, part, { index = 0, names = [], random = Math.random } = {}) {
+// Dice. part: 'crest' | 'kit' | 'player'. names: possible team names. symbols, patterns: what is unlocked. random: () => 0..1
+export function shuffle(team, part, { index = 0, names = [], symbols = SYMBOLS, patterns = PATTERNS, random = Math.random } = {}) {
   const any = (list, not) => { const l = (Array.isArray(list) ? list : Object.keys(list)).filter((v) => v !== not); return l[Math.floor(random() * l.length)]; };
   if (part === 'crest') {
-    return cleanTeam({ ...team, name: any(names, team.name), crest: { shape: any(SHAPES), symbol: any(SYMBOLS, team.crest.symbol), color: any(PALETTE) } });
+    return cleanTeam({ ...team, name: any(names, team.name), crest: { shape: any(SHAPES), symbol: any(symbols, team.crest.symbol), color: any(PALETTE) } });
   }
   if (part === 'kit') {
     const shirt = any(PALETTE, team.kit.shirt);
-    return cleanTeam({ ...team, kit: { shirt, accent: any(PALETTE, shirt), shorts: any(PALETTE), pattern: any(PATTERNS) } });
+    return cleanTeam({ ...team, kit: { shirt, accent: any(PALETTE, shirt), shorts: any(PALETTE), pattern: any(patterns) } });
   }
   const look = { skin: any(SKINS), hair: any(HAIR_COLORS), hairStyle: any(HAIR_STYLES, team.players[index].look.hairStyle) };
   return cleanTeam({ ...team, players: team.players.map((p, i) => (i === index ? { ...p, look } : p)) });

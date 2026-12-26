@@ -9,7 +9,7 @@
 import { AWAY, COURT, HOME, ROLES } from '../shared/constants.js';
 import { clamp, dist, goalDist } from './geometry.js';
 import { createRng } from './rng.js';
-import { AIM_SLOWMO, DIFFICULTY, TIME } from './tuning.js';
+import { AIM_SLOWMO, TIME, tune } from './tuning.js';
 import { fieldPlayers, goTo, movePlayers, nearest } from './movement.js';
 import { aimPoint, canCatch, commandSave, goalChance, moveBall, moveWindup, startShot, throwPass } from './ball.js';
 import { awayTackles, chaseLoose, moveAttack, moveDefence, moveKeeper, passList, thinkAway, thinkHome } from './ai.js';
@@ -21,7 +21,7 @@ import {
 const SHOT_RANGE = 14; // no shots from further away
 const number = (v, fallback) => (Number.isFinite(v) ? v : fallback);
 
-export function createMatch({ seed = 1, difficulty = 'normal', teams = [], halfSeconds = 90 } = {}) {
+export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style = 'balanced', help = false, teams = [], halfSeconds = 90 } = {}) {
   const rng = createRng(seed);
   let events = [];
 
@@ -45,7 +45,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', teams = [], halfS
   };
 
   const m = {
-    state, rng, diff: DIFFICULTY[difficulty] || DIFFICULTY.normal, halfSeconds,
+    state, rng, diff: tune({ difficulty, level, style, help }), halfSeconds,
     time: 0,
     place: [], // place on the court of each player in this half, null = bench
     body: players.map((p) => ({
@@ -65,7 +65,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', teams = [], halfS
     queued: null, // command during a pass, done after the catch
     saveWish: null, // save command shortly before the shot
     lastTouch: HOME, holdT: 0, looseT: 0, idleT: 0, dribble: 0, freeThrow: 0, safeT: 0, heat: 0,
-    teamFouls: [[], []], readyT: 0, sevenWait: 1, scorer: HOME,
+    teamFouls: [[], []], readyT: 0, sevenWait: 1, scorer: HOME, star: null,
     emit: (type, data) => events.push({ type, ...data }),
     goTo: (p, x, z, v) => goTo(m, p, x, z, v),
     setPhase(phase) {
