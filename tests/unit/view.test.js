@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isSitting } from '../../src/view/bench.js';
+import { BOARDS, SIGNS } from '../../src/view/boards.js';
 import { Builder } from '../../src/view/geo.js';
 import { HALLS } from '../../src/view/halls.js';
 import { makeNoise } from '../../src/view/noise.js';
@@ -63,4 +64,13 @@ test('the mirror camera sees a player where the floor shows the reflection', () 
   assert.equal(cam.layers.mask, 1 << MIRRORED);
   assert.equal(renderer.shadowMap.autoUpdate, true); assert.equal(scene.background, back);
   assert.equal(mirror.sees(main, 14, 3), true); assert.equal(mirror.sees(main, -10, 0), false);
+});
+
+test('no board cuts a sign, and the goal does not hide a team', () => {
+  for (const { first, count } of BOARDS) assert.ok(Number.isInteger(first) && Number.isInteger(count), `${first}, ${count}`);
+  const { first, count } = BOARDS[0], middle = (first + (count - 1) / 2) % SIGNS;
+  assert.ok(middle === 0 || middle === 2, `sign ${middle}`); // 1 and 3 are the teams, see makeBoards()
+  // signs have the same width everywhere, so letters are not stretched
+  const width = BOARDS.map(({ from, to, count: n }) => Math.hypot(to[0] - from[0], to[1] - from[1]) / n);
+  assert.ok(Math.max(...width) / Math.min(...width) < 1.05);
 });
