@@ -13,7 +13,7 @@ export function createRig() {
   let W = 844, H = 390, tx = 1, tTop = 1, tBot = 1;
   // current and target: x, y, z, pitch, yaw + velocities
   const cur = new Float64Array(5), goal = new Float64Array(5), vel = new Float64Array(5);
-  let first = true, mode = 'match', situation = '', soft = 0, menuT = 0, shake = 0, shakeT = 0;
+  let first = true, mode = 'match', situation = '', before = '', soft = 0, menuT = 0, shake = 0, shakeT = 0;
   const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const focus = new THREE.Vector3();
 
@@ -97,12 +97,20 @@ export function createRig() {
     focus.set(1, 0, 0);
   }
 
+  // The scorer of 7:6 or 6:7 from the front, whole body.
+  const starOf = (state) => (state.phase === 'goal' && state.players.find((p) => p && p.anim === 'sixseven')) || null;
+  function star(p) {
+    goal[0] = num(p.x) - 4.4; goal[1] = 1.35; goal[2] = num(p.z); goal[3] = 0.07; goal[4] = 0;
+    focus.set(num(p.x), 0, 0);
+  }
+
   function choose(state) {
+    if (starOf(state)) return 'star';
     // keep the side after a goal or whistle until the next attack starts
     if (state.phase === 'seven' && state.seven) return state.seven.team === AWAY ? 'sevenDefence' : 'sevenAttack';
     if (state.shot && state.shot.team === AWAY) return situation === 'sevenDefence' ? situation : 'defence';
     if (state.shot && state.shot.team === HOME) return situation === 'sevenAttack' ? situation : 'attack';
-    if ((state.phase === 'goal' || state.phase === 'halftime' || state.phase === 'end') && situation && situation !== 'menu') return situation;
+    if ((state.phase === 'goal' || state.phase === 'halftime' || state.phase === 'end') && situation && situation !== 'menu') return situation === 'star' ? before || 'attack' : situation;
     return state.possession === AWAY ? 'defence' : 'attack';
   }
 
@@ -121,9 +129,10 @@ export function createRig() {
     },
     update(state, dt) {
       const s = mode === 'team' ? 'team' : mode === 'menu' || !state ? 'menu' : choose(state);
-      if (s !== situation) { situation = s; soft = 1; }
+      if (s !== situation) { before = situation; situation = s; soft = s === 'star' ? 0 : 1; }
       if (s === 'menu') menu(dt);
       else if (s === 'team') team();
+      else if (s === 'star') star(starOf(state));
       else if (s === 'defence') defence(state);
       else if (s === 'attack') attack(state);
       else seven(state, s === 'sevenDefence' ? -1 : 1);

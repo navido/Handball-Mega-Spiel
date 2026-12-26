@@ -33,11 +33,23 @@ A ready team is `{ id, name, short, pattern, crest, colors: { shirt, shorts, acc
 `src/shared/crest.js` holds the crest paths for SVG and canvas. Names are typed by children: show them as text, never as HTML.
 `main.js` stores the saved form on the device only.
 
+## World trip: `src/shared/world.js`
+
+`COUNTRIES` is the route: `{ id, team, level, style, rewards: { symbols, patterns } }`. Texts are `country.<id>` and `style.<style>`, halls are in `src/view/halls.js`.
+Progress is `{ stars: { id: 1..3 }, losses: { id: n } }`. `main.js` stores it on the device only.
+
+    cleanProgress(anything), isOpen(progress, id), nextCountry(progress), lockedBy(progress, 'symbols' | 'patterns', value)
+    recordResult(progress, id, score, difficulty) -> { progress, stars, next, rewards, finished }
+
+- A win opens the next country. Stars show the difficulty of the best win: easy 1, normal 2, hard 3.
+- Nothing is ever taken away. After two defeats in a country the opponent gets a little weaker until the next win.
+
 ## Sim: `src/sim/index.js`
 
 Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands give the same match.
 
-    createMatch({ seed, difficulty: 'easy'|'normal'|'hard', teams: [home, away], halfSeconds: 90 }) -> match
+    createMatch({ seed, difficulty: 'easy'|'normal'|'hard', teams: [home, away], halfSeconds: 90, level: 0..1, style, help: bool }) -> match
+                           // level, style and help shape the opponent, see tune() in tuning.js
     match.state            // read-only for others, same object every step
     match.step(dt)         // main calls it with STEP (1/60); main already applied state.slowmo
     match.command(cmd)     // returns true if accepted
@@ -55,7 +67,7 @@ Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands
     players[14]            // index = id. 0-6 HOME, 7-13 AWAY, each in ROLES order (0 and 7 = GK)
       { id, team, role, nr, name, x, z, y, face, speed, anim, animT, out, bench, side }
       // y = jump height of the feet; face = rotation about y, 0 looks to +z, PI/2 looks to +x
-      // anim: 'idle'|'run'|'dribble'|'pass'|'shoot'|'jumpshot'|'block'|'tackle'|'save'|'cheer'|'sad'
+      // anim: 'idle'|'run'|'dribble'|'pass'|'shoot'|'jumpshot'|'block'|'tackle'|'save'|'cheer'|'sad'|'sixseven'
       // animT = seconds since anim started; side = -1|0|1, direction of a save/block in z
       // out = seconds of suspension left. The player first runs to the side line and sits there at z = 11.
       // bench = true: does not play in this half, sits at z = 11 with out = 0
@@ -87,6 +99,9 @@ Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands
     'stop' {team, player} = a tackle without a steal or a foul: the attacker has to stop for a moment,
     'halftime', 'end' {score}, 'bounce' {player? = dribble}
 
+When a goal makes the score 7:6 or 6:7 (`isSixSeven` in `src/shared/constants.js`), the scorer gets the anim 'sixseven' for `TIME.sixSeven`.
+The phase 'goal' is longer by that time. The scorer looks to -x, the others step aside, and the view moves the camera in front of the scorer.
+
 Fouls, seven-metre throws and the end of a half also send 'whistle'.
 
 ## View: `src/view/index.js`
@@ -99,9 +114,13 @@ Fouls, seven-metre throws and the end of a half also send 'whistle'.
     view.pick(sx, sy, { team, exclude }) -> id | null   // generous: nearest player within about 60 px
     view.setMode('menu' | 'team' | 'match') // menu = slow camera flight through the hall, team = preview for the editor
     view.showPlayer(index | null)        // team mode: one player of HOME close up, or three players
+    view.setHall(countryId)              // builds another hall, also createView(canvas, { teams, hall })
     view.setTeams(teams)                 // new clothes, looks, boards and crowd without a restart
     view.setQuality('low' | 'high')
-    view.stats() -> { calls, triangles }
+    view.stats() -> { calls, triangles, joke }  // joke = the boards show the "six seven" joke now
+
+The boards around the court sometimes show a "six seven" joke instead of the teams. `src/view/joke.js` decides when:
+first after 10 to 25 seconds, then for 6.7 seconds, then again after 25 to 50 seconds. It only changes the picture and never the match.
 
 ## Input: `src/input/index.js`
 
@@ -123,9 +142,10 @@ What a gesture means depends on the state:
 
 ## UI: `src/ui/index.js`
 
-    createUI(root, { teams, team, settings, onTeamOpen, onTeam(saved team), onTeamFocus(index | null), onTeamDone, onStart({difficulty}), onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings(settings), project }) -> ui
-    ui.showMenu() / ui.showTeam() / ui.showMatch() / ui.showPause() / ui.showHalftime(state) / ui.showEnd(state)
-    ui.setTeams(teams)        // after onTeam
+    createUI(root, { teams, team, progress, settings, onWorld, onTeamOpen, onTeam(saved team), onTeamFocus(index | null), onTeamDone, onStart({country, difficulty}), onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings(settings), project }) -> ui
+    ui.showMenu() / ui.showWorld(countryId) / ui.showTeam() / ui.showMatch() / ui.showPause() / ui.showHalftime(state) / ui.showEnd(state, result of recordResult)
+    ui.setTeams(teams)        // after onTeam and in another country
+    ui.setProgress(progress)
     ui.update(state)          // every frame; only touch the DOM when a value changed
     ui.event(ev)              // short messages such as "TOR!"
     ui.hint(kind, ok)         // input reports a gesture, so the finger hints know what the child has learned

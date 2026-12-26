@@ -4,6 +4,7 @@ import { cleanName, cleanTeam, defaultTeam, dressTeams, HAIR_COLORS, HAIR_STYLES
 import { SHAPES, SYMBOLS, crestSvg } from '../../src/shared/crest.js';
 import { tooClose } from '../../src/shared/color.js';
 import { TEAMS } from '../../src/shared/teams.js';
+import { COUNTRIES } from '../../src/shared/world.js';
 import { TEXTS } from '../../src/shared/i18n.js';
 
 const withKit = (kit) => ({ ...defaultTeam(), kit: { ...defaultTeam().kit, ...kit } });
@@ -11,9 +12,9 @@ const withKit = (kit) => ({ ...defaultTeam(), kit: { ...defaultTeam().kit, ...ki
 test('the first own team looks like the Blitzfüchse', () => {
   assert.deepEqual(cleanTeam(null), defaultTeam());
   assert.deepEqual(cleanTeam(defaultTeam()), defaultTeam()); // every default value is a choice in the editor
-  const [home, away] = dressTeams(defaultTeam(), TEAMS.hafen);
+  const [home, away] = dressTeams(defaultTeam(), TEAMS.germany);
   for (const k of ['name', 'short', 'pattern', 'crest', 'colors', 'players']) assert.deepEqual(home[k], TEAMS.blitz[k], k);
-  assert.deepEqual(away.colors, TEAMS.hafen.colors);
+  assert.deepEqual(away.colors, TEAMS.germany.colors);
 });
 
 test('broken saved data becomes a complete team', () => {
@@ -42,8 +43,8 @@ test('shirt numbers stay unique', () => {
 });
 
 test('teams and keepers can be told apart with every kit', () => {
-  for (const shirt of Object.keys(PALETTE)) for (const accent of Object.keys(PALETTE)) for (const pattern of PATTERNS) {
-    const [home, away] = dressTeams(withKit({ shirt, accent, pattern }), TEAMS.hafen), label = `${shirt} ${accent} ${pattern}`;
+  for (const { team } of COUNTRIES) for (const shirt of Object.keys(PALETTE)) for (const accent of Object.keys(PALETTE)) for (const pattern of PATTERNS) {
+    const [home, away] = dressTeams(withKit({ shirt, accent, pattern }), team), label = `${team.id} ${shirt} ${accent} ${pattern}`;
     const h = home.colors, a = away.colors;
     assert.ok(!tooClose(h.shirt, a.shirt), label);
     if (pattern !== 'sides') assert.ok(!tooClose(h.accent, a.shirt), label);

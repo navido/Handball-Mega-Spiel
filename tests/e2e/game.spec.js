@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test as base, expect } from '@playwright/test';
 
 // Every test fails on an uncaught error or a request to another host.
@@ -12,14 +13,18 @@ const test = base.extend({
   },
 });
 
-const PLAY = /spielen|anpfiff|los|play/i;
 
 async function open(page, query = '?seed=5&half=20') {
   await page.goto('/' + query);
   await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
 }
+async function openWorld(page) {
+  await page.getByRole('button', { name: 'Spielen' }).tap();
+  await expect.poll(() => page.evaluate(() => __game.mode)).toBe('world');
+}
 async function start(page) {
-  await page.getByRole('button', { name: PLAY }).first().tap();
+  await openWorld(page);
+  await page.getByRole('button', { name: 'Anpfiff!' }).tap();
   await expect.poll(() => page.evaluate(() => __game.mode)).toBe('match');
   await page.evaluate(() => __game.manual(true));
 }
@@ -47,6 +52,13 @@ test('the menu shows the game and starts a match', async ({ page }) => {
   expect(await page.evaluate(() => __game.mode)).toBe('menu');
   await start(page);
   expect(await page.evaluate(() => __game.state.players.length)).toBe(14);
+});
+
+test('the menu shows the version from package.json', async ({ page }) => {
+  await open(page);
+  const { version } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+  await expect(page.locator('.hms-version')).toBeVisible();
+  await expect(page.locator('.hms-version')).toHaveText('v' + version.replace(/\.0$/, ''));
 });
 
 test('a tap on a team-mate passes the ball', async ({ page }) => {
@@ -205,6 +217,45 @@ test('a whole match runs through half-time to a second match', async ({ page }) 
   expect(await page.evaluate(() => __game.state.score)).toEqual([0, 0]);
 });
 
+for (const [team, before, name] of [[0, [6, 6], '7:6'], [1, [6, 6], '6:7']]) {
+  test(`at ${name} the scorer fills the picture and the camera comes back`, async ({ page }, info) => {
+    await open(page, '?seed=5&half=90');
+    await start(page);
+    const [id, text] = await page.evaluate(([side, score]) => {
+      const g = __game;
+      for (let i = 0; i < 3000; i++) {
+        const s = g.state;
+        if (g.mode === 'halftime') document.querySelector('[data-act=halftime]').click();
+        if (s.phase !== 'goal') s.score.splice(0, 2, ...score);
+        if (side === 0 && s.phase === 'play' && s.possession === 0 && s.ball.x > 10) g.command({ type: 'shoot', z: 0.9, h: 0.9 });
+        g.run(0.1); // draws one frame, so larger steps are much faster
+        const star = s.players.find((p) => p.anim === 'sixseven');
+        if (star && star.team === side) return [star.id, document.querySelector('.hms-msg b').textContent];
+      }
+      return [-1, ''];
+    }, [team, before]);
+    expect(Math.floor(id / 7)).toBe(team);
+    expect(text).toBe('SIX SEVEN!');
+    const box = await page.evaluate((i) => {
+      // run() draws 1/60 s per call: a second frame gives the camera the same 1.5 s as the game
+      for (let k = 0; k < 45; k++) { __game.run(1 / 30); __game.view.render(__game.state, 1 / 60); }
+      const p = __game.state.players[i];
+      return { head: __game.view.project(p.x, 1.85, p.z), feet: __game.view.project(p.x, 0, p.z) };
+    }, id);
+    await page.screenshot({ path: info.outputPath('six-seven.png') });
+    expect(Math.abs(box.head.sx - 422)).toBeLessThan(60);
+    expect(box.head.sy).toBeGreaterThan(40);
+    expect(box.feet.sy - box.head.sy).toBeGreaterThan(200);
+    await until(page, "s.phase!=='goal'", 6);
+    const size = await page.evaluate((i) => {
+      for (let k = 0; k < 20; k++) __game.view.render(__game.state, 0.05);
+      const p = __game.state.players[i];
+      return __game.view.project(p.x, 0, p.z).sy - __game.view.project(p.x, 1.85, p.z).sy;
+    }, id);
+    expect(size).toBeLessThan(150);
+  });
+}
+
 test('pause stops the match', async ({ page }) => {
   await open(page);
   await start(page);
@@ -212,6 +263,63 @@ test('pause stops the match', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => __game.mode)).toBe('pause');
   await page.getByRole('button', { name: /weiter/i }).first().tap();
   await expect.poll(() => page.evaluate(() => __game.mode)).toBe('match');
+});
+
+/** Plays the rest of the match and ends it with this score. */
+async function endWith(page, score) {
+  await page.evaluate((result) => {
+    for (let i = 0; i < 600 && __game.mode === 'match'; i++) __game.run(0.5);
+    if (__game.mode !== 'halftime') throw new Error('no half-time');
+    document.querySelector('[data-act=halftime]').click();
+    for (let i = 0; i < 6000 && __game.mode === 'match'; i++) { __game.state.score.splice(0, 2, ...result); __game.run(0.1); }
+  }, score);
+  expect(await page.evaluate(() => __game.mode)).toBe('end');
+}
+
+test('a win opens the next country and a prize, a defeat takes nothing away', async ({ page }) => {
+  await open(page, '?seed=5&half=4');
+  await openWorld(page);
+  await page.getByRole('radio', { name: /Australien/ }).tap();
+  await expect(page.getByRole('button', { name: 'Anpfiff!' })).toBeDisabled();
+  await page.getByRole('radio', { name: /Deutschland/ }).tap();
+  await page.getByRole('radio', { name: 'Mittel' }).tap();
+  await page.getByRole('button', { name: 'Anpfiff!' }).tap();
+  await page.evaluate(() => __game.manual(true));
+  await endWith(page, [9, 1]);
+  await expect(page.getByText('Australien ist jetzt offen!')).toBeVisible();
+  await expect(page.locator('.hms-prize svg')).toBeVisible();
+  await page.getByRole('button', { name: 'Nächstes Land' }).tap();
+  await expect(page.getByRole('radio', { name: 'Australien, 0 von 3 Sternen' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Deutschland, 2 von 3 Sternen' })).toBeVisible();
+  await page.getByRole('button', { name: 'Anpfiff!' }).tap();
+  expect(await page.evaluate(() => [__game.country, __game.teams[1].name, __game.state.players[7].name])).toEqual(['australia', 'Kängurukicker', 'Jack']);
+  await endWith(page, [1, 9]);
+  await expect(page.locator('.hms-stars')).toBeHidden();
+  await page.reload();
+  await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
+  expect(await page.evaluate(() => [__game.country, __game.progress])).toEqual(['australia', { stars: { germany: 2 }, losses: { australia: 1 } }]);
+
+  await openTeam(page);
+  await pick(page, 'symbol', 'cup');
+  await expect(page.locator('.hms-note')).toHaveText('Gewinne in Dänemark!');
+  await pick(page, 'symbol', 'anchor');
+  expect(await page.evaluate(() => __game.teams[0].crest.symbol)).toBe('anchor');
+});
+
+test('every hall opens without an error', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('handball-mega-spiel-world-1', '{"stars":{"germany":1,"australia":1,"usa":1,"japan":1,"brazil":1,"egypt":1,"norway":1,"france":1}}'));
+  await open(page);
+  await page.evaluate(() => {
+    __game.manual(true);
+    for (const id of ['germany', 'australia', 'usa', 'japan', 'brazil', 'egypt', 'norway', 'france', 'denmark']) {
+      document.querySelector('[data-screen=menu] [data-act=world]').click();
+      document.querySelector(`[data-land=${id}]`).click();
+      document.querySelector('[data-screen=world] [data-act=play]').click();
+      if (__game.country !== id || __game.mode !== 'match') throw new Error(id);
+      __game.run(0.2);
+      document.querySelector('[data-screen=pause] [data-act=quit]').click();
+    }
+  });
 });
 
 async function openTeam(page) {
@@ -298,4 +406,19 @@ test.describe('offline', () => {
     await page.reload();
     await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
   });
+});
+
+test('the six seven joke on the boards comes and goes', async ({ page }) => {
+  await open(page);
+  await start(page);
+  const seen = await page.evaluate(() => {
+    const { view, state } = __game, list = [view.stats().joke];
+    for (let i = 0; i < 1200 && list.length < 3; i++) {
+      view.render(state, 0.1);
+      const { joke } = view.stats();
+      if (joke !== list[list.length - 1]) list.push(joke);
+    }
+    return list;
+  });
+  expect(seen).toEqual([false, true, false]);
 });

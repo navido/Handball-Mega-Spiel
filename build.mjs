@@ -11,7 +11,9 @@ import { build } from 'esbuild';
 const root = fileURLToPath(new URL('.', import.meta.url));
 const out = join(root, 'dist');
 
+const { version: release } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const result = await build({
+  define: { __VERSION__: JSON.stringify(release.replace(/\.0$/, '')) }, // 2.1.0 is shown as 2.1
   entryPoints: [join(root, 'src/main.js')],
   bundle: true, minify: true, write: false, format: 'iife', target: ['safari14'], legalComments: 'none',
 });
