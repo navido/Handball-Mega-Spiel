@@ -6,7 +6,7 @@ import { inkOn } from '../shared/color.js';
 import { drawCrest } from '../shared/crest.js';
 import { t } from '../shared/i18n.js';
 import { AREA_LIGHT } from './light.js';
-import { polishFloor } from './polish.js';
+import { polishFloor, polishWall } from './polish.js';
 import { createJoke } from './joke.js';
 
 const L = COURT.halfLength, W = COURT.halfWidth, G = GOAL.halfWidth;
@@ -56,13 +56,15 @@ function buildFloor(scene, look) {
   const g = floor.build(), P = g.attributes.position, uv = new Float32Array(P.count * 2);
   for (let i = 0; i < P.count; i++) { uv[i * 2] = P.getX(i) / 6; uv[i * 2 + 1] = P.getZ(i) / 3; }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  // light wooden boards, multiplied with the colours
+  // light wooden boards, multiplied with the colours. Every board also gets a slope and a roughness of its own.
+  const planks = [];
   const boards = canvasTexture(512, 512, (c, tw, th) => {
     c.fillStyle = '#fff'; c.fillRect(0, 0, tw, th);
     const rows = 14, h = th / rows, rnd = random(11);
     for (let r = 0; r < rows; r++) {
       const start = rnd() * tw, cut = (0.35 + rnd() * 0.3) * tw;
       for (const [x, w] of [[start, cut], [start + cut, tw - cut]]) for (const o of [-tw, 0]) { // twice: the picture repeats
+        if (o === 0) planks.push([x, r * h, w, h]);
         const v = 238 + ((r * 5 + (x === start ? 0 : 3)) % 7) * 2.6;
         c.fillStyle = `rgb(${v},${v - 2},${v - 6})`; c.fillRect(x + o, r * h, w, h);
         c.fillStyle = 'rgba(90,60,30,.22)'; c.fillRect(x + o, r * h, 1.5, h);
@@ -76,8 +78,22 @@ function buildFloor(scene, look) {
   });
   boards.anisotropy = 8;
   boards.wrapS = boards.wrapT = THREE.RepeatWrapping;
+  const surface = canvasTexture(512, 512, (c, tw) => {
+    const rnd = random(23);
+    for (const [x, y, w, h] of planks) {
+      const slope = [0, 1].map(() => Math.round(128 + (rnd() - 0.5) * 26)), rough = Math.round(60 + rnd() * 120);
+      for (const o of [-tw, 0]) {
+        const part = (r, g, b, ...q) => { c.fillStyle = `rgb(${r},${g},${b})`; c.fillRect(q[0] + o, q[1], q[2], q[3]); };
+        part(slope[0], slope[1], rough, x, y, w, h);
+        part(128, 60, 235, x, y, w, 2); part(128, 196, 200, x, y + h - 2, w, 2); // edges fall towards the gap
+        part(60, 128, 235, x, y, 2, h); part(196, 128, 200, x + w - 2, y, 2, h);
+      }
+    }
+  });
+  surface.encoding = THREE.LinearEncoding; surface.anisotropy = 8;
+  surface.wrapS = surface.wrapT = THREE.RepeatWrapping;
   // Drawn first and without depth: nothing is ever below the floor, and marks on it cannot flicker.
-  const mesh = new THREE.Mesh(g, polishFloor(new THREE.MeshLambertMaterial({ vertexColors: true, map: boards, depthWrite: false, depthTest: false })));
+  const mesh = new THREE.Mesh(g, polishFloor(new THREE.MeshLambertMaterial({ vertexColors: true, map: boards, depthWrite: false, depthTest: false }), surface));
   mesh.renderOrder = -10; mesh.receiveShadow = true; mesh.frustumCulled = false;
   scene.add(mesh);
 }
@@ -112,6 +128,20 @@ function shadeBoards(g, w, h) {
   r.addColorStop(0, 'rgba(255,255,255,.22)'); r.addColorStop(0.3, 'rgba(255,255,255,0)'); r.addColorStop(0.6, 'rgba(10,16,40,0)'); r.addColorStop(1, 'rgba(10,16,40,.34)');
   g.fillStyle = r; g.fillRect(0, 0, w, h);
   g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(0, 0, w, 4);
+}
+
+// Faint blots on a painted wall, so that no colour is flat. Blots over the edge come back on the other side.
+function roughen(g, w, h) {
+  const rnd = random(31);
+  for (let i = 0; i < 150; i++) {
+    const x = rnd() * w, y = rnd() * h, r = 12 + rnd() * 70, ink = i % 2 ? '255,255,255' : '10,16,40';
+    for (const o of [-w, 0, w]) {
+      if (x + o + r < 0 || x + o - r > w) continue;
+      const q = g.createRadialGradient(x + o, y, 0, x + o, y, r);
+      q.addColorStop(0, `rgba(${ink},.07)`); q.addColorStop(1, `rgba(${ink},0)`);
+      g.fillStyle = q; g.fillRect(x + o - r, y - r, r * 2, r * 2);
+    }
+  }
 }
 
 // Boards with invented slogans and both teams.
@@ -196,7 +226,7 @@ function buildStands(scene, teams, look) {
   }
   b.tint((x, y) => 0.68 + 0.32 * Math.min(1, y / 7), walls);
   // pictures of the country on the three walls, above the band
-  const mural = canvasTexture(1024, 256, (g, w, h) => { g.fillStyle = look.wall; g.fillRect(0, 0, w, h); look.mural(g, w, h); });
+  const mural = canvasTexture(1024, 256, (g, w, h) => { g.fillStyle = look.wall; g.fillRect(0, 0, w, h); look.mural(g, w, h); roughen(g, w, h); });
   mural.wrapS = THREE.RepeatWrapping;
   const picture = new THREE.MeshBasicMaterial({ map: mural, color: '#d8d8d8' });
   for (const [x, z, turn, width] of [[L + 13.7, 0, -Math.PI / 2, 48], [10, -W - 13.7, 0, 48], [10, W + 13.7, Math.PI, 48]]) {
@@ -216,7 +246,7 @@ function buildStands(scene, teams, look) {
     back.position.set(x, 0.85, W + 2.86); scene.add(back);
     return back;
   });
-  const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const paint = polishWall(new THREE.MeshLambertMaterial({ vertexColors: true }));
   const mesh = new THREE.Mesh(b.build(), paint), top = new THREE.Group();
   mesh.frustumCulled = false;
   top.add(new THREE.Mesh(roof.build(), paint));
@@ -400,7 +430,7 @@ export function buildHall(parent, teams, look) {
   function dispose() {
     stands.endJoke();
     parent.remove(scene);
-    scene.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); if (o.isInstancedMesh) o.dispose(); });
+    scene.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.userData.surface?.dispose(); o.material?.dispose(); if (o.isInstancedMesh) o.dispose(); });
   }
   return { crowd, goals, dispose, joking: stands.joking, setTeams(list) { stands.setTeams(list); crowd.setTeams(list); }, update(dt, excitement, cameraHeight) { roof.visible = cameraHeight < 11; stands.update(dt); crowd.update(dt, excitement); goals[0].update(dt); goals[1].update(dt); } };
 }
