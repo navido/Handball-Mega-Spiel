@@ -4,6 +4,8 @@ import { isSitting } from '../../src/view/bench.js';
 import { Builder } from '../../src/view/geo.js';
 import { HALLS } from '../../src/view/halls.js';
 import { makeNoise } from '../../src/view/noise.js';
+import * as THREE from 'three';
+import { MIRRORED, createMirror } from '../../src/view/mirror.js';
 import { lightOf } from '../../src/view/light.js';
 
 test('a suspended player sits only at the side line', () => {
@@ -44,4 +46,21 @@ test('the noise repeats without a seam and uses the whole range', () => {
   assert.ok(seam <= inside * 1.1, `seam ${seam}, inside ${inside}`);
   const soft = d.filter((_, i) => i % 4 === 0);
   assert.equal(Math.min(...soft), 0); assert.equal(Math.max(...soft), 255);
+});
+
+test('the mirror camera sees a player where the floor shows the reflection', () => {
+  const main = new THREE.PerspectiveCamera(38, 2, 0.3, 140);
+  main.position.set(2, 8, 1); main.rotation.set(-0.5, -Math.PI / 2, 0, 'YXZ'); main.updateMatrixWorld();
+  let cam = null;
+  const renderer = { shadowMap: { autoUpdate: true }, getDrawingBufferSize: (v) => v.set(844, 390), setRenderTarget() {}, setClearColor() {}, clear() {},
+    render(scene, c) { assert.equal(this.shadowMap.autoUpdate, false); c.updateMatrixWorld(); cam = c; } };
+  const scene = new THREE.Scene(), back = scene.background = new THREE.Color('#123456');
+  const mirror = createMirror();
+  mirror.render(renderer, scene, main);
+  const seen = new THREE.Vector3(14, 1.7, 3).project(cam), wanted = new THREE.Vector3(14, -1.7, 3).project(main);
+  assert.ok(Math.abs(seen.x - wanted.x) < 1e-5 && Math.abs(seen.y + wanted.y) < 1e-5); // upside down, polishFloor() turns it back
+  assert.ok(cam.matrixWorld.determinant() > 0); // front sides stay front sides
+  assert.equal(cam.layers.mask, 1 << MIRRORED);
+  assert.equal(renderer.shadowMap.autoUpdate, true); assert.equal(scene.background, back);
+  assert.equal(mirror.sees(main, 14, 3), true); assert.equal(mirror.sees(main, -10, 0), false);
 });

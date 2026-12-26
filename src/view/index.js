@@ -12,6 +12,7 @@ import { HALLS } from './halls.js';
 import { createRig } from './camera.js';
 import { lightOf } from './light.js';
 import { polishFigure, setPolish, useFilmLight } from './polish.js';
+import { MIRRORED, createMirror } from './mirror.js';
 import { createMarkers } from './markers.js';
 import { BALL_SIZE, createBall, createConfetti, createShadows } from './effects.js';
 
@@ -70,7 +71,9 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   };
   setLight(HALLS[hallId]);
 
-  let hall = buildHall(scene, T, HALLS[hallId]);
+  const mirror = createMirror();
+  sky.layers.enable(MIRRORED); sun.layers.enable(MIRRORED);
+  let hall = buildHall(scene, T, HALLS[hallId], mirror.uniforms);
   const makeKits = () => Array.from({ length: 14 }, (_, i) => {
     const t = T[i < 7 ? 0 : 1];
     return { ...kitOf(t, i % 7), cell: i, nr: (t.players[i % 7] || {}).nr || i + 1 };
@@ -116,6 +119,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
         const q = 1 - Math.exp(-dt * 12); f.vx += ((f.x - ox) / dt - f.vx) * q; f.vz += ((f.z - oz) / dt - f.vz) * q;
       }
       f.sitting = f.stool.visible = sitting;
+      f.mesh.castShadow = !sitting; // the soft shadow is enough on the bench
       ctx.sitting = sitting; ctx.keeper = i % 7 === 0;
       ctx.hasBall = !!state.ball && state.ball.owner === i;
       ctx.defending = state.phase !== 'menu' && state.phase !== 'halftime' && state.phase !== 'end' && state.possession !== p.team;
@@ -205,6 +209,10 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
       const lx = Math.round(rig.focus.x / 2) * 2;
       sun.target.position.set(lx, 0, 0); sun.position.set(lx - 9, 17, -9); // about 53 degrees high: longer shadows, but not over the next player
       renderer.info.reset();
+      if (quality === 'high') {
+        for (const f of figures) if (f.shown && !f.sitting && mirror.sees(rig.cam, f.x, f.z)) f.mesh.layers.enable(MIRRORED); else f.mesh.layers.disable(MIRRORED);
+        mirror.render(renderer, scene, rig.cam);
+      }
       renderer.render(scene, rig.cam);
     },
 
@@ -263,7 +271,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
 
     setMode(m) { mode = m === 'menu' || m === 'team' ? m : 'match'; rig.setMode(mode); },
     showPlayer(index) { shownPlayer = Number.isInteger(index) && index >= 0 && index < 7 ? index : null; rig.closeUp(shownPlayer !== null); },
-    setHall(id) { if (id !== hallId && HALLS[id]) { hallId = id; hall.dispose(); hall = buildHall(scene, T, HALLS[id]); setLight(HALLS[id]); applyQuality(); } },
+    setHall(id) { if (id !== hallId && HALLS[id]) { hallId = id; hall.dispose(); hall = buildHall(scene, T, HALLS[id], mirror.uniforms); setLight(HALLS[id]); applyQuality(); } },
     setTeams(list) { T = readTeams(list); dress(); hall.setTeams(T); },
     setQuality(q) { const n = q === 'low' ? 'low' : 'high'; if (n !== quality) { quality = n; applyQuality(); } },
     stats() {

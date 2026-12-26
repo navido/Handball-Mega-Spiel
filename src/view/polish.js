@@ -108,23 +108,27 @@ export function polishWall(material) {
 
 // surface: normal (R, G) and roughness (B) of the boards, same size as the colour picture.
 // The floor: brighter in the middle, darker at the boards, and the lamps of the roof as soft reflections.
-export function polishFloor(material, surface) {
+export function polishFloor(material, surface, mirror) {
   const { lamps, pool, boards } = AREA_LIGHT;
   prepare(material, {});
   material.userData.surface = surface;
   material.onBeforeCompile = (s) => {
     s.uniforms.uNoise = { value: noise() }; s.uniforms.uSurface = { value: surface };
+    Object.assign(s.uniforms, mirror);
     // three.js does not give cameraPosition to Lambert materials, so it comes from the view matrix
     s.vertexShader = 'varying vec3 vFloor; varying vec3 vEye;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vFloor = (modelMatrix * vec4(position, 1.)).xyz; vEye = -viewMatrix[3].xyz * mat3(viewMatrix);');
-    s.fragmentShader = 'varying vec3 vFloor; varying vec3 vEye; uniform sampler2D uNoise; uniform sampler2D uSurface;\n' + s.fragmentShader.replace('#include <envmap_fragment>', `
+    s.fragmentShader = 'varying vec3 vFloor; varying vec3 vEye; uniform sampler2D uNoise; uniform sampler2D uSurface; uniform sampler2D uMirror; uniform vec2 uScreen;\n' + s.fragmentShader.replace('#include <envmap_fragment>', `
   float far = length(vFloor.xz / vec2(${f(pool.x)}, ${f(pool.z)}));
   float light = mix(${f(pool.bright)}, ${f(pool.dark)}, smoothstep(.25, 1.35, far));
   vec2 wall = vec2(${f(boards.x)} - vFloor.x, ${f(boards.z)} - abs(vFloor.z));
   light *= .62 + .38 * smoothstep(0., 1.6, min(wall.x, wall.y));
+#ifdef POLISH
   vec2 spot = vFloor.xz;
   // two sizes turned against each other, so the repeat stays invisible
   float patch_ = texture2D(uNoise, spot / 23.).r * .6 + texture2D(uNoise, vec2(spot.x * .8 - spot.y * .6, spot.x * .6 + spot.y * .8) / 9.1).r * .4;
-  outgoingLight *= light * (.88 + .24 * patch_);
+  light *= .88 + .24 * patch_;
+#endif
+  outgoingLight *= light;
 #ifdef POLISH
   vec4 grain = texture2D(uNoise, spot / vec2(4.7, 1.3));
   vec3 board = texture2D(uSurface, vUv).rgb;
@@ -134,6 +138,13 @@ export function polishFloor(material, surface) {
   float rough = clamp(board.b * .55 + (patch_ - .5) * .9 + worn * .22 + grain.g * .1, .05, 1.);
   outgoingLight *= (.96 + .08 * grain.g) * (1. + dot(bump, vec2(-.45, -.45)));
   vec3 ray = normalize(vFloor - vEye);
+  // players in the varnish: the rougher the floor, the wider the four points that are read
+  vec2 at = vec2(gl_FragCoord.x / uScreen.x, 1. - gl_FragCoord.y / uScreen.y) + bump * vec2(.006, .01);
+  vec2 wide = vec2(.0015, .004) + rough * vec2(.005, .014), turn = vec2(wide.x, -wide.y) * .5;
+  vec4 image = (texture2D(uMirror, at + wide) + texture2D(uMirror, at - wide) + texture2D(uMirror, at + turn) + texture2D(uMirror, at - turn)) * .25;
+  float flat0 = 1. + ray.y;
+  float strength = (1.1 - rough * .7) * (.27 + .55 * flat0 * flat0);
+  outgoingLight = outgoingLight * (1. - image.a * strength) + image.rgb * image.rgb * strength; // squared: about linear
   ray = reflect(ray, normalize(vec3(bump.x * .1, 1., bump.y * .1))) * vec3(1., -1., 1.);
   vec2 hit = vFloor.xz + ray.xz * (${f(lamps.mirror)} / max(-ray.y, .05));
   vec2 lamp = abs(mod(hit - vec2(${f(lamps.x0)}, ${f(lamps.z0)}) + vec2(${f(lamps.dx / 2)}, ${f(lamps.dz / 2)}), vec2(${f(lamps.dx)}, ${f(lamps.dz)})) - vec2(${f(lamps.dx / 2)}, ${f(lamps.dz / 2)}));

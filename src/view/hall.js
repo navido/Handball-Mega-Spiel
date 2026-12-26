@@ -7,6 +7,7 @@ import { drawCrest } from '../shared/crest.js';
 import { t } from '../shared/i18n.js';
 import { AREA_LIGHT } from './light.js';
 import { polishFloor, polishWall } from './polish.js';
+import { MIRRORED } from './mirror.js';
 import { createJoke } from './joke.js';
 
 const L = COURT.halfLength, W = COURT.halfWidth, G = GOAL.halfWidth;
@@ -34,7 +35,7 @@ function dashed(b, pts, width, on, off, o) {
   if (draw && part.length > 1) b.line(part, width, o);
 }
 
-function buildFloor(scene, look) {
+function buildFloor(scene, look, mirror) {
   const floor = new Builder(), wood = look.wood, blue = look.out, line = '#ffffff';
   const rect = (x0, z0, x1, z1, color) => floor.fan([(x0 + x1) / 2, (z0 + z1) / 2], [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]], { color });
   rect(-48, -30, 40, 30, '#3a4a66');
@@ -93,7 +94,7 @@ function buildFloor(scene, look) {
   surface.encoding = THREE.LinearEncoding; surface.anisotropy = 8;
   surface.wrapS = surface.wrapT = THREE.RepeatWrapping;
   // Drawn first and without depth: nothing is ever below the floor, and marks on it cannot flicker.
-  const mesh = new THREE.Mesh(g, polishFloor(new THREE.MeshLambertMaterial({ vertexColors: true, map: boards, depthWrite: false, depthTest: false }), surface));
+  const mesh = new THREE.Mesh(g, polishFloor(new THREE.MeshLambertMaterial({ vertexColors: true, map: boards, depthWrite: false, depthTest: false }), surface, mirror));
   mesh.renderOrder = -10; mesh.receiveShadow = true; mesh.frustumCulled = false;
   scene.add(mesh);
 }
@@ -391,7 +392,7 @@ function buildGoal(scene, side, color, netTexture) {
   if (!own) for (const s of [-1, 1]) f.box(D, 0.05, 0.05, { color: '#c9d2dc', at: [D / 2, 0.025, s * G] });
   const fm = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: '#1c1c1c' });
   if (own) { fm.transparent = true; fm.opacity = 0.7; }
-  const frame = new THREE.Mesh(f.build(), fm); frame.castShadow = !own; group.add(frame);
+  const frame = new THREE.Mesh(f.build(), fm); frame.castShadow = !own; frame.layers.enable(MIRRORED); group.add(frame);
 
   // net: roof + back as one cloth, plus two sides
   const pos = [], uv = [], w = [], idx = [], cell = 0.62;
@@ -433,9 +434,10 @@ function buildGoal(scene, side, color, netTexture) {
 }
 
 // look: one of HALLS in halls.js
-export function buildHall(parent, teams, look) {
+// mirror: uniforms of createMirror()
+export function buildHall(parent, teams, look, mirror) {
   const scene = new THREE.Group(); parent.add(scene);
-  buildFloor(scene, look);
+  buildFloor(scene, look, mirror);
   const stands = buildStands(scene, teams, look), roof = stands.top;
   buildSeats(scene, look);
   const crowd = buildCrowd(scene, teams);

@@ -1,6 +1,7 @@
 // Ball with shadow and trail, soft shadows under the players, confetti.
 import * as THREE from 'three';
 import { canvasTexture, linear } from './geo.js';
+import { MIRRORED } from './mirror.js';
 import { polishFigure } from './polish.js';
 
 export const BALL_SIZE = 0.155; // larger than the real 0.1, so it is easy to see on a phone
@@ -23,7 +24,7 @@ export function createBall(scene) {
     g.fillRect(0, 0, 128, 7); g.fillRect(0, 57, 128, 7);
   });
   const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_SIZE, 16, 11), polishFigure(new THREE.MeshLambertMaterial({ map: tex, emissive: '#241c04' }), 0.9));
-  ball.castShadow = true; ball.frustumCulled = false; scene.add(ball);
+  ball.layers.enable(MIRRORED); ball.castShadow = true; ball.frustumCulled = false; scene.add(ball);
   const mat = (color, opacity) => new THREE.MeshBasicMaterial({ color: linear(color), transparent: true, opacity, depthWrite: false, fog: false, toneMapped: false });
   const soft = mat('#ffffff', 0.55); soft.map = blob(0.35);
   const spot = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 3.1), soft), edge = new THREE.Mesh(new THREE.RingGeometry(0.98, 1.2, 24), mat('#ffffff', 0.85));
