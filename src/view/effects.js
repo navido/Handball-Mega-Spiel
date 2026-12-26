@@ -24,7 +24,7 @@ export function createBall(scene) {
   });
   const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_SIZE, 16, 11), polishFigure(new THREE.MeshLambertMaterial({ map: tex, emissive: '#241c04' }), 0.9));
   ball.castShadow = true; ball.frustumCulled = false; scene.add(ball);
-  const mat = (color, opacity) => new THREE.MeshBasicMaterial({ color: linear(color), transparent: true, opacity, depthWrite: false, fog: false });
+  const mat = (color, opacity) => new THREE.MeshBasicMaterial({ color: linear(color), transparent: true, opacity, depthWrite: false, fog: false, toneMapped: false });
   const soft = mat('#ffffff', 0.55); soft.map = blob(0.35);
   const spot = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 3.1), soft), edge = new THREE.Mesh(new THREE.RingGeometry(0.98, 1.2, 24), mat('#ffffff', 0.85));
   for (const m of [spot, edge]) { m.quaternion.copy(FLAT); m.position.y = 0.025; m.renderOrder = 4; m.frustumCulled = false; scene.add(m); }
@@ -71,7 +71,7 @@ export function createShadows(scene, count) {
 
 export function createConfetti(scene) {
   const N = 220;
-  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.13, 0.2), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), N);
+  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.13, 0.2), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), N);
   m.frustumCulled = false; m.visible = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m);
   const p = new Float32Array(N * 3), v = new Float32Array(N * 3), a = new Float32Array(N * 2);
   for (let i = 0; i < N; i++) m.setColorAt(i, linear('#ffffff'));

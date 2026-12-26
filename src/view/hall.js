@@ -183,6 +183,23 @@ function makeJokeBoards(picture) {
   return tex;
 }
 
+// Faint light below the lamps over the far half, only for the low camera of the menu: in a match it would cover the play. The camera always looks towards +x, so one flat shape per lamp is enough.
+function buildRays() {
+  const pos = [], color = [], idx = [], at = AREA_LIGHT.lamps, low = 3;
+  for (let i = 4; i < at.nx; i++) for (let k = 0; k < at.nz; k++) {
+    const x = at.x0 + i * at.dx, z = at.z0 + k * at.dz, first = pos.length / 3;
+    for (const [y, wide, light] of [[at.y - 0.1, 0.5, 0.05], [(at.y + low) / 2, 1.3, 0.022], [low, 2.1, 0]]) {
+      for (const s of [-1, 0, 1]) { pos.push(x, y, z + s * wide); const v = s ? 0 : light; color.push(v, v * 0.93, v * 0.78); }
+    }
+    for (const r of [0, 3]) for (const s of [0, 1]) { const a = first + r + s; idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false }));
+  m.renderOrder = 7; m.frustumCulled = false;
+  return m;
+}
+
 function buildStands(scene, teams, look) {
   const b = new Builder();
   const step = look.steps, stairs = '#' + new THREE.Color(step[0]).lerp(new THREE.Color('#ffffff'), 0.28).getHexString();
@@ -257,7 +274,8 @@ function buildStands(scene, teams, look) {
   for (let i = 0; i < at.nx; i++) for (let k = 0; k < at.nz; k++) lamps.box(3, 0.12, 0.7, { color: '#ffffff', at: [at.x0 + i * at.dx, at.y, at.z0 + k * at.dz] });
   const lm = new THREE.Mesh(lamps.build(), new THREE.MeshBasicMaterial({ color: '#fffbe8' }));
   lm.frustumCulled = false;
-  top.add(lm);
+  const rays = buildRays();
+  top.add(lm, rays);
 
   const pos = [], uv = [], idx = [];
   const quad = (a, e, rep, off) => { // from the left to the right end, seen from the court
@@ -271,7 +289,7 @@ function buildStands(scene, teams, look) {
   const bg = new THREE.BufferGeometry();
   bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   bg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); bg.setIndex(idx);
-  const boards = new THREE.MeshBasicMaterial({ map: makeBoards(teams, look), side: THREE.DoubleSide, color: '#e4e4e4' });
+  const boards = new THREE.MeshBasicMaterial({ map: makeBoards(teams, look), side: THREE.DoubleSide, color: '#e4e4e4', toneMapped: false });
   scene.add(new THREE.Mesh(bg, boards));
   let normal = boards.map, funny = null; // funny: the two joke pictures while they are shown
   const joke = createJoke();
@@ -288,7 +306,7 @@ function buildStands(scene, teams, look) {
     backs.forEach((m, i) => m.material.color.copy(linear(list[i].colors.shirt)));
   };
   setTeams(teams);
-  return { top, setTeams, update, endJoke, joking: () => !!funny };
+  return { top, rays, setTeams, update, endJoke, joking: () => !!funny };
 }
 
 // One seat for every place, also below the spectators.
@@ -432,5 +450,5 @@ export function buildHall(parent, teams, look) {
     parent.remove(scene);
     scene.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.userData.surface?.dispose(); o.material?.dispose(); if (o.isInstancedMesh) o.dispose(); });
   }
-  return { crowd, goals, dispose, joking: stands.joking, setTeams(list) { stands.setTeams(list); crowd.setTeams(list); }, update(dt, excitement, cameraHeight) { roof.visible = cameraHeight < 11; stands.update(dt); crowd.update(dt, excitement); goals[0].update(dt); goals[1].update(dt); } };
+  return { crowd, goals, dispose, joking: stands.joking, setTeams(list) { stands.setTeams(list); crowd.setTeams(list); }, update(dt, excitement, cameraHeight, rays) { roof.visible = cameraHeight < 11; stands.rays.visible = rays; stands.update(dt); crowd.update(dt, excitement); goals[0].update(dt); goals[1].update(dt); } };
 }
