@@ -15,7 +15,20 @@ export const ICONS = {
   defend: solid('<path d="M12 3c2.500 1.600 5 2.300 7.500 2.400C20 12.500 17.500 18 12 21 6.500 18 4 12.500 4.500 5.400 7 5.300 9.500 4.600 12 3z"/>'),
   save: solid('<path d="M7 13V6.300a1.300 1.300 0 0 1 2.600 0V4.300a1.300 1.300 0 0 1 2.700 0v1a1.300 1.300 0 0 1 2.700 0v2a1.300 1.300 0 0 1 2.600 0V15c0 3.500-2.300 6-5.600 6-2.500 0-4-1-5.200-3L3.700 13.400c-.7-1.400 1-2.600 2.100-1.500z"/>'),
   ball: line('<circle cx="12" cy="12" r="8.500"/><path d="M4 9c5 0 8.500 4 8 11.300M12.500 3.600C12 8 15 12 20.400 12.500"/>'),
-  shirt: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m8.500 3-6 3.300L4.300 11l2.700-1v11h10V10l2.700 1 1.800-4.700-6-3.300c-1.300 2.300-5.700 2.300-7 0z" fill="var(--shirt)" stroke="#fff" stroke-width="1.600" stroke-linejoin="round"/></svg>',
+  undo: line('<path d="M8.500 4 4 8.500 8.500 13"/><path d="M4.500 8.500H14a5.500 5.500 0 0 1 0 11H8"/>'),
+  dice: line('<rect x="3.500" y="3.500" width="17" height="17" rx="4"/><path d="M8.300 8.300h.01M15.700 8.300h.01M12 12h.01M8.300 15.700h.01M15.700 15.700h.01"/>'),
+  check: line('<path stroke-width="3.500" d="m4.500 12.500 5 5 10-11"/>'),
   phone: '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="19" y="8" width="26" height="48" rx="5"/><path d="M29 49h6"/></svg>',
   hand: '<svg viewBox="0 0 64 72" aria-hidden="true" focusable="false"><path d="M25 9a7 7 0 0 1 14 0v19.500l13 3.300a8 8 0 0 1 6 9L55.500 55A13 13 0 0 1 43 66H34a13 13 0 0 1-9.500-4L10.300 46.300a6 6 0 0 1 8.200-8.700L25 43z" fill="#fff" stroke="#101a42" stroke-width="4" stroke-linejoin="round"/><path d="M39 29v9M47.500 31.500V40" stroke="#101a42" stroke-width="3" stroke-linecap="round" opacity=".35"/></svg>',
+};
+
+// Hair styles in the team editor: hair behind, face, hair in front.
+const head = (behind, front) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="currentColor">${behind}</g><circle cx="12" cy="13" r="6.500" fill="#f3c9a5"/><g fill="currentColor">${front}</g></svg>`;
+const fringe = '<path d="M4.800 13C4 7 8 4.500 12 4.500S20 7 19.200 13c-1-3-2.500-4.500-4.500-5-2 1.500-5 2-7.200 2-1.200.7-2 1.700-2.700 3z"/>';
+export const HAIR_ICONS = {
+  short: head('', fringe),
+  curly: head([[5, 11], [5.5, 15], [19, 11], [18.500, 15]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.800"/>`).join(''), [[6, 8], [9, 5.500], [12, 4.700], [15, 5.500], [18, 8]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3"/>`).join('')),
+  long: head('<path d="M4 12c0-5 3.500-8 8-8s8 3 8 8v10h-4.500l-3.500-3-3.500 3H4z"/>', fringe),
+  ponytail: head('<path d="M16 6c5-3 8 2 7 7-.5 3-2 5-3.500 6 .5-4 0-7-3-9z"/>', fringe),
+  bun: head('<circle cx="12" cy="3.500" r="3.200"/>', fringe),
 };

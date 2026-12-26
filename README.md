@@ -10,6 +10,10 @@ Ein Handball-Actionspiel 7 gegen 7 für Kinder von 7 bis 10 Jahren. Es läuft im
 | Der Gegner hat den Ball | Gegner antippen: blocken oder Ball erobern |
 | Der Gegner wirft | In die Richtung des Balls wischen: Parade |
 
+## Eigenes Team
+
+Im Menü führt „Mein Team“ zu Name, Wappen, Trikot und Figuren. Der Würfel macht einen Vorschlag, der Pfeil nimmt ihn zurück. Alles bleibt nur auf dem Gerät.
+
 ## Entwickeln
 
     npm ci

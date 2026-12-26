@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { AREA, COURT, GOAL } from '../shared/constants.js';
 import { Builder, canvasTexture, linear, num } from './geo.js';
+import { inkOn } from '../shared/color.js';
+import { drawCrest } from '../shared/crest.js';
 
 const L = COURT.halfLength, W = COURT.halfWidth, G = GOAL.halfWidth;
 
@@ -85,6 +87,25 @@ function seats() {
   return out;
 }
 
+// Boards with invented slogans and both teams.
+function makeBoards(teams) {
+  const signs = [['FAIR PLAY', '#ffffff', '#1d3c78'], [teams[0].name, teams[0].colors.shirt, null, teams[0].crest],
+    ['HANDBALL!', '#ffd23f', '#1d3c78'], [teams[1].name, teams[1].colors.shirt, null, teams[1].crest]];
+  const tex = canvasTexture(2048, 96, (g, w, h) => {
+    signs.forEach(([text, back, ink, crest], i) => {
+      g.fillStyle = back; g.fillRect(i * w / 4, 0, w / 4, h);
+      g.fillStyle = ink || inkOn(back); g.font = '900 62px "Arial Black", "Helvetica Neue", Arial, sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(text), (i + 0.5) * w / 4, h / 2 + 4, w / 4 - (crest ? 180 : 80));
+      for (const q of crest ? [0.09, 0.91] : [0.05, 0.95]) {
+        if (crest) drawCrest(g, crest, (i + q) * w / 4, h / 2, 72);
+        else { g.beginPath(); g.arc((i + q) * w / 4, h / 2, 13, 0, 7); g.fill(); }
+      }
+    });
+  });
+  tex.wrapS = THREE.RepeatWrapping;
+  return tex;
+}
+
 function buildStands(scene, teams) {
   const b = new Builder();
   const step = ['#33415f', '#2b3753'];
@@ -103,12 +124,14 @@ function buildStands(scene, teams) {
   const roof = new Builder(); // hidden when the camera is higher, which happens on an iPad
   roof.box(90, 0.3, 50, { color: '#3b4d70', at: [0, 13, 0] });
   for (let x = -30; x <= 30; x += 7.5) roof.box(0.35, 0.5, 48, { color: '#8ea6c9', at: [x, 12.2, 0] });
-  // benches, one per team on the side of the suspended players
-  teams.forEach((t, i) => {
+  // benches, one per team on the side of the suspended players; the back has the team colour
+  const backs = teams.map((t, i) => {
     const x = i ? 7 : -7;
     b.box(6.2, 0.08, 0.5, { color: '#d9a066', at: [x, 0.48, W + 2.6] });
-    b.box(6.2, 0.4, 0.08, { color: t.colors.shirt, at: [x, 0.85, W + 2.86] });
     for (const q of [-2.7, 0, 2.7]) b.box(0.1, 0.48, 0.4, { color: '#dfe6ee', at: [x + q, 0.24, W + 2.6] });
+    const back = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.4, 0.08), new THREE.MeshLambertMaterial());
+    back.position.set(x, 0.85, W + 2.86); scene.add(back);
+    return back;
   });
   const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
   const mesh = new THREE.Mesh(b.build(), paint), top = new THREE.Group();
@@ -122,18 +145,6 @@ function buildStands(scene, teams) {
   lm.frustumCulled = false;
   top.add(lm);
 
-  // boards with invented slogans
-  const words = ['FAIR PLAY', teams[0].name, 'HANDBALL!', teams[1].name];
-  const colors = [['#ffffff', '#1d3c78'], [teams[0].colors.shirt, '#ffffff'], ['#ffd23f', '#1d3c78'], [teams[1].colors.shirt, '#ffffff']];
-  const tex = canvasTexture(2048, 96, (g, w, h) => {
-    words.forEach((t, i) => {
-      g.fillStyle = colors[i][0]; g.fillRect(i * w / 4, 0, w / 4, h);
-      g.fillStyle = colors[i][1]; g.font = '900 62px "Arial Black", "Helvetica Neue", Arial, sans-serif';
-      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(t), (i + 0.5) * w / 4, h / 2 + 4, w / 4 - 80);
-      for (const q of [0.05, 0.95]) { g.beginPath(); g.arc((i + q) * w / 4, h / 2, 13, 0, 7); g.fill(); }
-    });
-  });
-  tex.wrapS = THREE.RepeatWrapping;
   const pos = [], uv = [], idx = [];
   const quad = (a, e, rep, off) => { // from the left to the right end, seen from the court
     const k = pos.length / 3;
@@ -146,15 +157,21 @@ function buildStands(scene, teams) {
   const bg = new THREE.BufferGeometry();
   bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   bg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); bg.setIndex(idx);
-  scene.add(new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, color: '#e4e4e4' })));
-  return top;
+  const boards = new THREE.MeshBasicMaterial({ map: makeBoards(teams), side: THREE.DoubleSide, color: '#e4e4e4' });
+  scene.add(new THREE.Mesh(bg, boards));
+  const setTeams = (list) => {
+    boards.map.dispose(); boards.map = makeBoards(list);
+    backs.forEach((m, i) => m.material.color.copy(linear(list[i].colors.shirt)));
+  };
+  setTeams(teams);
+  return { top, setTeams };
 }
 
 function buildCrowd(scene, teams) {
   const uniforms = { uTime: { value: 0 }, uCheer: { value: 0 } };
   const list = seats();
   const reserves = [];
-  teams.forEach((t, i) => { for (let q = 0; q < 5; q++) reserves.push([(i ? 7 : -7) - 2.3 + q * 1.15, 0.28, W + 2.6, Math.PI, 0.5, t.colors.shirt]); });
+  teams.forEach((_, i) => { for (let q = 0; q < 5; q++) reserves.push([(i ? 7 : -7) - 2.3 + q * 1.15, 0.28, W + 2.6, Math.PI, 0.5, i]); });
   const all = list.concat(reserves);
   const make = (geometry) => {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -179,16 +196,23 @@ function buildCrowd(scene, teams) {
   head.add(new THREE.SphereGeometry(0.235, 6, 2, 0, Math.PI * 2, 0, Math.PI * 0.5), { at: [0, 0.86, -0.035], rot: [-0.4, 0, 0], color: '#5a4030' });
   const bodies = make(body.build()), heads = make(head.build());
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), S = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3();
-  const shirts = [teams[0].colors.shirt, teams[0].colors.shirt, teams[1].colors.shirt, '#f4f1e8', '#ffd23f', '#7a68c9', '#46b48c', '#e3587a'].map((c) => linear(c).multiplyScalar(0.62));
   const skins = ['#f3c9a5', '#8d5a3b', '#e0a679', '#c68a5e', '#f7d7bd'].map((c) => linear(c).multiplyScalar(0.75));
   all.forEach((a, i) => {
     M.compose(P.set(a[0], a[1], a[2]), Q.setFromAxisAngle(Y, a[3]), S);
     bodies.setMatrixAt(i, M); heads.setMatrixAt(i, M);
-    bodies.setColorAt(i, a[5] ? linear(a[5]) : shirts[Math.floor(a[4] * 997) % shirts.length]);
     heads.setColorAt(i, skins[Math.floor(a[4] * 1571) % skins.length]);
   });
+  // a[5]: team of a reserve player on the bench, otherwise a spectator
+  function setTeams(list) {
+    const own = list.map((t) => t.colors.shirt);
+    const shirts = [own[0], own[0], own[1], '#f4f1e8', '#ffd23f', '#7a68c9', '#46b48c', '#e3587a'].map((c) => linear(c).multiplyScalar(0.62));
+    all.forEach((a, i) => bodies.setColorAt(i, a[5] === undefined ? shirts[Math.floor(a[4] * 997) % shirts.length] : linear(own[a[5]])));
+    bodies.instanceColor.needsUpdate = true;
+  }
+  setTeams(teams);
   let excite = 0;
   return {
+    setTeams,
     cheer(v) { excite = Math.max(excite, v); },
     update(dt, base) {
       uniforms.uTime.value = (uniforms.uTime.value + dt) % 1000;
@@ -253,7 +277,7 @@ function buildGoal(scene, side, color, netTexture) {
 
 export function buildHall(scene, teams) {
   buildFloor(scene);
-  const roof = buildStands(scene, teams);
+  const stands = buildStands(scene, teams), roof = stands.top;
   const crowd = buildCrowd(scene, teams);
   const netTexture = canvasTexture(128, 128, (g, w) => {
     g.clearRect(0, 0, w, w); g.strokeStyle = '#ffffff'; g.lineWidth = 4;
@@ -261,5 +285,5 @@ export function buildHall(scene, teams) {
   });
   netTexture.wrapS = netTexture.wrapT = THREE.RepeatWrapping;
   const goals = [buildGoal(scene, -1, '#1f5fd0', netTexture), buildGoal(scene, 1, '#e02f3c', netTexture)];
-  return { crowd, goals, update(dt, excitement, cameraHeight) { roof.visible = cameraHeight < 11; crowd.update(dt, excitement); goals[0].update(dt); goals[1].update(dt); } };
+  return { crowd, goals, setTeams(list) { stands.setTeams(list); crowd.setTeams(list); }, update(dt, excitement, cameraHeight) { roof.visible = cameraHeight < 11; crowd.update(dt, excitement); goals[0].update(dt); goals[1].update(dt); } };
 }

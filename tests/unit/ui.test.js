@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { turnOf, chooseHint, starsFor, clockText, inkOn, messageFor } from '../../src/ui/logic.js';
+import { turnOf, chooseHint, starsFor, clockText, messageFor } from '../../src/ui/logic.js';
+import { inkOn } from '../../src/shared/color.js';
 import { situation } from '../../src/input/geometry.js';
 import { TEAMS } from '../../src/shared/teams.js';
 import { TEXTS } from '../../src/shared/i18n.js';

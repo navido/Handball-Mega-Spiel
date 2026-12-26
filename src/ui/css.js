@@ -40,6 +40,52 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms-diff button[aria-checked=true] .on{color:#e39a00}
 .hms-diff button[aria-checked=true] .st{color:#c9cfe6}
 
+/* team editor: the controls on the left 60 %, the 3D preview on the right (FREE in view/camera.js) */
+.hms .crest{width:100%;height:100%;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}
+.hms .cr{width:1.9em;height:1.9em;flex:none;display:inline-block}
+.hms .hms-mine{font-size:1.25em;font-weight:900;border-radius:1em;background:var(--panel);padding:.4em .9em .4em .6em}
+.hms-team{font-size:16px}
+.hms-panel{position:absolute;left:0;top:0;bottom:0;width:60%;padding:calc(8px + var(--st)) 10px calc(8px + var(--sb)) var(--sl);background:rgba(16,26,66,.93);display:flex;flex-direction:column;gap:8px;pointer-events:auto}
+.hms-tabs{display:flex;gap:6px;align-items:center}
+.hms-tabs .hms-seg{flex:1;background:rgba(255,255,255,.1)}
+.hms-tabs .hms-seg button{flex:1;min-width:0;min-height:40px;padding:0 4px;font-weight:800}
+.hms .tool{min-width:44px;min-height:46px;padding:0;background:rgba(255,255,255,.16)}
+.hms .tool:disabled{opacity:.35}
+.hms-page{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;justify-content:space-evenly;gap:4px}
+.hms-opt{display:flex;align-items:center;gap:6px;flex:none}
+.hms-opt>span{width:60px;flex:none;font-size:14px;font-weight:800;line-height:1.05}
+.hms-opt>div[role=radiogroup]{flex:1;display:flex;min-width:0}
+.hms-opt button{flex:1;min-width:0;min-height:44px;padding:0;background:transparent;border-radius:12px}
+.hms-opt .pics{gap:4px}
+.hms-opt .pics button{background:rgba(255,255,255,.12);max-width:64px}
+.hms-opt .pics svg{width:28px;height:28px}
+.hms-opt .pics button[aria-checked=true]{background:#fff;color:var(--navy)}
+.hms-opt .dots i{width:32px;height:32px;flex:none;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 2px rgba(255,255,255,.55);display:flex;align-items:center;justify-content:center}
+.hms-opt .dots button[aria-checked=true] i{box-shadow:0 0 0 2px var(--navy),0 0 0 5px var(--sun)}
+.hms-opt .dots button[aria-checked=true] i::after{content:"";width:11px;height:19px;margin-top:-5px;border:solid var(--ink);border-width:0 4px 4px 0;transform:rotate(42deg)}
+.hms-opt .pat{width:34px;height:30px;border-radius:6px;border:2px solid #fff;background:var(--shirt)}
+.hms-opt button[aria-checked=true] .pat{border-color:var(--navy)}
+.hms-opt .sides{background:linear-gradient(90deg,var(--accent) 16%,var(--shirt) 16% 84%,var(--accent) 84%)}
+.hms-opt .stripes{background:repeating-linear-gradient(90deg,var(--shirt) 0 5px,var(--accent) 5px 10px)}
+.hms-opt .hoops{background:repeating-linear-gradient(0deg,var(--shirt) 0 5px,var(--accent) 5px 10px)}
+.hms-opt .sash{background:linear-gradient(45deg,var(--shirt) 36%,var(--accent) 36% 64%,var(--shirt) 64%)}
+.hms-opt .half{background:linear-gradient(90deg,var(--shirt) 50%,var(--accent) 50%)}
+.hms input{pointer-events:auto;-webkit-user-select:text;user-select:text;touch-action:manipulation;flex:1;min-width:0;width:100%;height:44px;border:0;border-radius:12px;padding:0 12px;font:inherit;font-size:18px;font-weight:800;background:#fff;color:var(--navy);-webkit-appearance:none;appearance:none}
+.hms input:focus{outline:4px solid var(--sky)}
+.hms-squad{display:flex;gap:5px;flex:none}
+.hms-squad button{flex:1;min-width:0;min-height:44px;padding:0;background:rgba(255,255,255,.14);font-weight:900;font-size:18px;border-radius:12px}
+.hms-squad button[aria-checked=true]{background:var(--sun);color:var(--navy)}
+.hms-nr{display:flex;align-items:center;flex:none}
+.hms-nr button{flex:none;width:44px;background:rgba(255,255,255,.16);font-size:24px;font-weight:900}
+.hms-nr b{min-width:42px;text-align:center;font-size:22px;font-weight:900;font-variant-numeric:tabular-nums}
+.hms-badge{position:absolute;left:60%;right:0;top:calc(10px + var(--st));padding:0 var(--sr) 0 10px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:22px;font-weight:900;white-space:nowrap}
+.hms-badge b{min-width:0;overflow:hidden;text-overflow:ellipsis;padding:4px}
+.hms-badge.long{font-size:15px}
+.hms-badge span{width:44px;height:44px;flex:none}
+.hms-team .go{position:absolute;left:calc(80% - var(--sr)/2 + 5px);transform:translateX(-50%);bottom:calc(12px + var(--sb));font-size:22px}
+.hms-team .go:active{transform:translateX(-50%) translateY(3px)}
+.hms-out u{text-decoration:none}
+
 /* match HUD, in px so that it never grows above 44 px */
 .hms-hud{position:absolute;inset:0;font-size:16px}
 .hms-bar{position:absolute;top:calc(5px + var(--st));left:50%;transform:translateX(-50%);height:38px;display:flex;align-items:stretch;border-radius:12px;overflow:hidden;background:var(--panel);font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -102,7 +148,6 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms-row .side{background:rgba(255,255,255,.16);font-weight:800}
 .hms-res{display:flex;align-items:center;gap:.55em;font-weight:900;font-size:1.2em}
 .hms-res b{font-size:2.1em;line-height:1;font-variant-numeric:tabular-nums}
-.hms-res svg{width:1.9em;height:1.9em}
 .hms-stars{display:flex;gap:.3em;color:#3d4a80;margin-bottom:-.2em}
 .hms-stars svg{width:3em;height:3em}
 .hms-stars svg:nth-child(2){width:3.7em;height:3.7em;margin-top:-.25em}
@@ -127,7 +172,8 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 @keyframes hms-swipe{0%,12%{transform:none}65%,85%{transform:translate(var(--dx),var(--dy));opacity:1}100%{transform:translate(var(--dx),var(--dy));opacity:0}}
 @keyframes hms-trail{0%,12%{clip-path:inset(-20px 100% -20px 0)}65%,85%{clip-path:inset(-20px -30px -20px 0);opacity:1}100%{clip-path:inset(-20px -30px -20px 0);opacity:0}}
 @keyframes hms-turn{0%,25%{transform:none}60%,100%{transform:rotate(-90deg)}}
-@media (max-height:350px){.hms-menu .go{font-size:1.8em}.hms-card{gap:.45em;padding-top:.7em;padding-bottom:.9em}}
+@media (max-width:760px){.hms-opt .dots i{width:27px;height:27px}.hms-opt>span{width:54px}}
+@media (max-height:350px){.hms-opt button,.hms-squad button{min-height:38px}.hms input{height:38px}.hms-panel{gap:4px}.hms-menu .go{font-size:1.8em}.hms-card{gap:.45em;padding-top:.7em;padding-bottom:.9em}}
 @media (prefers-reduced-motion:reduce){.hms *,.hms *::before,.hms *::after{animation:none!important;transition:none!important}
 .hms-spot.swipe .hand{transform:translate(var(--dx),var(--dy))}.hms-rotate svg{transform:rotate(-90deg)}}
 `;

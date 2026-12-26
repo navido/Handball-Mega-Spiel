@@ -6,11 +6,15 @@
 import { t, setLanguage, getLanguage } from '../shared/i18n.js';
 import { CSS } from './css.js';
 import { ICONS } from './icons.js';
-import { turnOf, chooseHint, resultOf, starsFor, clockText, inkOn, messageFor } from './logic.js';
+import { turnOf, chooseHint, resultOf, starsFor, clockText, messageFor } from './logic.js';
 import { createHints } from './hints.js';
+import { createTeamEditor, teamHtml } from './team.js';
+import { crestSvg } from '../shared/crest.js';
+import { inkOn } from '../shared/color.js';
 
 export function createUI(root, options) {
-  const { teams, onStart, onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings, project } = options;
+  const { onTeamOpen, onTeam, onTeamFocus, onTeamDone, onStart, onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings, project } = options;
+  let teams = options.teams;
   const doc = root.ownerDocument, win = doc.defaultView;
   const settings = { sound: true, difficulty: 'easy', language: getLanguage(), ...options.settings };
   if (!settings.language) settings.language = getLanguage();
@@ -24,37 +28,37 @@ export function createUI(root, options) {
   // data-t: text key, data-l: aria-label key. applyTexts() fills them in the current language.
   const btn = (act, cls, icon, key, labelOnly) =>
     `<button type="button" class="${cls}" data-act="${act}" ${labelOnly ? `data-l="${key}"` : ''}>${ICONS[icon]}${labelOnly ? '' : `<span data-t="${key}"></span>`}</button>`;
-  const shirt = (i) => ICONS.shirt.replace('<svg', `<svg style="--shirt:${teams[i].colors.shirt}"`);
+  // Team names are typed by children: applyTeams() fills them in as text, never as HTML.
+  const crest = (i) => `<span class="cr" data-crest="${i}"></span>`;
   const stars = (n) => [1, 2, 3].map((i) => ICONS.star.replace('<svg', `<svg class="${i <= n ? 'on' : ''}"`)).join('');
-  const result = `<div class="hms-res">${shirt(0)}<span>${teams[0].short}</span><b data-r="score"></b><span>${teams[1].short}</span>${shirt(1)}</div>`;
-  const colour = (i) => `--c:${teams[i].colors.shirt};--ink:${inkOn(teams[i].colors.shirt)}`;
+  const result = `<div class="hms-res">${crest(0)}<span data-short="0"></span><b data-r="score"></b><span data-short="1"></span>${crest(1)}</div>`;
 
   const ui = doc.createElement('div');
   ui.className = 'hms guard';
   ui.dataset.ui = '';
-  ui.style.cssText = `--home:${teams[0].colors.shirt};--homeInk:${inkOn(teams[0].colors.shirt)}`;
   ui.innerHTML = `
 <div class="hms-hud" data-screen="match" hidden>
   <div class="hms-glow"></div>
   <div class="hms-hint" aria-hidden="true" hidden><div class="hms-spot"><div class="ring"></div><div class="trail"></div><div class="hand">${ICONS.hand}</div></div><p></p></div>
   <div class="hms-turn" hidden></div>
-  <div class="hms-bar" role="img"><div class="tm" style="${colour(0)}">${teams[0].short}</div><div class="sc" data-r="s0">0</div>
+  <div class="hms-bar" role="img"><div class="tm" data-kit="0" data-short="0"></div><div class="sc" data-r="s0">0</div>
     <div class="ck"><b data-r="clock">0:00</b><small data-r="half"></small></div>
-    <div class="sc" data-r="s1">0</div><div class="tm" style="${colour(1)}">${teams[1].short}</div></div>
+    <div class="sc" data-r="s1">0</div><div class="tm" data-kit="1" data-short="1"></div></div>
   ${btn('pause', 'hms-pause', 'pause', 'hud.pause', true)}
-  <div class="hms-out h" style="${colour(0)}"></div><div class="hms-out a" style="${colour(1)}"></div>
+  <div class="hms-out h" data-kit="0"></div><div class="hms-out a" data-kit="1"></div>
   <div class="hms-msg" hidden><b class="ink"></b><span class="ink"></span></div>
 </div>
 <div class="hms-screen hms-menu" data-screen="menu" hidden>
   <h1 class="hms-title ink"><span data-t="title.a"></span><span data-t="title.b"></span></h1>
-  <div class="hms-versus ink">${shirt(0)}${teams[0].name}<i>–</i>${shirt(1)}${teams[1].name}</div>
-  ${btn('play', 'go', 'play', 'menu.play')}
+  <div class="hms-versus ink">${crest(0)}<span data-name="0"></span><i>–</i>${crest(1)}<span data-name="1"></span></div>
+  <div class="hms-row">${btn('play', 'go', 'play', 'menu.play')}<button type="button" class="hms-mine" data-act="team">${crest(0)}<span data-t="menu.team"></span></button></div>
   <div class="hms-seg hms-diff" role="radiogroup" data-l="menu.difficulty">${['easy', 'normal', 'hard'].map((d, i) =>
     `<button type="button" role="radio" data-act="difficulty" data-v="${d}"><span class="st">${stars(i + 1)}</span><span data-t="difficulty.${d}"></span></button>`).join('')}</div>
   <div class="hms-corner"><button type="button" class="round" data-act="sound"></button>
     <div class="hms-seg" role="radiogroup" data-l="language.label">${['de', 'en'].map((l) =>
     `<button type="button" role="radio" data-act="language" data-v="${l}" aria-label="${l === 'de' ? 'Deutsch' : 'English'}">${l.toUpperCase()}</button>`).join('')}</div></div>
 </div>
+${teamHtml}
 <div class="hms-screen hms-over" data-screen="pause" role="dialog" aria-modal="true" data-l="pause.title" hidden><div class="hms-card">
   <h2 data-t="pause.title"></h2>${btn('resume', 'go', 'play', 'pause.resume')}
   <div class="hms-row">${btn('restart', 'side', 'again', 'pause.restart')}${btn('quit', 'side', 'home', 'common.menu')}<button type="button" class="side round" data-act="sound"></button></div>
@@ -78,17 +82,35 @@ export function createUI(root, options) {
     bar: $('.hms-bar'), s0: ref('match', 's0'), s1: ref('match', 's1'), clock: ref('match', 'clock'), half: ref('match', 'half'),
     ck: $('.hms-bar .ck'), turn: $('.hms-turn'), glow: $('.hms-glow'), out: [$('.hms-out.h'), $('.hms-out.a')], msg: $('.hms-msg'), live: $('.hms-live'),
   };
+  const editor = createTeamEditor(screens.team, {
+    team: options.team, onFocus: (i) => onTeamFocus?.(i),
+    onChange: (team) => onTeam?.(team),
+  });
   const hints = createHints($('.hms-hint'), { project, win });
   let screen = null, shown = {}, lastState = null, message = null, messageTimer = 0, guardTimer = 0;
 
   // Runs fn only when the value for this key changed.
   function changed(key, value, fn) { if (shown[key] !== value) { shown[key] = value; fn(value); } }
 
+  function applyTeams() {
+    teams.forEach((team, i) => {
+      const c = team.colors.shirt;
+      for (const n of ui.querySelectorAll(`[data-short="${i}"]`)) n.textContent = team.short;
+      for (const n of ui.querySelectorAll(`[data-name="${i}"]`)) n.textContent = team.name;
+      for (const n of ui.querySelectorAll(`[data-crest="${i}"]`)) n.innerHTML = crestSvg(team.crest);
+      for (const n of ui.querySelectorAll(`[data-kit="${i}"]`)) { n.style.setProperty('--c', c); n.style.setProperty('--ink', inkOn(c)); }
+    });
+    ui.style.setProperty('--home', teams[0].colors.shirt);
+    ui.style.setProperty('--homeInk', inkOn(teams[0].colors.shirt));
+    shown = {};
+  }
+
   function applyTexts() {
     doc.documentElement.lang = getLanguage();
     for (const n of ui.querySelectorAll('[data-t]')) n.textContent = t(n.dataset.t);
     for (const n of ui.querySelectorAll('[data-l]')) n.setAttribute('aria-label', t(n.dataset.l));
     applySettings();
+    editor.render();
     shown = {};
     message = null; hud.msg.hidden = true;
     hints.refresh();
@@ -121,7 +143,7 @@ export function createUI(root, options) {
     // A child who still swipes when a card appears must not press a button by accident.
     clearTimeout(guardTimer);
     ui.classList.toggle('guard', name !== 'match');
-    guardTimer = setTimeout(() => ui.classList.remove('guard'), name === 'menu' ? 150 : 500);
+    guardTimer = setTimeout(() => ui.classList.remove('guard'), name === 'menu' || name === 'team' ? 150 : 500);
     if (name !== 'match') $('.go', screens[name]).focus({ preventScroll: true });
     else if (ui.contains(doc.activeElement)) doc.activeElement.blur();
   }
@@ -168,7 +190,8 @@ export function createUI(root, options) {
         const d = doc.createElement('div'), s = Math.ceil(p.out);
         d.setAttribute('role', 'img');
         d.setAttribute('aria-label', t('hud.out', { name: teams[team].players[p.id % 7].name, s }));
-        d.innerHTML = `<b>${Number(p.nr)}</b>${teams[team].players[p.id % 7].name}<span>${s}</span>`;
+        d.innerHTML = `<b>${Number(p.nr)}</b><u></u><span>${s}</span>`;
+        d.children[1].textContent = teams[team].players[p.id % 7].name;
         return d;
       }));
     });
@@ -177,6 +200,8 @@ export function createUI(root, options) {
   const set = (patch) => { Object.assign(settings, patch); applySettings(); onSettings?.({ ...settings }); };
   const actions = {
     play: () => onStart?.({ difficulty: settings.difficulty }),
+    team: () => onTeamOpen?.(),
+    teamDone: () => onTeamDone?.(),
     pause: () => onPause?.(),
     resume: () => onResume?.(),
     restart: () => onRestart?.(),
@@ -210,6 +235,7 @@ export function createUI(root, options) {
 
   const api = {
     showMenu() { lastState = null; show('menu'); },
+    showTeam() { editor.open(); show('team'); },
     showMatch() { show('match'); if (upright.matches) onUpright(); },
     showPause() { show('pause'); },
     showHalftime(state) { lastState = state; fillHalftime(state); show('halftime'); },
@@ -246,9 +272,11 @@ export function createUI(root, options) {
       if (m) showMessage(m);
     },
     hint(kind, ok = true) { hints.done(kind, ok); },
+    setTeams(next) { teams = next; applyTeams(); },
     setLanguage(lang) { setLanguage(lang); settings.language = getLanguage(); applyTexts(); },
   };
 
+  applyTeams();
   api.setLanguage(settings.language);
   return api;
 }

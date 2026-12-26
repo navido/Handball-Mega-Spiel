@@ -37,14 +37,6 @@ export function clockText(seconds) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-// Dark or white text, whichever is easier to read on this colour.
-export function inkOn(hex) {
-  const lin = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
-    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  const l = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
-  return 1.05 / (l + 0.05) >= 4 ? '#ffffff' : '#101a42';
-}
-
 // Event -> short message { key, sub, vars, kind, prio, ms } or null.
 export function messageFor(ev, teams) {
   const us = ev.team === 0;
