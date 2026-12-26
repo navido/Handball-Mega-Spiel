@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { isSitting } from '../../src/view/bench.js';
 import { Builder } from '../../src/view/geo.js';
 import { HALLS } from '../../src/view/halls.js';
+import { makeNoise } from '../../src/view/noise.js';
 import { lightOf } from '../../src/view/light.js';
 
 test('a suspended player sits only at the side line', () => {
@@ -30,4 +31,17 @@ test('the light of every country is pale, so shirts keep their colours', () => {
     for (const k of ['sky', 'ground', 'sun', 'haze']) assert.match(l[k], /^#[0-9a-f]{6}$/, `${id} ${k}`);
     for (const k of ['sky', 'sun']) for (const i of [1, 3, 5]) assert.ok(parseInt(l[k].slice(i, i + 2), 16) >= 0xb0, `${id} ${k}`);
   }
+});
+
+test('the noise repeats without a seam and uses the whole range', () => {
+  const n = 64, d = makeNoise(n), at = (x, y, c) => d[((y % n) * n + (x % n)) * 4 + c];
+  assert.deepEqual(d, makeNoise(n));
+  let inside = 0, seam = 0;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const step = Math.max(Math.abs(at(x, y, 0) - at(x + 1, y, 0)), Math.abs(at(y, x, 0) - at(y, x + 1, 0)));
+    if (x === n - 1) seam = Math.max(seam, step); else inside = Math.max(inside, step);
+  }
+  assert.ok(seam <= inside * 1.1, `seam ${seam}, inside ${inside}`);
+  const soft = d.filter((_, i) => i % 4 === 0);
+  assert.equal(Math.min(...soft), 0); assert.equal(Math.max(...soft), 255);
 });

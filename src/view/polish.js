@@ -1,6 +1,18 @@
 // Gloss and light that the plain Lambert materials do not have. Small additions to their shaders, no extra pass.
 // The define POLISH switches the costly part off on slow devices, see setPolish().
+import * as THREE from 'three';
 import { AREA_LIGHT } from './light.js';
+import { makeNoise } from './noise.js';
+
+let shared = null;
+function noise() {
+  if (shared) return shared;
+  shared = new THREE.DataTexture(makeNoise(128), 128, 128, THREE.RGBAFormat);
+  shared.wrapS = shared.wrapT = THREE.RepeatWrapping;
+  shared.magFilter = THREE.LinearFilter; shared.minFilter = THREE.LinearMipmapLinearFilter;
+  shared.generateMipmaps = true; shared.needsUpdate = true;
+  return shared;
+}
 
 const f = (v) => v.toFixed(3);
 
@@ -53,27 +65,56 @@ varying vec3 vEdgeN; varying vec3 vEdgeV; varying float vGloss;
   return material;
 }
 
-// The floor: brighter in the middle, darker at the boards, and the lamps of the roof as soft reflections.
-export function polishFloor(material) {
-  const { lamps, pool, boards } = AREA_LIGHT;
+// Walls and stands: soft patches and grain instead of flat colours.
+export function polishWall(material) {
   prepare(material, {});
   material.onBeforeCompile = (s) => {
+    s.uniforms.uNoise = { value: noise() };
+    s.vertexShader = 'varying vec2 vWall;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  vWall = vec2(position.x + position.z * .93, position.y + position.z * .17 - position.x * .11);`);
+    s.fragmentShader = 'varying vec2 vWall; uniform sampler2D uNoise;\n' + s.fragmentShader.replace('#include <envmap_fragment>', `
+#ifdef POLISH
+  outgoingLight *= .8 + .26 * texture2D(uNoise, vWall / 17.).r + .14 * texture2D(uNoise, vWall.yx / 5.3).g;
+#endif`);
+  };
+  return material;
+}
+
+// surface: normal (R, G) and roughness (B) of the boards, same size as the colour picture.
+// The floor: brighter in the middle, darker at the boards, and the lamps of the roof as soft reflections.
+export function polishFloor(material, surface) {
+  const { lamps, pool, boards } = AREA_LIGHT;
+  prepare(material, {});
+  material.userData.surface = surface;
+  material.onBeforeCompile = (s) => {
+    s.uniforms.uNoise = { value: noise() }; s.uniforms.uSurface = { value: surface };
     // three.js does not give cameraPosition to Lambert materials, so it comes from the view matrix
     s.vertexShader = 'varying vec3 vFloor; varying vec3 vEye;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vFloor = (modelMatrix * vec4(position, 1.)).xyz; vEye = -viewMatrix[3].xyz * mat3(viewMatrix);');
-    s.fragmentShader = 'varying vec3 vFloor; varying vec3 vEye;\n' + s.fragmentShader.replace('#include <envmap_fragment>', `
+    s.fragmentShader = 'varying vec3 vFloor; varying vec3 vEye; uniform sampler2D uNoise; uniform sampler2D uSurface;\n' + s.fragmentShader.replace('#include <envmap_fragment>', `
   float far = length(vFloor.xz / vec2(${f(pool.x)}, ${f(pool.z)}));
   float light = mix(${f(pool.bright)}, ${f(pool.dark)}, smoothstep(.25, 1.35, far));
   vec2 wall = vec2(${f(boards.x)} - vFloor.x, ${f(boards.z)} - abs(vFloor.z));
   light *= .62 + .38 * smoothstep(0., 1.6, min(wall.x, wall.y));
-  outgoingLight *= light;
+  vec2 spot = vFloor.xz;
+  // two sizes turned against each other, so the repeat stays invisible
+  float patch_ = texture2D(uNoise, spot / 23.).r * .6 + texture2D(uNoise, vec2(spot.x * .8 - spot.y * .6, spot.x * .6 + spot.y * .8) / 9.1).r * .4;
+  outgoingLight *= light * (.88 + .24 * patch_);
 #ifdef POLISH
+  vec4 grain = texture2D(uNoise, spot / vec2(4.7, 1.3));
+  vec3 board = texture2D(uSurface, vUv).rgb;
+  vec2 bump = (board.rg - .5) * 2. + (grain.ba - .5) * .12;
+  // 0 = fresh varnish, 1 = worn and matt: around the middle and in front of the goals people run most
+  float worn = 1. - smoothstep(2., 9., length(vec2(abs(abs(vFloor.x) - 11.) * .9, vFloor.z)));
+  float rough = clamp(board.b * .55 + (patch_ - .5) * .9 + worn * .22 + grain.g * .1, .05, 1.);
+  outgoingLight *= (.96 + .08 * grain.g) * (1. + dot(bump, vec2(-.45, -.45)));
   vec3 ray = normalize(vFloor - vEye);
+  ray = reflect(ray, normalize(vec3(bump.x * .1, 1., bump.y * .1))) * vec3(1., -1., 1.);
   vec2 hit = vFloor.xz + ray.xz * (${f(lamps.mirror)} / max(-ray.y, .05));
   vec2 lamp = abs(mod(hit - vec2(${f(lamps.x0)}, ${f(lamps.z0)}) + vec2(${f(lamps.dx / 2)}, ${f(lamps.dz / 2)}), vec2(${f(lamps.dx)}, ${f(lamps.dz)})) - vec2(${f(lamps.dx / 2)}, ${f(lamps.dz / 2)}));
-  float glow = (1. - smoothstep(.3, 3.4, lamp.x)) * (1. - smoothstep(0., 1.7, lamp.y));
+  float glow = (1. - smoothstep(.9 - rough, 2.2 + rough * 1.6, lamp.x)) * (1. - smoothstep(.25 - rough * .25, .8 + rough * 1.6, lamp.y));
   glow *= 1. - smoothstep(${f(-lamps.z0 + 1)}, ${f(-lamps.z0 + 3)}, abs(hit.y));
   float flat_ = 1. + ray.y;
-  outgoingLight += vec3(1., .97, .9) * light * (glow * (.08 + .26 * flat_ * flat_) + .02 * flat_ * flat_);
+  outgoingLight += vec3(1., .97, .9) * light * (glow * (1.35 - rough) * (.09 + .3 * flat_ * flat_) + .02 * flat_ * flat_);
 #endif`);
   };
   return material;
