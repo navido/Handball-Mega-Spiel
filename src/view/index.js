@@ -1,7 +1,7 @@
 // 3D view. Reads the match state, never changes it. See docs/architecture.md.
 import { isSitting } from './bench.js';
 import * as THREE from 'three';
-import { AWAY, HOME, ROLES } from '../shared/constants.js';
+import { AWAY, HOME, ROLES, offCourt } from '../shared/constants.js';
 import { TEAMS } from '../shared/teams.js';
 import { brightness } from '../shared/color.js';
 import { Builder, clamp, num } from './geo.js';
@@ -238,7 +238,7 @@ export function createView(canvas, { teams } = {}) {
       if (!last) return null;
       for (let i = 0; i < 14; i++) {
         const f = where(i);
-        if (!f || num(last.players[i].out) > 0 || (team !== undefined && team !== null && last.players[i].team !== team)) continue;
+        if (!f || offCourt(last.players[i]) || (team !== undefined && team !== null && last.players[i].team !== team)) continue;
         if (Array.isArray(exclude) ? exclude.includes(i) : exclude === i) continue;
         // distance to the line from the feet to the head
         V2.set(f.x, f.y + 0.05, f.z).project(rig.cam); if (V2.z > 1) continue;

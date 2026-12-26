@@ -1,32 +1,49 @@
 // Match flow: kick-off, goals, fouls, seven-metre throws, half time and end.
-import { AREA, AWAY, COURT, HOME } from '../shared/constants.js';
+import { AREA, AWAY, COURT, HOME, LINEUP, offCourt } from '../shared/constants.js';
 import { arcPoint, clamp, dirOf, dist, goalDist, lineGap } from './geometry.js';
 import { isClear } from './lanes.js';
 import { fieldPlayers, goTo, isBusy, nearest, setAnim, startJump } from './movement.js';
 import { giveBall, startShot, throwPass } from './ball.js';
 import { SPEED, TIME } from './tuning.js';
 
-const KICKOFF = { GK: [-18.5, 0], LW: [-1, -8], LB: [-1, -4.2], CB: [0, 0], RB: [-1, 4.2], RW: [-1, 8], PV: [-1.6, 1.9] };
-const WAIT = { GK: [-18.5, 0], LW: [-7, -6.5], LB: [-7, -3.8], CB: [-6, -1.2], RB: [-7, 3.8], RW: [-7, 6.5], PV: [-6, 1.2] };
+const KICKOFF = { GK: [-18.5, 0], LW: [-1, -6.5], CB: [0, 0], RW: [-1, 6.5], PV: [-1.6, 1.9] };
+const WAIT = { GK: [-18.5, 0], LW: [-7, -5], CB: [-6, -1.4], RW: [-7, 5], PV: [-6, 1.4] };
 
-const spot = (p, team) => {
-  const [x, z] = (p.team === team ? KICKOFF : WAIT)[p.role];
+const spot = (m, p, team) => {
+  const [x, z] = (p.team === team ? KICKOFF : WAIT)[m.place[p.id]];
   return [dirOf(p.team) * x, dirOf(p.team) * z];
 };
 // The centre back throws off. If they are suspended, somebody else does.
 const starter = (m, team) => {
   const cb = m.state.players[team * 7 + 3];
-  return cb.out > 0 ? nearest(fieldPlayers(m, team), { x: 0, z: 0 }) : cb;
+  return offCourt(cb) ? nearest(fieldPlayers(m, team), { x: 0, z: 0 }) : cb;
 };
+
+// The bench of each team is on its own side of the centre line.
+const seat = (p) => -dirOf(p.team) * (4 + (p.id % 7) * 0.9);
+
+// Who plays in this half and in which place.
+function substitute(m) {
+  for (const p of m.state.players) {
+    m.place[p.id] = LINEUP[m.state.half][p.role] || null;
+    p.bench = !m.place[p.id];
+    if (!p.bench) continue;
+    // A suspension ends with the change.
+    p.out = 0; p.x = seat(p); p.z = 11; p.y = 0; p.speed = 0;
+    m.body[p.id].comingBack = false;
+    setAnim(p, 'idle');
+  }
+}
 
 // Everybody stands ready at once (start of a half).
 export function lineUp(m, team) {
   const s = m.state;
+  substitute(m);
   for (const p of s.players) {
     const b = m.body[p.id];
     Object.assign(b, { vx: 0, vz: 0, jump: null, dive: null, landing: false, faceT: 0 });
-    if (p.out > 0) continue;
-    [p.x, p.z] = spot(p, team);
+    if (offCourt(p)) continue;
+    [p.x, p.z] = spot(m, p, team);
     p.y = 0; p.speed = 0;
     p.face = (dirOf(p.team) * Math.PI) / 2;
     setAnim(p, 'idle');
@@ -48,8 +65,8 @@ export function updateKickoff(m) {
   const s = m.state, team = s.possession;
   const c = starter(m, team);
   for (const p of s.players) {
-    if (p.out > 0) continue;
-    const [x, z] = p === c ? [0, 0] : spot(p, team);
+    if (offCourt(p)) continue;
+    const [x, z] = p === c ? [0, 0] : spot(m, p, team);
     goTo(m, p, x, z, SPEED.sprint);
   }
   const gk = s.players[team * 7];
@@ -70,13 +87,13 @@ export function onGoal(m, team, player) {
   m.setPhase('goal');
   m.scorer = team;
   m.emit('goal', { team, player, score: [...s.score] });
-  for (const p of s.players) if (!(p.out > 0)) setAnim(p, p.team === team ? 'cheer' : 'sad');
+  for (const p of s.players) if (!offCourt(p)) setAnim(p, p.team === team ? 'cheer' : 'sad');
 }
 
 export function updateGoal(m) {
   const s = m.state, gk = s.players[(1 - m.scorer) * 7];
   for (const p of s.players) {
-    if (p.out > 0) continue;
+    if (offCourt(p)) continue;
     const b = m.body[p.id];
     if (s.phaseT < 0.9) {
       goTo(m, p, p.x, p.z, 1);
@@ -85,7 +102,7 @@ export function updateGoal(m) {
     } else if (p !== gk) {
       if (p.anim === 'sad' && s.phaseT > 1.3) setAnim(p, 'run');
       if (p.anim === 'cheer' && s.phaseT > 2) setAnim(p, 'run');
-      const [x, z] = spot(p, 1 - m.scorer);
+      const [x, z] = spot(m, p, 1 - m.scorer);
       goTo(m, p, x, z, p.team === m.scorer ? 5.5 : 6.5);
     }
   }
@@ -116,7 +133,7 @@ export function endHalf(m) {
   m.setPhase('end');
   m.emit('end', { score: [...s.score] });
   const [a, b] = s.score;
-  for (const p of s.players) if (!(p.out > 0)) setAnim(p, a === b ? 'cheer' : (a > b) === (p.team === HOME) ? 'cheer' : 'sad');
+  for (const p of s.players) if (!offCourt(p)) setAnim(p, a === b ? 'cheer' : (a > b) === (p.team === HOME) ? 'cheer' : 'sad');
 }
 
 export function resume(m) {
@@ -148,7 +165,7 @@ export function onFoul(m, d, p, clear = false) {
   b.fouls.push(m.time);
   m.teamFouls[d.team] = m.teamFouls[d.team].filter((t) => m.time - t < 25);
   m.teamFouls[d.team].push(m.time);
-  if ((b.fouls.length >= 2 || m.teamFouls[d.team].length >= 4) && fieldPlayers(m, d.team).length > 4) suspend(m, d);
+  if ((b.fouls.length >= 2 || m.teamFouls[d.team].length >= 4) && fieldPlayers(m, d.team).length > 3) suspend(m, d);
   if (chance) return startSeven(m, p);
   m.windup = null;
   m.freeThrow = 0.7; // short stop for the free throw
@@ -170,8 +187,7 @@ export function updateSuspensions(m, dt, running) {
     if (!(p.out > 0)) continue;
     if (running) p.out = Math.max(0, p.out - dt);
     if (p.out <= 0) m.body[p.id].comingBack = true;
-    // The bench of each team is on its own side of the centre line.
-    else goTo(m, p, -dirOf(p.team) * (4 + (p.id % 7) * 0.9), 11, 6);
+    else goTo(m, p, seat(p), 11, 6);
     if (p.out > 0 && p.z > 10.85) p.z = 11;
   }
 }
@@ -182,17 +198,20 @@ export function commandDefend(m, target) {
   const s = m.state;
   if (m.tackle || s.ball.mode === 'shot' || s.ball.mode === 'loose') return false;
   const carrier = s.ball.owner !== null ? s.ball.owner : s.ball.target;
-  const rival = Number.isInteger(target) && s.players[target] && s.players[target].team === AWAY && !(s.players[target].out > 0) ? s.players[target] : s.players[carrier];
+  const rival = Number.isInteger(target) && s.players[target] && s.players[target].team === AWAY && !offCourt(s.players[target]) ? s.players[target] : s.players[carrier];
   if (!rival || rival.role === 'GK') return false;
   const free = fieldPlayers(m, HOME).filter((p) => !(m.body[p.id].cool > 0) && !m.body[p.id].jump);
+  // The child steers a defender: this one tackles if the opponent is near.
+  const active = m.move && free.find((p) => p.id === m.out[HOME]);
   // Somebody between the opponent and the goal is better than somebody behind.
   let d = null, best = 9;
   for (const p of free) {
     const v = dist(p, rival) + (p.x > rival.x + 0.3 ? 1.5 : 0);
     if (v < best) { best = v; d = p; }
   }
+  if (active && dist(active, rival) < 4.5) d = active;
   if (!d) return false;
-  m.tackle = { id: d.id, target: rival.id, t: 0, block: false };
+  m.tackle = { marks: rival.id !== carrier, id: d.id, target: rival.id, t: 0, block: false };
   return true;
 }
 
@@ -202,9 +221,11 @@ export function updateTackle(m, dt) {
   const s = m.state, { rng, diff } = m;
   const d = s.players[k.id], p = s.players[k.target], b = m.body[d.id];
   k.t += dt;
-  if (s.possession !== AWAY || d.out > 0 || k.t > 1.3) { m.tackle = null; b.cool = 0.5; return; }
+  if (s.possession !== AWAY || offCourt(d) || k.t > 1.6) { m.tackle = null; b.cool = 0.3; return; }
   if (s.ball.mode === 'shot') return; // endShot() clears a block
   const hasBall = s.ball.owner === p.id;
+  // The ball has gone to somebody else: stop, do not run after a player without the ball.
+  if (!k.marks && !hasBall && s.ball.target !== p.id) { m.tackle = null; return; }
   const gx = -COURT.halfLength;
   // Run to the goal side of the opponent.
   const gd = Math.hypot(gx - p.x, p.z) || 1;
@@ -236,12 +257,20 @@ export function updateTackle(m, dt) {
   b.cool = 1.1;
   m.tackle = null;
   const fresh = m.holdT < 0.6 || p.anim === 'dribble' ? 1.2 : 0.9;
-  const steal = diff.steal * fresh * 0.62 ** m.heat;
-  const foul = clamp(0.2 + 0.2 * m.heat, 0, 0.75);
+  // From the front it is clean, from behind it is often a foul. Every contact has an effect:
+  // the ball is won, a foul, or the attacker is stopped for a moment.
+  const front = d.x < p.x + 0.3;
+  const steal = diff.steal * fresh * (front ? 1.15 : 0.6) * 0.62 ** m.heat;
+  const foul = clamp((front ? 0.05 : 0.4) + 0.25 * m.heat, 0, 0.75);
   m.heat += 1;
   const r = rng.next();
   if (r < steal) onSteal(m, d);
   else if (r < steal + foul) onFoul(m, d, p);
+  else {
+    m.freeThrow = 0.5;
+    m.safeT = 1.2;
+    m.emit('stop', { team: HOME, player: d.id });
+  }
 }
 
 // ---- Seven-metre throws ------------------------------------------------------

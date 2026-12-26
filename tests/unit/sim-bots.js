@@ -11,6 +11,8 @@ export const SKILL = {
   // passEvery: seconds between passes. look: seconds between looking for a shot.
   // gap: how free the lane must be (m). save: chance of the right swipe.
   average: { passEvery: 1.8, look: 0.7, gap: 0.55, far: 10, corner: 0.7, save: 0.62, saveDelay: 0.75, tackleEvery: 4.5 },
+  // Also steers with the thumb and aims: runs to the nearest gap, stays with the opponent.
+  runner: { steer: true, passEvery: 2.6, look: 0.35, gap: 0.6, far: 9, corner: 0.8, save: 0.7, saveDelay: 0.7, tackleEvery: 3.5 },
   good: { passEvery: 1.5, look: 0.25, gap: 0.68, far: 9.6, corner: 0.95, save: 0.88, saveDelay: 0.5, tackleEvery: 3.5 },
 };
 
@@ -24,7 +26,7 @@ export function laneGap(s, p, z) {
   let best = 9;
   const dx = 20 - p.x, dz = z - p.z;
   for (const o of s.players) {
-    if (o.team !== 1 || o.role === 'GK' || o.out > 0) continue;
+    if (o.team !== 1 || o.role === 'GK' || o.bench || o.out > 0) continue;
     const u = ((o.x - p.x) * dx + (o.z - p.z) * dz) / (dx * dx + dz * dz);
     if (u > 0 && u < 1) best = Math.min(best, Math.hypot(p.x + dx * u - o.x, p.z + dz * u - o.z));
   }
@@ -33,6 +35,17 @@ export function laneGap(s, p, z) {
 
 export function createBot(match, skill, seed) {
   const k = SKILL[skill], rnd = botRandom(seed), s = match.state;
+  const steer = () => {
+    const p = s.players[s.ball.owner], d = s.players[s.controlled];
+    if (s.phase !== 'play' || !p) return match.command({ type: 'move', x: 0, z: 0 });
+    if (s.possession === 1) return match.command({ type: 'move', x: (p.x - 1.2 - d.x) / 2, z: (p.z - d.z) / 2 });
+    let best = 0, room = -1;
+    for (const z of [-6, -4, -2, 0, 2, 4, 6]) {
+      const at = { x: 12.5, z }, v = Math.max(laneGap(s, at, -1.2), laneGap(s, at, 1.2)) - Math.abs(z - p.z) * 0.12;
+      if (v > room) { room = v; best = z; }
+    }
+    return match.command({ type: 'move', x: (12.8 - p.x) / 2, z: (best - p.z) / 2 });
+  };
   let pass = 1, look = 0.5, tackle = 2, save = null, sevenT = 0;
   return (real) => {
     if (s.phase === 'halftime') { match.command({ type: 'resume' }); return; }
@@ -52,6 +65,7 @@ export function createBot(match, skill, seed) {
       return;
     }
     save = null;
+    if (k.steer) steer();
     if (s.phase === 'seven') {
       sevenT = s.seven.ready ? sevenT + real : 0;
       if (s.seven.team === 0 && sevenT > 1) { match.command(aim()); sevenT = 0; }

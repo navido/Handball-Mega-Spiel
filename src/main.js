@@ -49,8 +49,8 @@ const newMatch = () => createMatch({
 });
 
 function setMode(next) {
+  input.setEnabled(next === 'match'); // first, so that the sim still hears that the thumb is gone
   mode = next;
-  input.setEnabled(mode === 'match');
   audio.pause(mode === 'pause');
 }
 
