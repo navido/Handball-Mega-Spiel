@@ -91,6 +91,13 @@ Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands
     { type: 'save', z: -1..1, h: 0..1 }      // AWAY shot is in the air, or their seven-metre throw is near
     { type: 'resume' }                       // leaves 'halftime'
 
+### Defence of HOME: `src/sim/defence.js`
+
+- The active defender goes to the ball carrier or follows the thumb. A thumb that points roughly to the ball carrier leads the defender in front of the opponent, not past them.
+- If the way to the goal is open behind the active defender, the nearest other one closes it. The rest mark the other opponents, the most dangerous first.
+- A defender in the way slows the ball carrier. With a free way AWAY waits `clearWait` seconds (tuning.js) before the shot, so the child can react.
+- AWAY defends with `moveDefence()` in `src/sim/ai.js`.
+
 ### Events
 
     { type, team?, player?, ... }

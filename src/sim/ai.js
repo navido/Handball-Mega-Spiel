@@ -3,6 +3,7 @@ import { AWAY, COURT, HOME } from '../shared/constants.js';
 import { arcPoint, clamp, dirOf, dist, goalDist, lerp, thetaOf } from './geometry.js';
 import { blockChance, isClear, passLane, shotChance } from './lanes.js';
 import { fieldPlayers, goTo, nearest, setAnim } from './movement.js';
+import { inTheWay } from './defence.js';
 import { canCatch, startShot, throwPass } from './ball.js';
 import { SPEED, TIME } from './tuning.js';
 
@@ -89,9 +90,11 @@ function moveCarrier(m, p, dt) {
     const t = arcPoint(thetaOf(p, gx) * 0.8, 6.3, gx);
     return goTo(m, p, t.x, t.z, SPEED.ball);
   }
+  // A HOME defender in the way slows the opponent down.
+  const slow = p.team === AWAY && fieldPlayers(m, HOME).some((d) => inTheWay(d, p, 1.5)) ? 0.55 : 1;
   if (gd > 11) {
     const [x, z] = ATTACK[b.slot];
-    return goTo(m, p, dir * Math.min(x, 12), dir * z, SPEED.ball * (p.team === AWAY ? m.diff.awaySprint : 1));
+    return goTo(m, p, dir * Math.min(x, 12), dir * z, SPEED.ball * (p.team === AWAY ? m.diff.awaySprint : 1) * slow);
   }
   // Set attack: look for the best gap nearby, twice a second.
   a.gapIn -= dt;
@@ -109,7 +112,7 @@ function moveCarrier(m, p, dt) {
       if (v > best) { best = v; a.gap = t; }
     }
   }
-  goTo(m, p, a.gap.x, a.gap.z, SPEED.set);
+  goTo(m, p, a.gap.x, a.gap.z, SPEED.set * slow);
 }
 
 export function moveAttack(m, team, dt) {
@@ -136,10 +139,11 @@ export function moveAttack(m, team, dt) {
 
 // ---- Defence --------------------------------------------------------------
 
+// The defence of AWAY. HOME has its own in defence.js.
 // Everybody stands on the 6 m line between ball and goal. Each defender
 // follows an attacker a little; the one at the ball steps out.
-export function moveDefence(m, team) {
-  const s = m.state, dir = dirOf(team), gx = -dir * COURT.halfLength;
+export function moveDefence(m) {
+  const team = AWAY, s = m.state, dir = dirOf(team), gx = -dir * COURT.halfLength;
   const mine = fieldPlayers(m, team).sort((a, b) => DEFENCE_ORDER.indexOf(m.place[a.id]) - DEFENCE_ORDER.indexOf(m.place[b.id]));
   const ballTheta = thetaOf(s.ball, gx);
   const rivals = fieldPlayers(m, 1 - team).map((p) => ({ p, theta: dir * thetaOf(p, gx) })).sort((a, b) => a.theta - b.theta);
@@ -152,29 +156,23 @@ export function moveDefence(m, team) {
     if (r) theta = lerp(theta, clamp(r.theta, -1.1, 1.1), 0.35);
     return lerp(dir * theta, ballTheta, 0.16);
   });
-  // One defender steps out. For HOME this is also the marked player. They keep the job until
+  // One defender steps out. They keep the job until
   // somebody else stands clearly better, so nobody turns back and forth.
   let out = -1;
-  const steered = team === HOME && m.move;
   if (carrier && carrier.team !== team) {
     const ct = thetaOf(carrier, gx);
     const off = (i) => Math.abs(slots[i] - ct);
     slots.forEach((t, i) => { if (out < 0 || off(i) < off(out)) out = i; });
     const old = mine.findIndex((p) => p.id === m.out[team]);
     if (old >= 0 && off(old) < off(out) + 0.14) out = old;
-    if (old >= 0 && steered && dist(mine[old], carrier) < 6) out = old;
-    if (m.tackle && team === HOME) out = Math.max(mine.findIndex((p) => p.id === m.tackle.id), 0);
-    slots[out] = lerp(slots[out], ct, team === AWAY ? m.diff.cover : 0.75);
+    slots[out] = lerp(slots[out], ct, m.diff.cover);
     m.out[team] = mine[out].id;
   }
   mine.forEach((p, i) => {
-    if (m.tackle && m.tackle.id === p.id) return; // runs after the opponent
-    if (team === HOME && i === out && steers(m, p)) return steerBy(m, p, SPEED.step);
-    const max = team === AWAY ? m.diff.stepOut : 7.7;
-    const r = i === out ? clamp(goalDist(carrier.x, carrier.z, gx) - 1.25, 6.5, max) : 6.6;
+    const r = i === out ? clamp(goalDist(carrier.x, carrier.z, gx) - 1.25, 6.5, m.diff.stepOut) : 6.6;
     const t = arcPoint(slots[i], r, gx);
     const far = Math.hypot(t.x - p.x, t.z - p.z);
-    goTo(m, p, t.x, t.z, far > 5 ? SPEED.back : team === AWAY ? m.diff.defSpeed : SPEED.homeDef);
+    goTo(m, p, t.x, t.z, far > 5 ? SPEED.back : m.diff.defSpeed);
   });
 }
 
@@ -245,7 +243,8 @@ export function thinkAway(m, dt) {
   a.thinkIn = 0.12;
   const c = shotChance(m, p);
   const shoot = () => startShot(m, p, (c.side || rng.sign()) * rng.range(0.5, 1), rng.next());
-  if (c.gd < 7.3 && c.block < 0.15 && isClear(m, p)) return shoot(); // fast break
+  // Fast break or a gap. The child gets a moment to close it.
+  if (m.holdT > m.diff.clearWait && c.gd < 7.3 && c.block < 0.15 && isClear(m, p) && !nearestWithin(m, p, 1.2)) return shoot();
   const late = a.t - a.until * m.diff.patience;
   if (late > 0) {
     const star = m.body[p.id].slot === a.star;
