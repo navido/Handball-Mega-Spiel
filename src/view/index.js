@@ -258,7 +258,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     setHall(id) { if (id !== hallId && HALLS[id]) { hallId = id; hall.dispose(); hall = buildHall(scene, T, HALLS[id]); } },
     setTeams(list) { T = readTeams(list); dress(); hall.setTeams(T); },
     setQuality(q) { const n = q === 'low' ? 'low' : 'high'; if (n !== quality) { quality = n; applyQuality(); } },
-    stats() { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },
+    stats() { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, joke: hall.joking() }; },
   };
   applyQuality();
   view.resize(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight);

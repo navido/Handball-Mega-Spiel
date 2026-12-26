@@ -4,6 +4,8 @@ import { AREA, COURT, GOAL } from '../shared/constants.js';
 import { Builder, canvasTexture, linear, num } from './geo.js';
 import { inkOn } from '../shared/color.js';
 import { drawCrest } from '../shared/crest.js';
+import { t } from '../shared/i18n.js';
+import { createJoke } from './joke.js';
 
 const L = COURT.halfLength, W = COURT.halfWidth, G = GOAL.halfWidth;
 
@@ -106,6 +108,24 @@ function makeBoards(teams, look) {
   return tex;
 }
 
+// The "six seven" joke: an invented advert for nothing. In picture 0 the 6 is up, in picture 1 the 7.
+function makeJokeBoards(picture) {
+  const signs = [['', '#ff4f8b', '#ffffff'], ['SIX SEVEN!', '#ffe11a', '#16203c'], ['', '#35d0ff', '#16203c'], [t('board.joke'), '#7a3fd0', '#ffffff']];
+  const tex = canvasTexture(2048, 96, (g, w, h) => {
+    const font = (size) => { g.font = `900 ${size}px "Arial Black", "Helvetica Neue", Arial, sans-serif`; };
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    signs.forEach(([text, back, ink], i) => {
+      g.fillStyle = back; g.fillRect(i * w / 4, 0, w / 4, h);
+      g.fillStyle = ink;
+      if (text) { font(62); g.fillText(text, (i + 0.5) * w / 4, h / 2 + 4, w / 4 - 50); return; }
+      font(78);
+      [0.14, 0.32, 0.68, 0.86].forEach((q, n) => g.fillText(n % 2 ? '7' : '6', (i + q) * w / 4, h / 2 + 4 + (n % 2 === picture ? -12 : 12)));
+    });
+  });
+  tex.wrapS = THREE.RepeatWrapping;
+  return tex;
+}
+
 function buildStands(scene, teams, look) {
   const b = new Builder();
   const step = look.steps;
@@ -168,12 +188,22 @@ function buildStands(scene, teams, look) {
   bg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); bg.setIndex(idx);
   const boards = new THREE.MeshBasicMaterial({ map: makeBoards(teams, look), side: THREE.DoubleSide, color: '#e4e4e4' });
   scene.add(new THREE.Mesh(bg, boards));
+  let normal = boards.map, funny = null; // funny: the two joke pictures while they are shown
+  const joke = createJoke();
+  const endJoke = () => { funny?.forEach((m) => m.dispose()); funny = null; boards.map = normal; };
+  const update = (dt) => {
+    const picture = joke.update(dt);
+    if (picture === null) { if (funny) endJoke(); return; }
+    funny = funny || [makeJokeBoards(0), makeJokeBoards(1)];
+    boards.map = funny[picture];
+  };
   const setTeams = (list) => {
-    boards.map.dispose(); boards.map = makeBoards(list, look);
+    normal.dispose(); normal = makeBoards(list, look);
+    if (!funny) boards.map = normal;
     backs.forEach((m, i) => m.material.color.copy(linear(list[i].colors.shirt)));
   };
   setTeams(teams);
-  return { top, setTeams };
+  return { top, setTeams, update, endJoke, joking: () => !!funny };
 }
 
 function buildCrowd(scene, teams) {
@@ -297,8 +327,9 @@ export function buildHall(parent, teams, look) {
   netTexture.wrapS = netTexture.wrapT = THREE.RepeatWrapping;
   const goals = [buildGoal(scene, -1, '#1f5fd0', netTexture), buildGoal(scene, 1, '#e02f3c', netTexture)];
   function dispose() {
+    stands.endJoke();
     parent.remove(scene);
     scene.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); if (o.isInstancedMesh) o.dispose(); });
   }
-  return { crowd, goals, dispose, setTeams(list) { stands.setTeams(list); crowd.setTeams(list); }, update(dt, excitement, cameraHeight) { roof.visible = cameraHeight < 11; crowd.update(dt, excitement); goals[0].update(dt); goals[1].update(dt); } };
+  return { crowd, goals, dispose, joking: stands.joking, setTeams(list) { stands.setTeams(list); crowd.setTeams(list); }, update(dt, excitement, cameraHeight) { roof.visible = cameraHeight < 11; stands.update(dt); crowd.update(dt, excitement); goals[0].update(dt); goals[1].update(dt); } };
 }

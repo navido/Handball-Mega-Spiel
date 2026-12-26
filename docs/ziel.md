@@ -20,7 +20,7 @@ Wir bauen ein Handball-Actionspiel für Kinder von 7 bis 10 Jahren. Sie spielen 
 
 ## Annahmen
 
-- Keine Werbung, keine Käufe, keine Konten. Das Spiel sammelt keine Daten.
+- Keine Werbung, keine Käufe, keine Konten. Das Spiel sammelt keine Daten. Die 67-Bande ist nur ein Witz und wirbt für nichts.
 - Das Spiel läuft offline.
 - Kurze Texte mit Symbolen, Deutsch und Englisch.
 - Gegner sind erfundene Teams.
