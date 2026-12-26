@@ -120,13 +120,17 @@ Fouls, seven-metre throws and the end of a half also send 'whistle'.
     view.stats() -> { calls, triangles, polished, joke }  // joke = the boards show the "six seven" joke now
                                          // polished = number of meshes with gloss, 0 in 'low'
 
-Light and gloss need no extra render pass:
+How the picture is made. There is one extra pass (the mirror) and no full-screen effects:
 
-- `src/view/polish.js` adds small parts to the Lambert shaders: gloss and a bright edge on figures and ball, soft reflections of the lamps on the floor. `'low'` switches these off, together with the real shadows. The brighter middle of the floor stays.
+- `src/view/polish.js` adds small parts to the Lambert shaders. Figures: gloss, bright edge, fabric, strands of hair. Floor: a slope and a roughness for every board (normal and roughness map), worn areas, soft reflections of the lamps. Walls: noise. It also holds the film curve, which only changes bright spots, so shirts keep their colours.
+- `src/view/noise.js` makes the one noise picture for all surfaces. Read it in several sizes, then no repeat shows.
+- `src/view/mirror.js` draws players, ball and goals (layer `MIRRORED`) once more into a picture of 256 x 128 for the varnish of the floor. Players outside the picture or on the bench are left out.
+- `'low'` switches off gloss, mirror and real shadows. The brighter middle of the floor stays.
+- The light rays below the lamps show only in the menu and the team editor. In a match they would cover the play.
 - `src/view/light.js` holds the numbers about lamps and floor, and the light of a country (`light` in `halls.js`).
 - `Builder.tint()` paints shade into the vertex colours: below the chin, under the arms, on the steps of the stands. This costs nothing per frame.
 - Markers, ball shadow and trail ignore the haze (`fog: false`), because the child must see them well.
-- Budget for one frame in a match: at most 72 draw calls and 140,000 triangles. A test checks it.
+- Budget for one frame in a match: at most 84 draw calls and 180,000 triangles. A test checks it.
 
 The boards around the court sometimes show a "six seven" joke instead of the teams. `src/view/joke.js` decides when:
 first after 10 to 25 seconds, then for 6.7 seconds, then again after 25 to 50 seconds. It only changes the picture and never the match.

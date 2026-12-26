@@ -435,8 +435,8 @@ test('a frame stays inside the budget and a slow device gets no gloss, also in t
     view.setQuality('high'); const again = look();
     return { high, low, next, again };
   });
-  expect(r.high.calls).toBeLessThanOrEqual(72);
-  expect(r.high.triangles).toBeLessThanOrEqual(140000);
+  expect(r.high.calls).toBeLessThanOrEqual(84);
+  expect(r.high.triangles).toBeLessThanOrEqual(180000);
   expect(r.high.polished).toBeGreaterThan(10);
   expect(r.low.polished).toBe(0);
   expect(r.next.polished).toBe(0);
