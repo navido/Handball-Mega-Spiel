@@ -43,20 +43,21 @@ export function setPolish(material, on) {
   material.needsUpdate = true;
 }
 
-// Bright edge from above and highlights. gloss: a number for the whole mesh, or null = the vertex attribute "gloss".
+// Bright edge from above, highlights, and for the figures fabric and strands of hair. gloss: a number for the whole mesh, or null = the vertex attribute "gloss".
 export function polishFigure(material, gloss = null) {
   prepare(material, gloss === null ? {} : { GLOSS: f(gloss) });
   material.onBeforeCompile = (s) => {
+    s.uniforms.uNoise = { value: noise() };
     s.vertexShader = `
 #ifdef POLISH
-varying vec3 vEdgeN; varying vec3 vEdgeV; varying float vGloss;
+varying vec3 vEdgeN; varying vec3 vEdgeV; varying vec3 vBind; varying float vGloss;
 #ifndef GLOSS
 attribute float gloss;
 #endif
 #endif
 ` + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
 #ifdef POLISH
-  vEdgeN = transformedNormal; vEdgeV = -mvPosition.xyz;
+  vEdgeN = transformedNormal; vEdgeV = -mvPosition.xyz; vBind = position;
   #ifdef GLOSS
   vGloss = GLOSS;
   #else
@@ -65,16 +66,26 @@ attribute float gloss;
 #endif`);
     s.fragmentShader = `
 #ifdef POLISH
-varying vec3 vEdgeN; varying vec3 vEdgeV; varying float vGloss;
+varying vec3 vEdgeN; varying vec3 vEdgeV; varying vec3 vBind; varying float vGloss; uniform sampler2D uNoise;
 #endif
 ` + s.fragmentShader.replace('#include <envmap_fragment>', `
 #if defined( POLISH ) && NUM_DIR_LIGHTS > 0
+  float gleam = vGloss;
+  #ifndef GLOSS
+  if (vGloss > .3 && vGloss < .6) { // hair: strands run down from the crown, the same on both sides
+    float strand = texture2D(uNoise, vec2(atan(abs(vBind.x), vBind.z + .02) * .55, vBind.y * .35)).g;
+    outgoingLight *= .62 + .72 * strand; gleam *= .25 + 1.5 * strand;
+  } else if (vGloss < .05 && vBind.y < 1.3) { // fabric: soft folds and a fine weave
+    vec2 cloth = vec2(vBind.x + vBind.z * .8, vBind.y);
+    outgoingLight *= .86 + .2 * texture2D(uNoise, cloth * vec2(1.1, .45)).r + .08 * texture2D(uNoise, cloth * 3.1).g;
+  }
+  #endif
   vec3 eN = normalize(vEdgeN), eV = normalize(vEdgeV), eL = directionalLights[0].direction;
   float edge = 1. - clamp(dot(eN, eV), 0., 1.);
   float above = clamp(eN.y * .6 + .5, 0., 1.);
   outgoingLight += directionalLights[0].color * edge * edge * edge * above * (.1 + diffuseColor.rgb * .5);
   float shine = max(dot(eN, normalize(eL + eV)), 0.);
-  outgoingLight += directionalLights[0].color * vGloss * (pow(shine, 38.) * .5 + pow(shine, 8.) * .06);
+  outgoingLight += directionalLights[0].color * gleam * (pow(shine, 38.) * .5 + pow(shine, 8.) * .06);
 #endif`);
   };
   return material;
