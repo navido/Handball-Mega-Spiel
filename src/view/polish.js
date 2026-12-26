@@ -4,6 +4,21 @@ import * as THREE from 'three';
 import { AREA_LIGHT } from './light.js';
 import { makeNoise } from './noise.js';
 
+// Filmic light: bright spots roll off softly instead of clipping, as in ACES. Full ACES made the wooden floor flat and
+// the shirts pale, so everything below KNEE stays as it is and bright colours keep most of their hue.
+export function useFilmLight(renderer) {
+  const chunk = THREE.ShaderChunk, plain = 'vec3 CustomToneMapping( vec3 color ) { return color; }';
+  chunk.tonemapping_pars_fragment = chunk.tonemapping_pars_fragment.replace(plain, `vec3 CustomToneMapping( vec3 color ) {
+  const float KNEE = .62;
+  color *= toneMappingExposure;
+  float peak = max(color.r, max(color.g, color.b));
+  if (peak <= KNEE) return color;
+  float soft = KNEE + (1. - KNEE) * (1. - exp((KNEE - peak) / (1. - KNEE)));
+  return mix(color * soft / peak, vec3(soft), .35 * smoothstep(1.5, 4., peak)); // very bright turns white
+}`);
+  renderer.toneMapping = THREE.CustomToneMapping;
+}
+
 let shared = null;
 function noise() {
   if (shared) return shared;

@@ -11,7 +11,7 @@ import { buildHall } from './hall.js';
 import { HALLS } from './halls.js';
 import { createRig } from './camera.js';
 import { lightOf } from './light.js';
-import { polishFigure, setPolish } from './polish.js';
+import { polishFigure, setPolish, useFilmLight } from './polish.js';
 import { createMarkers } from './markers.js';
 import { BALL_SIZE, createBall, createConfetti, createShadows } from './effects.js';
 
@@ -54,13 +54,14 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   let T = readTeams(teams);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputEncoding = THREE.sRGBEncoding;
+  useFilmLight(renderer);
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.info.autoReset = false;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#2f3f60').convertSRGBToLinear();
   scene.fog = new THREE.Fog('#ffffff', 24, 80);
-  const sky = new THREE.HemisphereLight('#ffffff', '#ffffff', 0.58), sun = new THREE.DirectionalLight('#ffffff', 0.92);
-  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.002; sun.shadow.normalBias = 0.02;
+  const sky = new THREE.HemisphereLight('#ffffff', '#ffffff', 0.56), sun = new THREE.DirectionalLight('#ffffff', 1.06);
+  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.002; sun.shadow.normalBias = 0.02; sun.shadow.radius = 1.4;
   Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 2, far: 50 });
   scene.add(sky, sun, sun.target);
   const setLight = (look) => {
@@ -199,10 +200,10 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
       placeBall(s, dt);
       rig.update(s === fallback || s === editorView ? null : s, dt);
       markers.update(mode === 'match' && s !== fallback ? s : null, where, dt);
-      hall.update(dt, s.phase === 'goal' || s.phase === 'end' ? 0.8 : mode !== 'match' ? 0.3 : s.shot || s.phase === 'seven' ? 0.35 : 0.08, rig.cam.position.y);
+      hall.update(dt, s.phase === 'goal' || s.phase === 'end' ? 0.8 : mode !== 'match' ? 0.3 : s.shot || s.phase === 'seven' ? 0.35 : 0.08, rig.cam.position.y, quality === 'high' && mode !== 'match');
       confetti.update(dt);
       const lx = Math.round(rig.focus.x / 2) * 2;
-      sun.target.position.set(lx, 0, 0); sun.position.set(lx - 7, 22, -6);
+      sun.target.position.set(lx, 0, 0); sun.position.set(lx - 9, 17, -9); // about 53 degrees high: longer shadows, but not over the next player
       renderer.info.reset();
       renderer.render(scene, rig.cam);
     },
