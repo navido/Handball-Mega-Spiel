@@ -9,7 +9,7 @@
 import { AWAY, COURT, HOME, ROLES } from '../shared/constants.js';
 import { clamp, dist, dirOf, goalDist } from './geometry.js';
 import { createRng } from './rng.js';
-import { DIFFICULTY } from './tuning.js';
+import { tune } from './tuning.js';
 import { fieldPlayers, goTo, movePlayers, nearest } from './movement.js';
 import { canCatch, commandSave, moveBall, moveWindup, startShot, throwPass } from './ball.js';
 import { awayTackles, chaseLoose, moveAttack, moveDefence, moveKeeper, passList, thinkAway, thinkHome } from './ai.js';
@@ -21,7 +21,7 @@ import {
 const SHOT_RANGE = 14; // no shots from further away
 const number = (v, fallback) => (Number.isFinite(v) ? v : fallback);
 
-export function createMatch({ seed = 1, difficulty = 'normal', teams = [], halfSeconds = 90 } = {}) {
+export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style = 'balanced', help = false, teams = [], halfSeconds = 90 } = {}) {
   const rng = createRng(seed);
   let events = [];
 
@@ -45,7 +45,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', teams = [], halfS
   };
 
   const m = {
-    state, rng, diff: DIFFICULTY[difficulty] || DIFFICULTY.normal, halfSeconds,
+    state, rng, diff: tune({ difficulty, level, style, help }), halfSeconds,
     time: 0,
     body: players.map((p) => ({
       vx: 0, vz: 0, tx: 0, tz: 0, vmax: 0, face: 0, faceT: 0, jump: null, dive: null, landing: false,

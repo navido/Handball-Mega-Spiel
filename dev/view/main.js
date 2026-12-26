@@ -3,7 +3,7 @@ import { TEAMS } from '../../src/shared/teams.js';
 import { STATES } from './states.js';
 
 const canvas = document.getElementById('c'), q = new URLSearchParams(location.search);
-const view = createView(canvas, { teams: [TEAMS.blitz, TEAMS.hafen] });
+const view = createView(canvas, { teams: [TEAMS.blitz, TEAMS.germany] });
 let state = null, frozen = q.has('test');
 function show(name) { view.setMode(name === 'menu' ? 'menu' : 'match'); state = STATES[name](); }
 const resize = () => view.resize(innerWidth, innerHeight);

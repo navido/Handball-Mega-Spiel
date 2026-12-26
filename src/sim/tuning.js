@@ -35,6 +35,33 @@ export const DIFFICULTY = {
   },
 };
 
+// How the teams of the world trip play. Numbers are factors on DIFFICULTY and on the values in NEUTRAL.
+const NEUTRAL = { awaySprint: 1, passTempo: 1, patience: 1, jump: 1, homeBlock: 0.55 };
+export const STYLES = {
+  balanced: {},
+  jump: { jump: 1.6, homeBlock: 0.8 }, // jump shots over the block
+  wall: { wall: 1.15, stepOut: 1.05, tackleRate: 1.2, awayShotSpeed: 0.95 }, // strong defence
+  tempo: { awaySprint: 1.15, passTempo: 0.75, defSpeed: 1.15, awayShotSpeed: 0.92 }, // always fast, weaker shots
+  passes: { passTempo: 0.55, patience: 1.1 }, // the ball never rests
+  counter: { awaySprint: 1.22, patience: 0.75 }, // fast breaks
+  keeper: { keeperCorner: 1.35, wall: 0.85 }, // great goalkeeper
+  moves: { passTempo: 0.75, defSpeed: 1.12, homeBlock: 0.85 },
+  power: { awayShotSpeed: 1.12, homeBlock: 0.9 }, // hard shots
+};
+const CHANCES = ['awayOff', 'autoSave', 'goodSave', 'keeperCorner', 'keeperCentre', 'intercept', 'tackleSteal', 'steal', 'tapBlock'];
+const GROWING = [...CHANCES, 'awayShotSpeed', 'aimNoise', 'wall', 'defSpeed', 'stepOut', 'tackleRate'];
+
+// difficulty: the child's choice. level 0..1: strength of the country, 1 = 60 % of the way to the next difficulty.
+// help: a little easier after defeats.
+export function tune({ difficulty = 'normal', level = 0, style = 'balanced', help = false } = {}) {
+  const d = { ...NEUTRAL, ...(DIFFICULTY[difficulty] || DIFFICULTY.normal) };
+  const k = 0.6 * level - (help ? 0.6 : 0);
+  for (const n of GROWING) d[n] += k * (DIFFICULTY.hard[n] - DIFFICULTY.easy[n]) / 2;
+  for (const [n, f] of Object.entries(STYLES[style] || {})) d[n] *= f;
+  for (const n of CHANCES) d[n] = Math.min(0.97, Math.max(0.02, d[n]));
+  return d;
+}
+
 export const SPEED = { sprint: 7.8, back: 7.5, ball: 6.7, set: 3.4, homeDef: 4.3, step: 7 };
 export const TIME = {
   goal: 2.5, // celebration

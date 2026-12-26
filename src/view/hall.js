@@ -30,14 +30,14 @@ function dashed(b, pts, width, on, off, o) {
   if (draw && part.length > 1) b.line(part, width, o);
 }
 
-function buildFloor(scene) {
-  const floor = new Builder(), wood = '#e9bd83', blue = '#2a6fb0', line = '#ffffff';
+function buildFloor(scene, look) {
+  const floor = new Builder(), wood = look.wood, blue = look.out, line = '#ffffff';
   const rect = (x0, z0, x1, z1, color) => floor.fan([(x0 + x1) / 2, (z0 + z1) / 2], [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]], { color });
   rect(-48, -30, 40, 30, '#3a4a66');
   rect(-L - 3, -W - 3.4, L + 3, W + 3.4, blue);
   rect(-L, -W, L, W, wood);
   floor.fan([-L, 0], areaLine(-1, AREA.radius), { color: '#4d9fd6' });
-  floor.fan([L, 0], areaLine(1, AREA.radius), { color: '#e2734a' });
+  floor.fan([L, 0], areaLine(1, AREA.radius), { color: look.area });
   const o = { color: line }, w = 0.08;
   floor.line([[-L, -W], [L, -W]], w, o).line([[-L, W], [L, W]], w, o).line([[0, -W], [0, W]], w, o);
   const ring = []; for (let i = 0; i <= 32; i++) ring.push([Math.sin(i / 16 * Math.PI) * 1.6, Math.cos(i / 16 * Math.PI) * 1.6]);
@@ -88,9 +88,9 @@ function seats() {
 }
 
 // Boards with invented slogans and both teams.
-function makeBoards(teams) {
+function makeBoards(teams, look) {
   const signs = [['FAIR PLAY', '#ffffff', '#1d3c78'], [teams[0].name, teams[0].colors.shirt, null, teams[0].crest],
-    ['HANDBALL!', '#ffd23f', '#1d3c78'], [teams[1].name, teams[1].colors.shirt, null, teams[1].crest]];
+    [look.hello, '#ffd23f', '#1d3c78'], [teams[1].name, teams[1].colors.shirt, null, teams[1].crest]];
   const tex = canvasTexture(2048, 96, (g, w, h) => {
     signs.forEach(([text, back, ink, crest], i) => {
       g.fillStyle = back; g.fillRect(i * w / 4, 0, w / 4, h);
@@ -106,20 +106,29 @@ function makeBoards(teams) {
   return tex;
 }
 
-function buildStands(scene, teams) {
+function buildStands(scene, teams, look) {
   const b = new Builder();
-  const step = ['#33415f', '#2b3753'];
+  const step = look.steps;
   for (let row = 0; row < ROWS; row++) {
     const h = 0.75 + row * 0.62, o = row * 1.05, c = step[row % 2];
     b.box(1.05, h, 32, { color: c, at: [L + 5.7 + o, h / 2, 0] });
     for (const s of [-1, 1]) b.box(41, h, 1.05, { color: c, at: [4.5, h / 2, s * (W + 5.7 + o)] });
   }
   // walls and roof
-  b.box(0.4, 13, 60, { color: '#5f7fae', at: [L + 14, 6.5, 0] });
-  b.box(0.45, 1.2, 60, { color: '#ffb347', at: [L + 13.95, 7.2, 0] });
+  b.box(0.4, 13, 60, { color: look.wall, at: [L + 14, 6.5, 0] });
+  b.box(0.45, 1.2, 60, { color: look.band, at: [L + 13.95, 7.2, 0] });
   for (const s of [-1, 1]) {
-    b.box(90, 13, 0.4, { color: '#55739f', at: [0, 6.5, s * (W + 14)] });
-    b.box(90, 1.2, 0.45, { color: '#ffb347', at: [0, 7.2, s * (W + 13.95)] });
+    b.box(90, 13, 0.4, { color: look.side, at: [0, 6.5, s * (W + 14)] });
+    b.box(90, 1.2, 0.45, { color: look.band, at: [0, 7.2, s * (W + 13.95)] });
+  }
+  // pictures of the country on the three walls, above the band
+  const mural = canvasTexture(1024, 256, (g, w, h) => { g.fillStyle = look.wall; g.fillRect(0, 0, w, h); look.mural(g, w, h); });
+  mural.wrapS = THREE.RepeatWrapping;
+  const picture = new THREE.MeshBasicMaterial({ map: mural, color: '#d8d8d8' });
+  for (const [x, z, turn, width] of [[L + 13.7, 0, -Math.PI / 2, 48], [10, -W - 13.7, 0, 48], [10, W + 13.7, Math.PI, 48]]) {
+    const geometry = new THREE.PlaneGeometry(width, 5.9), uv = geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * width / 23.6);
+    const m = new THREE.Mesh(geometry, picture); m.position.set(x, 10.75, z); m.rotation.y = turn; scene.add(m);
   }
   const roof = new Builder(); // hidden when the camera is higher, which happens on an iPad
   roof.box(90, 0.3, 50, { color: '#3b4d70', at: [0, 13, 0] });
@@ -157,10 +166,10 @@ function buildStands(scene, teams) {
   const bg = new THREE.BufferGeometry();
   bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   bg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); bg.setIndex(idx);
-  const boards = new THREE.MeshBasicMaterial({ map: makeBoards(teams), side: THREE.DoubleSide, color: '#e4e4e4' });
+  const boards = new THREE.MeshBasicMaterial({ map: makeBoards(teams, look), side: THREE.DoubleSide, color: '#e4e4e4' });
   scene.add(new THREE.Mesh(bg, boards));
   const setTeams = (list) => {
-    boards.map.dispose(); boards.map = makeBoards(list);
+    boards.map.dispose(); boards.map = makeBoards(list, look);
     backs.forEach((m, i) => m.material.color.copy(linear(list[i].colors.shirt)));
   };
   setTeams(teams);
@@ -275,9 +284,11 @@ function buildGoal(scene, side, color, netTexture) {
   };
 }
 
-export function buildHall(scene, teams) {
-  buildFloor(scene);
-  const stands = buildStands(scene, teams), roof = stands.top;
+// look: one of HALLS in halls.js
+export function buildHall(parent, teams, look) {
+  const scene = new THREE.Group(); parent.add(scene);
+  buildFloor(scene, look);
+  const stands = buildStands(scene, teams, look), roof = stands.top;
   const crowd = buildCrowd(scene, teams);
   const netTexture = canvasTexture(128, 128, (g, w) => {
     g.clearRect(0, 0, w, w); g.strokeStyle = '#ffffff'; g.lineWidth = 4;
@@ -285,5 +296,9 @@ export function buildHall(scene, teams) {
   });
   netTexture.wrapS = netTexture.wrapT = THREE.RepeatWrapping;
   const goals = [buildGoal(scene, -1, '#1f5fd0', netTexture), buildGoal(scene, 1, '#e02f3c', netTexture)];
-  return { crowd, goals, setTeams(list) { stands.setTeams(list); crowd.setTeams(list); }, update(dt, excitement, cameraHeight) { roof.visible = cameraHeight < 11; crowd.update(dt, excitement); goals[0].update(dt); goals[1].update(dt); } };
+  function dispose() {
+    parent.remove(scene);
+    scene.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); if (o.isInstancedMesh) o.dispose(); });
+  }
+  return { crowd, goals, dispose, setTeams(list) { stands.setTeams(list); crowd.setTeams(list); }, update(dt, excitement, cameraHeight) { roof.visible = cameraHeight < 11; crowd.update(dt, excitement); goals[0].update(dt); goals[1].update(dt); } };
 }

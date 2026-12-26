@@ -5,17 +5,19 @@
 //   ui.hint(kind, ok)            from createInput's onHint
 import { t, setLanguage, getLanguage } from '../shared/i18n.js';
 import { CSS } from './css.js';
-import { ICONS } from './icons.js';
-import { turnOf, chooseHint, resultOf, starsFor, clockText, messageFor } from './logic.js';
+import { ICONS, rewardIcon } from './icons.js';
+import { turnOf, chooseHint, resultOf, clockText, messageFor } from './logic.js';
 import { createHints } from './hints.js';
+import { createWorld, worldHtml } from './world.js';
 import { createTeamEditor, teamHtml } from './team.js';
 import { VERSION } from '../shared/version.js';
+import { cleanProgress } from '../shared/world.js';
 import { crestSvg } from '../shared/crest.js';
 import { inkOn } from '../shared/color.js';
 
 export function createUI(root, options) {
-  const { onTeamOpen, onTeam, onTeamFocus, onTeamDone, onStart, onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings, project } = options;
-  let teams = options.teams;
+  const { onTeamOpen, onTeam, onTeamFocus, onTeamDone, onStart, onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings, onWorld, project } = options;
+  let teams = options.teams, progress = options.progress || cleanProgress(null);
   const doc = root.ownerDocument, win = doc.defaultView;
   const settings = { sound: true, difficulty: 'easy', language: getLanguage(), ...options.settings };
   if (!settings.language) settings.language = getLanguage();
@@ -33,6 +35,9 @@ export function createUI(root, options) {
   const crest = (i) => `<span class="cr" data-crest="${i}"></span>`;
   const stars = (n) => [1, 2, 3].map((i) => ICONS.star.replace('<svg', `<svg class="${i <= n ? 'on' : ''}"`)).join('');
   const result = `<div class="hms-res">${crest(0)}<span data-short="0"></span><b data-r="score"></b><span data-short="1"></span>${crest(1)}</div>`;
+
+  const difficulty = `<div class="hms-seg hms-diff" role="radiogroup" data-l="menu.difficulty">${['easy', 'normal', 'hard'].map((d, i) =>
+    `<button type="button" role="radio" data-act="difficulty" data-v="${d}"><span class="st">${stars(i + 1)}</span><span data-t="difficulty.${d}"></span></button>`).join('')}</div>`;
 
   const ui = doc.createElement('div');
   ui.className = 'hms guard';
@@ -52,14 +57,13 @@ export function createUI(root, options) {
 <div class="hms-screen hms-menu" data-screen="menu" hidden>
   <h1 class="hms-title ink"><span data-t="title.a"></span><span data-t="title.b"></span></h1>
   <div class="hms-versus ink">${crest(0)}<span data-name="0"></span><i>–</i>${crest(1)}<span data-name="1"></span></div>
-  <div class="hms-row">${btn('play', 'go', 'play', 'menu.play')}<button type="button" class="hms-mine" data-act="team">${crest(0)}<span data-t="menu.team"></span></button></div>
-  <div class="hms-seg hms-diff" role="radiogroup" data-l="menu.difficulty">${['easy', 'normal', 'hard'].map((d, i) =>
-    `<button type="button" role="radio" data-act="difficulty" data-v="${d}"><span class="st">${stars(i + 1)}</span><span data-t="difficulty.${d}"></span></button>`).join('')}</div>
+  <div class="hms-row">${btn('world', 'go', 'play', 'menu.play')}<button type="button" class="hms-mine" data-act="team">${crest(0)}<span data-t="menu.team"></span></button></div>
   <small class="hms-version ink">v${VERSION}</small>
   <div class="hms-corner"><button type="button" class="round" data-act="sound"></button>
     <div class="hms-seg" role="radiogroup" data-l="language.label">${['de', 'en'].map((l) =>
     `<button type="button" role="radio" data-act="language" data-v="${l}" aria-label="${l === 'de' ? 'Deutsch' : 'English'}">${l.toUpperCase()}</button>`).join('')}</div></div>
 </div>
+${worldHtml(difficulty)}
 ${teamHtml}
 <div class="hms-screen hms-over" data-screen="pause" role="dialog" aria-modal="true" data-l="pause.title" hidden><div class="hms-card">
   <h2 data-t="pause.title"></h2>${btn('resume', 'go', 'play', 'pause.resume')}
@@ -70,8 +74,8 @@ ${teamHtml}
 </div></div>
 <div class="hms-screen hms-over" data-screen="end" role="dialog" aria-modal="true" hidden><div class="hms-card">
   <div class="hms-stars" role="img" data-r="stars"></div><h2 data-r="title"></h2>${result}
-  <div class="hms-stats" data-r="stats"></div><p data-r="text"></p>
-  <div class="hms-row">${btn('restart', 'go', 'again', 'end.again')}${btn('quit', 'side', 'home', 'common.menu')}</div>
+  <div class="hms-stats" data-r="stats"></div><div class="hms-prize" data-r="prize"></div><p data-r="text"></p>
+  <div class="hms-row">${btn('world', 'go', 'globe', 'end.next')}${btn('restart', 'go', 'again', 'end.again')}${btn('world', 'side', 'globe', 'end.map')}${btn('quit', 'side', 'home', 'common.menu')}</div>
 </div></div>
 <div class="hms-rotate" role="alert">${ICONS.phone}<span data-t="rotate.text"></span></div>
 <div class="hms-live" aria-live="polite"></div>`;
@@ -88,6 +92,7 @@ ${teamHtml}
     team: options.team, onFocus: (i) => onTeamFocus?.(i),
     onChange: (team) => onTeam?.(team),
   });
+  const world = createWorld(screens.world);
   const hints = createHints($('.hms-hint'), { project, win });
   let screen = null, shown = {}, lastState = null, message = null, messageTimer = 0, guardTimer = 0;
 
@@ -112,7 +117,7 @@ ${teamHtml}
     for (const n of ui.querySelectorAll('[data-t]')) n.textContent = t(n.dataset.t);
     for (const n of ui.querySelectorAll('[data-l]')) n.setAttribute('aria-label', t(n.dataset.l));
     applySettings();
-    editor.render();
+    editor.render(); world.render();
     shown = {};
     message = null; hud.msg.hidden = true;
     hints.refresh();
@@ -145,8 +150,8 @@ ${teamHtml}
     // A child who still swipes when a card appears must not press a button by accident.
     clearTimeout(guardTimer);
     ui.classList.toggle('guard', name !== 'match');
-    guardTimer = setTimeout(() => ui.classList.remove('guard'), name === 'menu' || name === 'team' ? 150 : 500);
-    if (name !== 'match') $('.go', screens[name]).focus({ preventScroll: true });
+    guardTimer = setTimeout(() => ui.classList.remove('guard'), name === 'menu' || name === 'team' || name === 'world' ? 150 : 500);
+    if (name !== 'match') [...screens[name].querySelectorAll('.go')].find((b) => !b.hidden && !b.disabled)?.focus({ preventScroll: true });
     else if (ui.contains(doc.activeElement)) doc.activeElement.blur();
   }
 
@@ -172,14 +177,24 @@ ${teamHtml}
     ref('halftime', 'score').textContent = scoreText(state.score);
     ref('halftime', 'text').textContent = t({ win: 'half.lead', draw: 'half.draw', loss: 'half.behind' }[resultOf(state.score)]);
   }
+  // trip: { stars, next, rewards, finished } from recordResult()
+  let trip = {};
   function fillEnd(state) {
-    const r = resultOf(state.score), n = starsFor(state.score), mine = state.stats?.[0] || {};
+    const r = resultOf(state.score), n = trip.stars || 0, mine = state.stats?.[0] || {};
+    const [onward, again, map] = screens.end.querySelectorAll('.hms-row button');
+    onward.hidden = !trip.next; map.hidden = !!trip.next;
+    again.className = trip.next ? 'side' : 'go';
+    ref('end', 'stars').hidden = !n; // a defeat shows no empty stars
     ref('end', 'stars').innerHTML = stars(n);
     ref('end', 'stars').setAttribute('aria-label', t('end.stars', { n }));
     ref('end', 'title').textContent = t(`end.${r}`);
     screens.end.setAttribute('aria-label', t(`end.${r}`));
-    ref('end', 'text').textContent = t(`end.${r}Sub`);
+    ref('end', 'text').textContent = trip.finished ? t('end.finished') : trip.next ? t('end.opened', { land: t(`country.${trip.next}`) }) : t(`end.${r}Sub`);
+    const won = trip.rewards ? [...trip.rewards.symbols, ...trip.rewards.patterns] : [];
+    ref('end', 'prize').innerHTML = won.length ? `<span></span>${won.map(rewardIcon).join('')}` : '';
+    if (won.length) ref('end', 'prize').firstChild.textContent = t('end.prize');
     ref('end', 'score').textContent = scoreText(state.score);
+    ref('end', 'stats').hidden = won.length > 0; // the prize matters more
     ref('end', 'stats').innerHTML = [['save', 'saves'], ['ball', 'steals']]
       .filter(([, k]) => mine[k] > 0) // a zero would only discourage
       .map(([icon, k]) => `<div>${ICONS[icon]}<b>${Number(mine[k])}</b>${t(`stat.${k}`)}</div>`).join('');
@@ -201,7 +216,8 @@ ${teamHtml}
 
   const set = (patch) => { Object.assign(settings, patch); applySettings(); onSettings?.({ ...settings }); };
   const actions = {
-    play: () => onStart?.({ difficulty: settings.difficulty }),
+    world: () => onWorld?.(),
+    play: () => onStart?.({ country: world.chosen, difficulty: settings.difficulty }),
     team: () => onTeamOpen?.(),
     teamDone: () => onTeamDone?.(),
     pause: () => onPause?.(),
@@ -241,7 +257,8 @@ ${teamHtml}
     showMatch() { show('match'); if (upright.matches) onUpright(); },
     showPause() { show('pause'); },
     showHalftime(state) { lastState = state; fillHalftime(state); show('halftime'); },
-    showEnd(state) { lastState = state; fillEnd(state); show('end'); },
+    showWorld(id) { world.set(progress, id); show('world'); },
+    showEnd(state, result = {}) { trip = result; lastState = state; fillEnd(state); show('end'); },
 
     update(state) {
       lastState = state;
@@ -274,11 +291,13 @@ ${teamHtml}
       if (m) showMessage(m);
     },
     hint(kind, ok = true) { hints.done(kind, ok); },
+    setProgress(next) { progress = next; world.set(next); editor.setProgress(next); },
     setTeams(next) { teams = next; applyTeams(); },
     setLanguage(lang) { setLanguage(lang); settings.language = getLanguage(); applyTexts(); },
   };
 
   applyTeams();
+  api.setProgress(progress);
   api.setLanguage(settings.language);
   return api;
 }

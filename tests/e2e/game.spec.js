@@ -13,14 +13,18 @@ const test = base.extend({
   },
 });
 
-const PLAY = /spielen|anpfiff|los|play/i;
 
 async function open(page, query = '?seed=5&half=20') {
   await page.goto('/' + query);
   await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
 }
+async function openWorld(page) {
+  await page.getByRole('button', { name: 'Spielen' }).tap();
+  await expect.poll(() => page.evaluate(() => __game.mode)).toBe('world');
+}
 async function start(page) {
-  await page.getByRole('button', { name: PLAY }).first().tap();
+  await openWorld(page);
+  await page.getByRole('button', { name: 'Anpfiff!' }).tap();
   await expect.poll(() => page.evaluate(() => __game.mode)).toBe('match');
   await page.evaluate(() => __game.manual(true));
 }
@@ -125,6 +129,63 @@ test('pause stops the match', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => __game.mode)).toBe('pause');
   await page.getByRole('button', { name: /weiter/i }).first().tap();
   await expect.poll(() => page.evaluate(() => __game.mode)).toBe('match');
+});
+
+/** Plays the rest of the match and ends it with this score. */
+async function endWith(page, score) {
+  await page.evaluate((result) => {
+    for (let i = 0; i < 600 && __game.mode === 'match'; i++) __game.run(0.5);
+    if (__game.mode !== 'halftime') throw new Error('no half-time');
+    document.querySelector('[data-act=halftime]').click();
+    for (let i = 0; i < 6000 && __game.mode === 'match'; i++) { __game.state.score.splice(0, 2, ...result); __game.run(0.1); }
+  }, score);
+  expect(await page.evaluate(() => __game.mode)).toBe('end');
+}
+
+test('a win opens the next country and a prize, a defeat takes nothing away', async ({ page }) => {
+  await open(page, '?seed=5&half=4');
+  await openWorld(page);
+  await page.getByRole('radio', { name: /Australien/ }).tap();
+  await expect(page.getByRole('button', { name: 'Anpfiff!' })).toBeDisabled();
+  await page.getByRole('radio', { name: /Deutschland/ }).tap();
+  await page.getByRole('radio', { name: 'Mittel' }).tap();
+  await page.getByRole('button', { name: 'Anpfiff!' }).tap();
+  await page.evaluate(() => __game.manual(true));
+  await endWith(page, [9, 1]);
+  await expect(page.getByText('Australien ist jetzt offen!')).toBeVisible();
+  await expect(page.locator('.hms-prize svg')).toBeVisible();
+  await page.getByRole('button', { name: 'Nächstes Land' }).tap();
+  await expect(page.getByRole('radio', { name: 'Australien, 0 von 3 Sternen' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Deutschland, 2 von 3 Sternen' })).toBeVisible();
+  await page.getByRole('button', { name: 'Anpfiff!' }).tap();
+  expect(await page.evaluate(() => [__game.country, __game.teams[1].name, __game.state.players[7].name])).toEqual(['australia', 'Kängurukicker', 'Jack']);
+  await endWith(page, [1, 9]);
+  await expect(page.locator('.hms-stars')).toBeHidden();
+  await page.reload();
+  await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
+  expect(await page.evaluate(() => [__game.country, __game.progress])).toEqual(['australia', { stars: { germany: 2 }, losses: { australia: 1 } }]);
+
+  await openTeam(page);
+  await pick(page, 'symbol', 'cup');
+  await expect(page.locator('.hms-note')).toHaveText('Gewinne in Dänemark!');
+  await pick(page, 'symbol', 'anchor');
+  expect(await page.evaluate(() => __game.teams[0].crest.symbol)).toBe('anchor');
+});
+
+test('every hall opens without an error', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('handball-mega-spiel-world-1', '{"stars":{"germany":1,"australia":1,"usa":1,"japan":1,"brazil":1,"egypt":1,"norway":1,"france":1}}'));
+  await open(page);
+  await page.evaluate(() => {
+    __game.manual(true);
+    for (const id of ['germany', 'australia', 'usa', 'japan', 'brazil', 'egypt', 'norway', 'france', 'denmark']) {
+      document.querySelector('[data-screen=menu] [data-act=world]').click();
+      document.querySelector(`[data-land=${id}]`).click();
+      document.querySelector('[data-screen=world] [data-act=play]').click();
+      if (__game.country !== id || __game.mode !== 'match') throw new Error(id);
+      __game.run(0.2);
+      document.querySelector('[data-screen=pause] [data-act=quit]').click();
+    }
+  });
 });
 
 async function openTeam(page) {

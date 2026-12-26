@@ -8,6 +8,7 @@ import { Builder, clamp, num } from './geo.js';
 import { B, HAND, makeFigure, makeShirtTexture } from './figure.js';
 import { animate, newMotion } from './anim.js';
 import { buildHall } from './hall.js';
+import { HALLS } from './halls.js';
 import { createRig } from './camera.js';
 import { createMarkers } from './markers.js';
 import { BALL_SIZE, createBall, createConfetti, createShadows } from './effects.js';
@@ -43,10 +44,10 @@ function kitOf(team, i) {
   };
 }
 
-export function createView(canvas, { teams } = {}) {
+export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   const readTeams = (list) => [0, 1].map((i) => {
     const t = list && list[i];
-    return (typeof t === 'string' ? TEAMS[t] : t) || (i ? TEAMS.hafen : TEAMS.blitz);
+    return (typeof t === 'string' ? TEAMS[t] : t) || (i ? TEAMS.germany : TEAMS.blitz);
   });
   let T = readTeams(teams);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -61,7 +62,7 @@ export function createView(canvas, { teams } = {}) {
   Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 2, far: 50 });
   scene.add(sun, sun.target);
 
-  const hall = buildHall(scene, T);
+  let hall = buildHall(scene, T, HALLS[hallId]);
   const makeKits = () => Array.from({ length: 14 }, (_, i) => {
     const t = T[i < 7 ? 0 : 1];
     return { ...kitOf(t, i % 7), cell: i, nr: (t.players[i % 7] || {}).nr || i + 1 };
@@ -254,6 +255,7 @@ export function createView(canvas, { teams } = {}) {
 
     setMode(m) { mode = m === 'menu' || m === 'team' ? m : 'match'; rig.setMode(mode); },
     showPlayer(index) { shownPlayer = Number.isInteger(index) && index >= 0 && index < 7 ? index : null; rig.closeUp(shownPlayer !== null); },
+    setHall(id) { if (id !== hallId && HALLS[id]) { hallId = id; hall.dispose(); hall = buildHall(scene, T, HALLS[id]); } },
     setTeams(list) { T = readTeams(list); dress(); hall.setTeams(T); },
     setQuality(q) { const n = q === 'low' ? 'low' : 'high'; if (n !== quality) { quality = n; applyQuality(); } },
     stats() { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },

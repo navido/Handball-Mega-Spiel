@@ -10,6 +10,10 @@ Ein Handball-Actionspiel 7 gegen 7 für Kinder von 7 bis 10 Jahren. Es läuft im
 | Der Gegner hat den Ball | Gegner antippen: blocken oder Ball erobern |
 | Der Gegner wirft | In die Richtung des Balls wischen: Parade |
 
+## Weltreise
+
+Neun Länder von Deutschland bis Dänemark. Ein Sieg öffnet das nächste Land und schenkt ein Wappenbild oder Muster für das eigene Team. Leicht bringt 1 Stern, Mittel 2, Schwer 3.
+
 ## Eigenes Team
 
 Im Menü führt „Mein Team“ zu Name, Wappen, Trikot und Figuren. Der Würfel macht einen Vorschlag, der Pfeil nimmt ihn zurück. Alles bleibt nur auf dem Gerät.
@@ -27,4 +31,4 @@ Im Menü führt „Mein Team“ zu Name, Wappen, Trikot und Figuren. Der Würfel
 
 ## Fremde Software
 
-[three.js](https://threejs.org) r128, MIT License. Teile von Figuren und Ton stammen aus Kick Manager (MIT License).
+[three.js](https://threejs.org) r128, MIT License. Teile von Figuren und Ton stammen aus Kick Manager (MIT License). Die Weltkarte stammt aus [Natural Earth](https://www.naturalearthdata.com) (gemeinfrei).

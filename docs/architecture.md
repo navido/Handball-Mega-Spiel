@@ -28,11 +28,23 @@ A ready team is `{ id, name, short, pattern, crest, colors: { shirt, shorts, acc
 `src/shared/crest.js` holds the crest paths for SVG and canvas. Names are typed by children: show them as text, never as HTML.
 `main.js` stores the saved form on the device only.
 
+## World trip: `src/shared/world.js`
+
+`COUNTRIES` is the route: `{ id, team, level, style, rewards: { symbols, patterns } }`. Texts are `country.<id>` and `style.<style>`, halls are in `src/view/halls.js`.
+Progress is `{ stars: { id: 1..3 }, losses: { id: n } }`. `main.js` stores it on the device only.
+
+    cleanProgress(anything), isOpen(progress, id), nextCountry(progress), lockedBy(progress, 'symbols' | 'patterns', value)
+    recordResult(progress, id, score, difficulty) -> { progress, stars, next, rewards, finished }
+
+- A win opens the next country. Stars show the difficulty of the best win: easy 1, normal 2, hard 3.
+- Nothing is ever taken away. After two defeats in a country the opponent gets a little weaker until the next win.
+
 ## Sim: `src/sim/index.js`
 
 Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands give the same match.
 
-    createMatch({ seed, difficulty: 'easy'|'normal'|'hard', teams: [home, away], halfSeconds: 90 }) -> match
+    createMatch({ seed, difficulty: 'easy'|'normal'|'hard', teams: [home, away], halfSeconds: 90, level: 0..1, style, help: bool }) -> match
+                           // level, style and help shape the opponent, see tune() in tuning.js
     match.state            // read-only for others, same object every step
     match.step(dt)         // main calls it with STEP (1/60); main already applied state.slowmo
     match.command(cmd)     // returns true if accepted
@@ -86,6 +98,7 @@ Fouls, seven-metre throws and the end of a half also send 'whistle'.
     view.pick(sx, sy, { team, exclude }) -> id | null   // generous: nearest player within about 60 px
     view.setMode('menu' | 'team' | 'match') // menu = slow camera flight through the hall, team = preview for the editor
     view.showPlayer(index | null)        // team mode: one player of HOME close up, or three players
+    view.setHall(countryId)              // builds another hall, also createView(canvas, { teams, hall })
     view.setTeams(teams)                 // new clothes, looks, boards and crowd without a restart
     view.setQuality('low' | 'high')
     view.stats() -> { calls, triangles }
@@ -105,9 +118,10 @@ Tap and swipe only. What they mean depends on the state:
 
 ## UI: `src/ui/index.js`
 
-    createUI(root, { teams, team, settings, onTeamOpen, onTeam(saved team), onTeamFocus(index | null), onTeamDone, onStart({difficulty}), onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings(settings), project }) -> ui
-    ui.showMenu() / ui.showTeam() / ui.showMatch() / ui.showPause() / ui.showHalftime(state) / ui.showEnd(state)
-    ui.setTeams(teams)        // after onTeam
+    createUI(root, { teams, team, progress, settings, onWorld, onTeamOpen, onTeam(saved team), onTeamFocus(index | null), onTeamDone, onStart({country, difficulty}), onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings(settings), project }) -> ui
+    ui.showMenu() / ui.showWorld(countryId) / ui.showTeam() / ui.showMatch() / ui.showPause() / ui.showHalftime(state) / ui.showEnd(state, result of recordResult)
+    ui.setTeams(teams)        // after onTeam and in another country
+    ui.setProgress(progress)
     ui.update(state)          // every frame; only touch the DOM when a value changed
     ui.event(ev)              // short messages such as "TOR!"
     ui.hint(kind, ok)         // input reports a gesture, so the finger hints know what the child has learned
