@@ -125,6 +125,7 @@ export function createAudio() {
     steal: (e) => { sfx.catch(); if (e.team === 0) sfx.nice(); },
     shot: () => sfx.shot(),
     save: (e) => { sfx.slap(); if (e.team === 0) sfx.cheer(0.6); else sfx.sigh(); },
+    stop: () => sfx.slap(),
     block: (e) => { sfx.slap(); if (e.team === 0) sfx.nice(); },
     post: () => { sfx.post(); sfx.sigh(); },
     miss: () => sfx.sigh(),

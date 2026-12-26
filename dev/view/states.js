@@ -1,14 +1,15 @@
 // Fake match states for looking at the view without the simulation.
-import { ROLES } from '../../src/shared/constants.js';
+import { LINEUP, ROLES } from '../../src/shared/constants.js';
 
-const ATT = [[-19, 0], [15.5, -8.6], [10.4, -4.8], [9.6, 0.4], [10.4, 5.2], [15.5, 8.6], [13.4, 1.6]];
-const DEF = [[19.2, 0.3], [14.6, -6.9], [13.2, -4.2], [12.9, -1.3], [12.9, 1.3], [13.2, 4.4], [14.6, 6.9]];
+const ATT = [[-19, 0], [12.4, -6.4], [0, 0], [9.6, 0.4], [0, 0], [12.4, 6.4], [13.4, 1.6]];
+const DEF = [[19.2, 0.3], [14, -4.8], [0, 0], [12.6, -1], [0, 0], [14, 4.8], [13.3, 1.5]];
 
 function base(home, away) {
   const players = [];
   for (let i = 0; i < 14; i++) {
     const [x, z] = i < 7 ? home[i] : away[i - 7];
-    players.push({ id: i, team: i < 7 ? 0 : 1, role: ROLES[i % 7], nr: i, name: '', x, z, y: 0, face: i < 7 ? Math.PI / 2 : -Math.PI / 2, speed: 0, anim: 'idle', animT: 0, out: 0, side: 0 });
+    players.push({ id: i, team: i < 7 ? 0 : 1, role: ROLES[i % 7], nr: i, name: '', x, z, y: 0, face: i < 7 ? Math.PI / 2 : -Math.PI / 2, speed: 0, anim: 'idle', animT: 0, out: 0, bench: false, side: 0 });
+    if (!LINEUP[1][ROLES[i % 7]]) Object.assign(players[i], { bench: true, x: (i < 7 ? -1 : 1) * (4 + (i % 7) * 0.9), z: 11, face: Math.PI });
   }
   return { phase: 'play', phaseT: 1, half: 1, clock: 60, score: [3, 2], possession: 0, slowmo: 1, controlled: null, players,
     ball: { x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, owner: null, mode: 'held', target: null }, passOptions: [], shot: null, seven: null, stats: [{}, {}] };
@@ -18,18 +19,20 @@ const mirror = (a) => a.map(([x, z]) => [-x, -z]);
 export const STATES = {
   attack() {
     const s = base(ATT, DEF); s.ball.owner = s.controlled = 3; s.players[3].anim = 'dribble';
-    s.passOptions = [{ id: 1, open: 0.9 }, { id: 2, open: 0.8 }, { id: 4, open: 0.3 }, { id: 5, open: 0.7 }, { id: 6, open: 0.1 }];
-    s.players[9].out = 20; s.players[9].x = 6; s.players[9].z = 11;
+    s.passOptions = [{ id: 1, open: 0.9 }, { id: 5, open: 0.3 }, { id: 6, open: 0.1 }];
+    s.players[8].out = 20; s.players[8].x = 4.9; s.players[8].z = 11;
     return s;
   },
+  aim() { const s = STATES.attack(); s.aim = { z: 1.2, y: 1.6, chance: 0.8 }; return s; },
+  aimBad() { const s = STATES.attack(); s.aim = { z: 0, y: 0.8, chance: 0.1 }; return s; },
   break() {
     const s = base([[-19, 0], [-3, -8], [-8, -5], [-9, 0], [-9, 5], [-2, 8], [2, 2]], [[19, 0], [4, -5], [0, -3], [2, 0], [3, 3], [-1, 4], [5, 6]]);
     s.ball.owner = s.controlled = 3; s.players.forEach((p) => { if (p.id % 7) p.anim = p.id === 3 ? 'dribble' : 'run'; });
-    s.passOptions = [{ id: 1, open: 0.9 }, { id: 2, open: 0.8 }, { id: 6, open: 0.2 }]; s.vx = 5; return s;
+    s.passOptions = [{ id: 1, open: 0.9 }, { id: 6, open: 0.2 }]; s.vx = 5; return s;
   },
   homeShot() {
     const s = base(ATT, DEF); Object.assign(s.players[3], { anim: 'jumpshot', animT: 0.4, y: 0.6, x: 12 });
-    Object.assign(s.players[9], { anim: 'block', y: 0.3 }); Object.assign(s.players[10], { anim: 'block', y: 0.4 });
+    Object.assign(s.players[10], { anim: 'block', y: 0.4 });
     Object.assign(s.players[7], { anim: 'save', animT: 0.2, side: 1, z: 0.6 });
     s.shot = { team: 0, y: 1.6, z: 1.1, t: 0.2, eta: 0.3 }; Object.assign(s.ball, { x: 16, y: 1.9, z: 0.8, vx: 18, mode: 'shot' }); return s;
   },

@@ -1,7 +1,7 @@
 // The camera always looks towards +x. Its angle is fixed per situation, and the position follows from
 // "all important points must be inside the picture". That can be solved directly, without searching.
 import * as THREE from 'three';
-import { AWAY, GOAL, HOME } from '../shared/constants.js';
+import { AWAY, GOAL, HOME, offCourt } from '../shared/constants.js';
 import { clamp, num, smooth } from './geo.js';
 
 const TOP_PX = 54, BOTTOM_PX = 14, SIDE_PX = 22; // free for HUD and rings
@@ -46,12 +46,12 @@ export function createRig() {
   function attack(state) {
     readBall(state);
     let minX = Math.min(bx, 11);
-    for (const p of state.players) if (p && p.team === HOME && p.role !== 'GK' && !(p.out > 0) && num(p.x) > Math.min(bx, 12) - 5) minX = Math.min(minX, num(p.x));
+    for (const p of state.players) if (p && p.team === HOME && p.role !== 'GK' && !offCourt(p) && num(p.x) > Math.min(bx, 12) - 5) minX = Math.min(minX, num(p.x));
     // far away from the goal: look flatter, so the player stays large
     start(0.56 - 0.26 * smooth(9, -8, minX));
     see(20, GOAL.height + 0.25, -GOAL.halfWidth - 0.4); see(20, GOAL.height + 0.25, GOAL.halfWidth + 0.4);
     see(bx - 0.75, 0, bz - 0.9); see(bx - 0.75, 0, bz + 0.9); see(bx, 2.2, bz);
-    for (const p of state.players) if (p && p.team === HOME && p.role !== 'GK' && !(p.out > 0) && num(p.x) > Math.min(bx, 12) - 5) person(p, 1.1);
+    for (const p of state.players) if (p && p.team === HOME && p.role !== 'GK' && !offCourt(p) && num(p.x) > Math.min(bx, 12) - 5) person(p, 1.1);
     solve(0.5, bz * 0.35);
     focus.set((minX + 18) / 2, 0, bz * 0.3);
   }
@@ -64,7 +64,7 @@ export function createRig() {
     see(bx, 2.3, bz); see(bx, 0, bz - 1); see(bx, 0, bz + 1);
     // own goal with keeper in the lower part
     for (const s of [-1, 1]) { see(gx - 0.25, 0, s * 2.1); see(gx, 2.2, s * 2.1); }
-    for (const p of state.players) if (p && p.team === AWAY && p.role !== 'GK' && !(p.out > 0) && num(p.x) < -5) person(p, 0.5);
+    for (const p of state.players) if (p && p.team === AWAY && p.role !== 'GK' && !offCourt(p) && num(p.x) < -5) person(p, 0.5);
     see(gx + 11, 2.1, 0);
     solve(0.1, bz * 0.1);
     focus.set(gx + 6 + away * 4, 0, 0);

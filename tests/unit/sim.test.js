@@ -34,6 +34,17 @@ test('initial state follows the contract', () => {
   assert.equal(s.slowmo, 1);
 });
 
+test('4 against 4 plus keepers, and all seven players of a team play', () => {
+  const played = new Set();
+  playMatch({ seed: 3, onStep: ({ state: s }) => {
+    const on = s.players.filter((p) => !p.bench);
+    assert.equal(on.length, 10);
+    if (s.ball.owner !== null) assert.ok(!s.players[s.ball.owner].bench);
+    for (const p of s.players) if (p.bench) assert.equal(p.z, 11); else played.add(p.id);
+  } });
+  assert.equal(played.size, 14);
+});
+
 test('same seed and commands give the same match, another seed does not', () => {
   const run = (seed) => {
     const r = playMatch({ seed, difficulty: 'normal' });
@@ -50,7 +61,7 @@ test('many full matches: valid numbers, court limits, 6 m area, no overlaps', ()
     let state, t = 0, stuck = 0, lastBall = '', prev = null;
     const started = performance.now();
     const { match } = playMatch({
-      seed, difficulty: LEVELS[seed % 3], skill: ['idle', 'average', 'good'][Math.floor(seed / 3) % 3],
+      seed, difficulty: LEVELS[seed % 3], skill: ['idle', 'average', 'runner', 'good'][Math.floor(seed / 3) % 4],
       onStep(m) {
         const s = m.state;
         assert.equal(state ??= s, s, 'state stays the same object');
@@ -63,10 +74,10 @@ test('many full matches: valid numbers, court limits, 6 m area, no overlaps', ()
         assert.ok(s.slowmo === 1 || (s.shot && s.shot.team === 1), 'slow motion only for AWAY shots');
         for (const p of s.players) {
           assert.ok([p.x, p.y, p.z, p.face, p.speed, p.animT, p.out].every(Number.isFinite), `NaN in ${p.id}`);
-          assert.ok(Math.abs(p.x) <= 19.71 && Math.abs(p.z) <= (p.out > 0 || (prev && prev[p.id].z > 9.6) ? 11 : 9.71), `player ${p.id} out of court`);
-          if (prev && s.phaseT > 0.1) assert.ok(Math.hypot(p.x - prev[p.id].x, p.z - prev[p.id].z) < (p.role === 'GK' ? 0.55 : 0.2), `player ${p.id} jumped to another place`);
+          assert.ok(Math.abs(p.x) <= 19.71 && Math.abs(p.z) <= (p.bench || p.out > 0 || (prev && prev[p.id].z > 9.6) ? 11 : 9.71), `player ${p.id} out of court`);
+          if (prev && !p.bench && s.phaseT > 0.1) assert.ok(Math.hypot(p.x - prev[p.id].x, p.z - prev[p.id].z) < (p.role === 'GK' ? 0.55 : 0.2), `player ${p.id} jumped to another place`);
           if (p.anim === 'jumpshot' || p.y > 0) lastJump[p.id] = t;
-          if (p.role === 'GK') continue;
+          if (p.role === 'GK' || p.bench) continue;
           const inside = Math.min(goalDist(p.x, p.z, 1), goalDist(p.x, p.z, -1)) < 6;
           if (inside) {
             assert.ok(t - (lastJump[p.id] ?? -9) < 1.6, `player ${p.id} stands in the 6 m area`);
@@ -100,7 +111,7 @@ test('pass: accepted only when it makes sense, arrives, later pass is queued', (
   const s = match.state;
   const from = s.ball.owner;
   assert.equal(s.controlled, from);
-  assert.ok(s.passOptions.length >= 4 && s.passOptions.every((o) => o.open >= 0 && o.open <= 1 && o.id !== from));
+  assert.ok(s.passOptions.length === 3 && s.passOptions.every((o) => o.open >= 0 && o.open <= 1 && o.id !== from));
   for (const to of [from, 9, 99, undefined, 'x']) assert.equal(match.command({ type: 'pass', to }), false);
   const [a, b] = [...s.passOptions].sort((x, y) => y.open - x.open);
   assert.equal(match.command({ type: 'pass', to: a.id }), true);
@@ -117,7 +128,15 @@ test('risky passes are intercepted more often on higher levels, safe ones hardly
     let lost = 0, n = 0;
     for (let seed = 1; seed <= 300; seed++) {
       const m = make(seed, difficulty);
-      until(m, (s) => homeInFront(s) && (!risky || s.passOptions.some((o) => o.open < 0.3)));
+      // With 4 against 4 a covered team-mate is rarer: not every match has one in time.
+      let found = false;
+      for (let i = 0; i < 60 * 60 && !found; i++) {
+        if (m.state.phase === 'halftime') m.command({ type: 'resume' });
+        m.step(STEP);
+        found = homeInFront(m.state) && (!risky || m.state.passOptions.some((o) => o.open < 0.3));
+      }
+      m.drainEvents();
+      if (!found) continue;
       const list = [...m.state.passOptions].sort((a, b) => a.open - b.open);
       const o = risky ? list[0] : list.at(-1);
       if (!risky && o.open < 0.7) continue;
@@ -169,8 +188,9 @@ test('aim matters: corners beat the centre on every level', () => {
         // Swing between a good and a bad moment is the same for both aims.
         match.command({ type: 'shoot', z, h });
         if (match.state.phase === 'seven') continue;
-        const ev = until(match, (s, e) => e.some((x) => ['goal', 'save', 'post', 'miss', 'block'].includes(x.type)), 4);
-        if (ev.some((e) => e.type === 'block')) continue; // the keeper is tested here
+        // A throw right after a foul waits a moment and can be fouled again: a seven-metre throw, no shot.
+        const ev = until(match, (s, e) => e.some((x) => ['goal', 'save', 'post', 'miss', 'block', 'seven'].includes(x.type)), 4);
+        if (ev.some((e) => e.type === 'block' || e.type === 'seven')) continue; // the keeper is tested here
         n++;
         if (ev.some((e) => e.type === 'goal')) goals++;
       }
@@ -245,7 +265,7 @@ test('defend: steals, blocks and fouls; refused without need', () => {
     const d = m.state.players[m.state.controlled];
     m.step(STEP);
     assert.ok(d.team === 0 && d.role !== 'GK');
-    until(m, (s, ev) => { for (const e of ev) if (e.team === 0) seen[e.type] = (seen[e.type] || 0) + 1; return ev.some((e) => ['steal', 'foul', 'shot', 'pass'].includes(e.type)); }, 8);
+    until(m, (s, ev) => { for (const e of ev) if (e.team === 0) seen[e.type] = (seen[e.type] || 0) + 1; return ev.some((e) => ['steal', 'foul', 'stop', 'shot', 'pass'].includes(e.type)); }, 8);
   }
   assert.ok(seen.steal > 5 && seen.foul > 1, JSON.stringify(seen));
   // Tap at the moment of the throw: a block much more often than without.
@@ -310,7 +330,7 @@ test('seven-metre throw for HOME: the child throws', () => {
     const s = m.state, p = s.players[s.seven.shooter];
     assert.equal(s.phase, 'seven');
     assert.ok(Math.abs(p.x - 13) < 0.4 && Math.abs(p.z) < 0.4);
-    for (const o of s.players) if (o !== p && o.role !== 'GK' && !(o.out > 0)) assert.ok(goalDist(o.x, o.z, 1) > 8.3, `player ${o.id} too close`);
+    for (const o of s.players) if (o !== p && o.role !== 'GK' && !o.bench && !(o.out > 0)) assert.ok(goalDist(o.x, o.z, 1) > 8.3, `player ${o.id} too close`);
     assert.equal(m.command({ type: 'shoot', z: -1, h: 1 }), true);
     const ev = until(m, (st, e) => e.some((x) => ['goal', 'save', 'post', 'miss'].includes(x.type)), 4);
     assert.equal(s.seven, null);
@@ -354,7 +374,7 @@ test('half time waits for resume, AWAY starts the second half, then the match en
 });
 
 test('events, score and statistics agree; events are cleared after reading', () => {
-  const known = new Set(['whistle', 'kickoff', 'pass', 'catch', 'intercept', 'steal', 'shot', 'save', 'post', 'miss', 'block', 'goal', 'foul', 'suspension', 'seven', 'halftime', 'end', 'bounce']);
+  const known = new Set(['whistle', 'kickoff', 'pass', 'catch', 'intercept', 'steal', 'shot', 'save', 'post', 'miss', 'block', 'goal', 'foul', 'stop', 'suspension', 'seven', 'halftime', 'end', 'bounce']);
   const all = new Set(['intercept']); // rare with careful bots, has its own test
   for (let seed = 1; seed <= 25; seed++) {
     const { match, events } = playMatch({ seed, difficulty: LEVELS[seed % 3] });
@@ -371,9 +391,168 @@ test('events, score and statistics agree; events are cleared after reading', () 
   assert.deepEqual([...known].filter((k) => !all.has(k)), []);
 });
 
+test('aim: the marker shows where the ball goes, again and again', () => {
+  let shots = 0, off = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const m = make(seed), s = m.state;
+    assert.equal(m.command({ type: 'aim', z: 1, h: 0.5 }), false, 'nobody can shoot yet');
+    until(m, homeInFront);
+    assert.equal(m.command({ type: 'aim', z: seed % 2 ? 1 : -1, h: 0.8 }), true);
+    const { z, y } = s.aim;
+    m.step(STEP);
+    assert.ok(s.slowmo < 1, 'time to aim');
+    if (!m.command({ type: 'shoot', z: seed % 2 ? 1 : -1, h: 0.8 }) || s.phase === 'seven') continue;
+    assert.equal(s.aim, null);
+    until(m, () => s.shot, 2);
+    shots++;
+    off = Math.max(off, Math.hypot(s.shot.z - z, s.shot.y - y));
+  }
+  assert.ok(shots > 40 && off < 0.25, `${shots} shots, up to ${off.toFixed(2)} m off`);
+});
+
+test('aim: slow motion ends, and the colour of the marker tells the truth', () => {
+  const m = make(3);
+  until(m, homeInFront);
+  m.command({ type: 'aim', z: 1, h: 0.9 });
+  let slow = 0;
+  for (let i = 0; i < 180 && m.state.aim; i++) { m.step(STEP); if (m.state.slowmo < 1) slow++; }
+  assert.ok(slow > 30 && slow <= 62, `${slow} slow steps`);
+  const seen = { good: [0, 0], bad: [0, 0] };
+  for (let seed = 1; seed <= 400; seed++) {
+    const g = make(seed), aim = { z: [-1, 0, 1][seed % 3], h: 0.9 };
+    until(g, homeInFront);
+    g.command({ type: 'aim', ...aim });
+    const c = g.state.aim.chance, row = c > 0.6 ? seen.good : c < 0.35 ? seen.bad : null;
+    g.command({ type: 'shoot', ...aim });
+    if (!row || g.state.phase === 'seven') continue;
+    row[0]++;
+    if (until(g, (s, e) => e.some((x) => ['goal', 'save', 'post', 'miss', 'block'].includes(x.type)), 4).some((e) => e.type === 'goal')) row[1]++;
+  }
+  const good = seen.good[1] / seen.good[0], bad = seen.bad[1] / seen.bad[0];
+  console.log(`# goals: green marker ${(good * 100).toFixed(0)} % of ${seen.good[0]}, red ${(bad * 100).toFixed(0)} % of ${seen.bad[0]}`);
+  assert.ok(seen.good[0] > 20 && seen.bad[0] > 20 && good > 0.6 && bad < 0.35);
+});
+
+test('aim: a child who runs and passes gets a green marker in most attacks', () => {
+  let attacks = 0, green = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    let near = false, free = false, i = 0;
+    playMatch({ seed, skill: 'runner', onStep(m) {
+      const s = m.state;
+      if (s.possession === 1 && near) { attacks++; green += free; near = free = false; }
+      if (++i % 15 || !homeInFront(s)) return;
+      for (const z of [-1, 1]) if (m.command({ type: 'aim', z, h: 0.95 })) { // refused while a throw has started
+        near = true;
+        if (s.aim.chance > 0.6) free = true;
+      }
+      m.command({ type: 'aim', z: null });
+    } });
+  }
+  console.log(`# attacks with a green marker on easy: ${(green / attacks * 100).toFixed(0)} % of ${attacks}`);
+  assert.ok(green / attacks > 0.5);
+});
+
+test('move: the thumb steers the ball carrier and the marked defender', () => {
+  for (const z of [-1, 1]) {
+    const m = make(2), s = m.state;
+    until(m, (st) => homeCarrier(st) && Math.abs(st.players[st.ball.owner].x) < 8);
+    const p = s.players[s.ball.owner], from = p.z;
+    m.command({ type: 'move', x: 0, z });
+    for (let i = 0; i < 30 && s.ball.owner === p.id; i++) m.step(STEP);
+    assert.ok((p.z - from) * z > 1, `carrier moved ${p.z - from}`);
+  }
+  for (const z of [-1, 1]) {
+    const m = make(2), s = m.state;
+    until(m, (st) => st.phase === 'play' && st.possession === 1 && st.ball.owner > 7 && st.players[st.ball.owner].x < -9, 120);
+    const d = s.players[s.controlled], from = d.z;
+    m.command({ type: 'move', x: 0, z });
+    for (let i = 0; i < 30; i++) m.step(STEP);
+    assert.equal(s.controlled, d.id, 'the child keeps the same defender');
+    assert.ok((d.z - from) * z > 0.7, `defender moved ${d.z - from}`);
+  }
+});
+
+test('move: a steered player stops soon after the thumb is lifted', () => {
+  for (const team of [0, 1]) for (const z of [-1, 1]) {
+    const m = make(2), s = m.state;
+    until(m, (st) => (team ? st.phase === 'play' && st.possession === 1 && st.ball.owner > 7 && st.players[st.ball.owner].x < -9
+      : homeCarrier(st) && Math.abs(st.players[st.ball.owner].x) < 8), 120);
+    const p = s.players[s.controlled];
+    m.command({ type: 'move', x: 0, z });
+    for (let i = 0; i < 24; i++) m.step(STEP);
+    assert.ok(p.speed > 3, `only ${p.speed.toFixed(1)} m/s`);
+    m.command({ type: 'move', x: 0, z: 0 });
+    const from = { x: p.x, z: p.z };
+    for (let i = 0; i < 24; i++) m.step(STEP);
+    const way = Math.hypot(p.x - from.x, p.z - from.z);
+    assert.ok(way < 0.9 && p.speed < 0.5, `${way.toFixed(2)} m, still ${p.speed.toFixed(1)} m/s`);
+  }
+});
+
+test('the pivot stays at the 6 m line and does not stand with the centre or the ball carrier', () => {
+  let n = 0, close = 0, deep = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    let t = 0;
+    playMatch({ seed, skill: seed % 2 ? 'average' : 'runner', onStep({ state: s }) {
+      t = homeInFront(s) ? t + STEP : 0;
+      const pv = s.players[6], c = s.players[s.ball.owner];
+      if (t < 0.5 || c === pv || pv.out > 0) return;
+      n++;
+      if (goalDist(pv.x, pv.z, 1) < 7.5) deep++;
+      if (Math.hypot(pv.x - c.x, pv.z - c.z) < 2 || (!(s.players[3].out > 0) && Math.hypot(pv.x - s.players[3].x, pv.z - s.players[3].z) < 2)) close++;
+    } });
+  }
+  console.log(`# pivot: at the line ${(deep / n * 100).toFixed(0)} %, too close ${(close / n * 100).toFixed(0)} % of ${(n * STEP).toFixed(0)} s`);
+  assert.ok(n > 1000 && deep / n > 0.85 && close / n < 0.1);
+});
+
+test('defence: the marked defender does not change back and forth', () => {
+  let flips = 0, seconds = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const m = make(seed), s = m.state, last = [];
+    for (let i = 0; i < 60 * 120 && s.phase !== 'halftime'; i++) {
+      m.step(STEP);
+      if (s.phase !== 'play' || s.possession !== 1 || s.ball.mode !== 'held' || s.ball.x > -7) { last.length = 0; continue; }
+      seconds += STEP;
+      const id = s.controlled;
+      if (last.at(-1)?.id !== id) {
+        // back to the one before within a second, although the same opponent has the ball
+        if (last.length > 1 && last.at(-2).id === id && last.at(-2).owner === s.ball.owner && s.clock > last.at(-1).clock - 1) flips++;
+        last.push({ id, owner: s.ball.owner, clock: s.clock });
+      }
+    }
+  }
+  console.log(`# defender changes back and forth: ${flips} in ${seconds.toFixed(0)} s`);
+  assert.ok(seconds > 100 && flips <= 2);
+});
+
+test('defence: every tackle has a visible result', () => {
+  const seen = {};
+  let contacts = 0;
+  for (let seed = 1; seed <= 80; seed++) {
+    const m = make(seed), s = m.state;
+    until(m, (st) => st.possession === 1 && st.phase === 'play' && st.ball.owner > 7 && st.players[st.ball.owner].x < -9.5, 120);
+    m.command({ type: 'defend', target: null });
+    for (let i = 0; i < 120; i++) {
+      m.step(STEP);
+      const ev = m.drainEvents();
+      if (s.players.some((p) => p.team === 0 && p.anim === 'tackle' && p.animT < 0.02)) {
+        contacts++;
+        const e = ev.find((x) => ['steal', 'foul', 'stop'].includes(x.type));
+        assert.ok(e, 'contact without a result');
+        seen[e.type] = (seen[e.type] || 0) + 1;
+        break;
+      }
+    }
+  }
+  console.log(`# results of ${contacts} first tackles: ${JSON.stringify(seen)}`);
+  assert.ok(contacts > 25 && seen.steal > 5 && seen.stop > 5);
+});
+
 test('strange commands do no harm', () => {
   const m = make(9);
-  const bad = [null, undefined, 5, {}, { type: 'x' }, { type: 'shoot', z: NaN, h: 'a' }, { type: 'save', z: Infinity }, { type: 'defend', target: 'q' }, { type: 'pass', to: -1 }];
+  const bad = [null, undefined, 5, {}, { type: 'x' }, { type: 'shoot', z: NaN, h: 'a' }, { type: 'save', z: Infinity }, { type: 'defend', target: 'q' }, { type: 'pass', to: -1 },
+    { type: 'move', x: NaN, z: 'q' }, { type: 'move', x: 99, z: -99 }, { type: 'aim' }, { type: 'aim', z: 7, h: NaN }];
   for (let i = 0; i < 6000; i++) {
     m.command(bad[i % bad.length]);
     m.step(STEP);

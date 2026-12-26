@@ -27,7 +27,7 @@ export function blockers(m, from, z) {
     if (u <= 0.03 || u >= 1 || gap > 0.95) continue;
     // The shooter jumps: somebody further away reaches the ball less often.
     const near = 1 - 0.45 * smooth(1.6, 4.5, u * len);
-    out.push({ p: o, u, chance: 0.8 * (1 - smooth(0.25, 0.95, gap)) * near });
+    out.push({ p: o, u, chance: 0.8 * (1 - smooth(0.35, 0.85, gap)) * near });
   }
   return out;
 }

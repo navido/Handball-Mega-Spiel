@@ -12,7 +12,7 @@ export function turnOf(state) {
   return state.possession === 1 ? 'defend' : 'attack';
 }
 
-export const HINTS = ['pass', 'shoot', 'defend', 'save'];
+export const HINTS = ['move', 'pass', 'shoot', 'defend', 'save'];
 const SHOOT_FROM = 8; // metres from the middle line
 
 // learned: { pass: bool, … }. waited: seconds the child has had the ball without a hint being followed.
@@ -26,6 +26,7 @@ export function chooseHint(state, learned, waited = 0) {
   if (!carrier || state.ball.mode !== 'held') return null;
   const near = carrier.x >= SHOOT_FROM;
   if (!learned.pass && state.passOptions?.length && !(near && !learned.shoot && waited > 5)) return 'pass';
+  if (!learned.move && !(near && waited > 5)) return 'move';
   return !learned.shoot && near ? 'shoot' : null;
 }
 
@@ -51,6 +52,7 @@ export function messageFor(ev, teams) {
     case 'miss': return m('msg.miss', 'small', 4, 1000);
     case 'block': return us ? m('msg.block', 'small', 4, 1000) : null;
     case 'steal': case 'intercept': return us ? m('msg.steal', 'small', 4, 1000) : m('msg.lost', 'small', 3, 800);
+    case 'stop': return m('msg.stop', 'small', 3, 800);
     case 'foul': return m('msg.foul', 'small', 3, 900);
     case 'kickoff': return m('msg.kickoff', 'small', 2, 1000);
     default: return null;
