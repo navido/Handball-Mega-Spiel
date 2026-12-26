@@ -4,6 +4,7 @@
 //   tuning.js    all balance numbers          ball.js    passes, shots, loose balls
 //   geometry.js  distances, 6 m area          ai.js      positions and decisions
 //   movement.js  running, jumping, facing     rules.js   phases, fouls, seven metres
+//   defence.js   defence of HOME
 //
 // `m` is the match with everything that is not public; `m.state` is public.
 import { AWAY, COURT, HOME, ROLES } from '../shared/constants.js';
@@ -13,6 +14,7 @@ import { AIM_SLOWMO, TIME, tune } from './tuning.js';
 import { fieldPlayers, goTo, movePlayers, nearest } from './movement.js';
 import { aimPoint, canCatch, commandSave, goalChance, moveBall, moveWindup, startShot, throwPass } from './ball.js';
 import { awayTackles, chaseLoose, moveAttack, moveDefence, moveKeeper, passList, thinkAway, thinkHome } from './ai.js';
+import { moveHomeDefence } from './defence.js';
 import {
   commandDefend, endHalf, lineUp, onFoul, onGoal, onSteal, resume, shotFoul, updateGoal, updateKickoff,
   updateSeven, updateSuspensions, updateTackle,
@@ -60,6 +62,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     aim: null, // { z, h } while the child aims
     aimT: 0, aimFor: null, // slow motion already used, and by which ball carrier
     out: [null, null], // the defender of each team who steps out to the ball
+    outFor: null, helper: null, marks: [], // HOME defence: whose ball, who closes the gap, who marks whom
     tackle: null, // HOME defender who steps out by command
     restart: null, // ball was out: who gets it, and when
     queued: null, // command during a pass, done after the catch
@@ -100,7 +103,8 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     m.heat = Math.max(0, m.heat - dt * 0.22);
     runQueued();
     moveAttack(m, team, dt);
-    moveDefence(m, 1 - team);
+    if (team === HOME) moveDefence(m);
+    else moveHomeDefence(m);
     moveKeeper(m, HOME);
     moveKeeper(m, AWAY);
     chaseLoose(m);
