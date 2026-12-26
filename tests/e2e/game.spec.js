@@ -422,3 +422,24 @@ test('the six seven joke on the boards comes and goes', async ({ page }) => {
   });
   expect(seen).toEqual([false, true, false]);
 });
+
+test('a frame stays inside the budget and a slow device gets no gloss, also in the next hall', async ({ page }) => {
+  await open(page);
+  await start(page);
+  await until(page, attack);
+  const r = await page.evaluate(() => {
+    const { view, state } = __game, look = () => { view.render(state, 0.05); return view.stats(); };
+    const high = look();
+    view.setQuality('low'); const low = look();
+    view.setHall('norway'); const next = look();
+    view.setQuality('high'); const again = look();
+    return { high, low, next, again };
+  });
+  expect(r.high.calls).toBeLessThanOrEqual(72);
+  expect(r.high.triangles).toBeLessThanOrEqual(140000);
+  expect(r.high.polished).toBeGreaterThan(10);
+  expect(r.low.polished).toBe(0);
+  expect(r.next.polished).toBe(0);
+  expect(r.low.calls).toBeLessThan(r.high.calls);
+  expect(r.again.polished).toBe(r.high.polished);
+});

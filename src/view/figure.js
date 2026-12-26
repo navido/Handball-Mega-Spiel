@@ -102,10 +102,25 @@ function hair(b, style, color) {
   }
 }
 
+// Painted shade in the bind pose: below the chin, under the arms, between the legs and below every hem.
+function shade(x, y, z, nx, ny) {
+  const near = (at, r) => 1 - smooth(0, r, Math.abs(y - at));
+  let k = 1 - 0.16 * Math.max(0, -ny);
+  if (y > 1.36) return k; // the head stays bright, faces must be easy to read
+  const ax = Math.abs(x), arm = ax > 0.215 && y > 0.68;
+  if (ax < 0.09 && y > 1.24) k *= 0.72; // neck
+  if (!arm && y > 0.85 && y < 1.2) k *= 1 - 0.24 * smooth(0.12, 0.2, ax); // sides of the shirt
+  if (arm && nx * x < 0) k *= 0.84; // inside of the arms
+  if (arm) k *= 1 - 0.22 * near(1.03, 0.05);
+  if (!arm && y < 0.86) k *= 1 - 0.24 * near(0.79, 0.07);
+  if (y < 0.74) { if (nx * x < 0) k *= 0.84; k *= 1 - 0.2 * near(0.49, 0.06); }
+  return k;
+}
+
 // kit: shirt, shorts, accent, socks, keeper (bool), cell
 export function makeFigure(look, kit, material) {
   const skin = look.skin || '#e0a679';
-  const b = new Builder({ skinned: true, uv: WHITE });
+  const b = new Builder({ skinned: true, uv: WHITE, gloss: true });
 
   // legs
   for (const [s, up, low] of [[-1, B.legR, B.shinR], [1, B.legL, B.shinL]]) {
@@ -118,7 +133,9 @@ export function makeFigure(look, kit, material) {
       T([[0.3, 0.03], [0.298, 0.076], [0.262, 0.076]], kit.accent);
       T([[0.262, 0.073], [0.2, 0.072], [0.12, 0.055], [0.06, 0.05]], kit.socks);
     }
+    b.shiny = 0.7;
     b.ball(0.08, { color: kit.shoes, at: [x, 0.055, 0.045], scale: [0.82, 0.68, 1.65], bone: low }, 8, 6);
+    b.shiny = 0;
     b.box(0.125, 0.025, 0.25, { color: '#ffffff', at: [x, 0.013, 0.045], bone: low });
   }
 
@@ -154,7 +171,9 @@ export function makeFigure(look, kit, material) {
   }
   b.ball(0.024, { color: skin, at: at(0, -0.032, 0.21), bone }, 6, 5);
   b.add(new THREE.TorusGeometry(0.058, 0.0125, 5, 9, Math.PI * 0.8), { color: '#8a2a2a', at: at(0, -0.055, 0.186), rot: [-0.32, 0, Math.PI * 1.1], bone });
+  b.shiny = 0.45;
   hair(b, look.hairStyle, look.hair || '#3a2414');
+  b.tint(shade);
 
   const mesh = new THREE.SkinnedMesh(b.build(), material);
   const bones = [];

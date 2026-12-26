@@ -12,15 +12,30 @@ const V = new THREE.Vector3();
 const N3 = new THREE.Matrix3();
 
 export class Builder {
-  constructor({ skinned = false, uv = null } = {}) {
+  constructor({ skinned = false, uv = null, gloss = false } = {}) {
     this.p = []; this.n = []; this.c = []; this.i = [];
     this.uv = uv ? [] : null;
     this.plainUv = uv; // [u, v] of a white texel, used by shapes without a texture
     this.si = skinned ? [] : null;
     this.sw = skinned ? [] : null;
+    this.gloss = gloss ? [] : null; // 0 = matt, 1 = shiny
+    this.shiny = 0; // gloss of the shapes added from now on
+  }
+
+  get size() { return this.p.length / 3; }
+
+  // Painted shade: multiplies the colours from vertex "from" on with shade(x, y, z, nx, ny, nz).
+  tint(shade, from = 0) {
+    const { p, n, c } = this;
+    for (let i = from * 3; i < p.length; i += 3) {
+      const k = shade(p[i], p[i + 1], p[i + 2], n[i], n[i + 1], n[i + 2]);
+      c[i] *= k; c[i + 1] *= k; c[i + 2] *= k;
+    }
+    return this;
   }
 
   _vertex(x, y, z, nx, ny, nz, col, bone, uvu, uvv) {
+    if (this.gloss) this.gloss.push(this.shiny);
     this.p.push(x, y, z); this.n.push(nx, ny, nz); this.c.push(col.r, col.g, col.b);
     if (this.uv) this.uv.push(uvu === undefined ? this.plainUv[0] : uvu, uvv === undefined ? this.plainUv[1] : uvv);
     if (this.si) {
@@ -111,6 +126,7 @@ export class Builder {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     if (this.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    if (this.gloss) g.setAttribute('gloss', new THREE.Float32BufferAttribute(this.gloss, 1));
     if (this.si) {
       g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.si, 4));
       g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.sw, 4));

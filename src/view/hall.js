@@ -5,6 +5,8 @@ import { Builder, canvasTexture, linear, num } from './geo.js';
 import { inkOn } from '../shared/color.js';
 import { drawCrest } from '../shared/crest.js';
 import { t } from '../shared/i18n.js';
+import { AREA_LIGHT } from './light.js';
+import { polishFloor } from './polish.js';
 import { createJoke } from './joke.js';
 
 const L = COURT.halfLength, W = COURT.halfWidth, G = GOAL.halfWidth;
@@ -55,38 +57,61 @@ function buildFloor(scene, look) {
   for (let i = 0; i < P.count; i++) { uv[i * 2] = P.getX(i) / 6; uv[i * 2 + 1] = P.getZ(i) / 3; }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   // light wooden boards, multiplied with the colours
-  const boards = canvasTexture(256, 256, (c, tw, th) => {
+  const boards = canvasTexture(512, 512, (c, tw, th) => {
     c.fillStyle = '#fff'; c.fillRect(0, 0, tw, th);
-    const rows = 8, h = th / rows;
+    const rows = 14, h = th / rows, rnd = random(11);
     for (let r = 0; r < rows; r++) {
-      for (let q = 0; q < 2; q++) {
-        const v = 236 + ((r * 7 + q * 5) % 6) * 3.6;
-        c.fillStyle = `rgb(${v},${v - 1},${v - 4})`; c.fillRect((q * 0.5 + (r % 2) * 0.25) * tw, r * h, tw / 2, h);
+      const start = rnd() * tw, cut = (0.35 + rnd() * 0.3) * tw;
+      for (const [x, w] of [[start, cut], [start + cut, tw - cut]]) for (const o of [-tw, 0]) { // twice: the picture repeats
+        const v = 238 + ((r * 5 + (x === start ? 0 : 3)) % 7) * 2.6;
+        c.fillStyle = `rgb(${v},${v - 2},${v - 6})`; c.fillRect(x + o, r * h, w, h);
+        c.fillStyle = 'rgba(90,60,30,.22)'; c.fillRect(x + o, r * h, 1.5, h);
       }
-      c.fillStyle = 'rgba(90,60,30,.16)'; c.fillRect(0, r * h, tw, 1);
+      for (let i = 0; i < 9; i++) { // grain
+        const x = rnd() * tw, w = (0.1 + rnd() * 0.3) * tw, y = (r + 0.1 + rnd() * 0.8) * h;
+        c.fillStyle = `rgba(110,70,30,${0.04 + rnd() * 0.07})`; for (const o of [-tw, 0]) c.fillRect(x + o, y, w, 1 + rnd() * 1.5);
+      }
+      c.fillStyle = 'rgba(90,60,30,.2)'; c.fillRect(0, r * h, tw, 1.5);
     }
   });
+  boards.anisotropy = 8;
   boards.wrapS = boards.wrapT = THREE.RepeatWrapping;
   // Drawn first and without depth: nothing is ever below the floor, and marks on it cannot flicker.
-  const mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, map: boards, depthWrite: false, depthTest: false }));
+  const mesh = new THREE.Mesh(g, polishFloor(new THREE.MeshLambertMaterial({ vertexColors: true, map: boards, depthWrite: false, depthTest: false })));
   mesh.renderOrder = -10; mesh.receiveShadow = true; mesh.frustumCulled = false;
   scene.add(mesh);
 }
 
-const ROWS = 6;
-// Rows of the stands: { x, y, z, face } for every seat
-function seats() {
-  const out = [];
-  let r = 7;
-  const rnd = () => { r = (r * 16807) % 2147483647; return r / 2147483647; };
+const random = (r) => () => { r = (r * 16807) % 2147483647; return r / 2147483647; };
+
+const ROWS = 6, RISE = 0.62, DEEP = 1.05;
+const rowTop = (row) => 0.75 + row * RISE;
+// Stairs instead of seats: index of the place in a row behind the goal and at the sides
+const STAIRS = { goal: [8, 21], side: [6, 18, 31] };
+// All places of the stands: free(x, y, z, face)
+function places(free) {
   for (let row = 0; row < ROWS; row++) {
-    const y = 0.75 + row * 0.62;
-    for (let i = 0; i < 30; i++) if (rnd() < 0.9) out.push([L + 5.6 + row * 1.05, y, -14.5 + i + rnd() * 0.25, -Math.PI / 2, rnd()]);
-    for (const s of [-1, 1]) for (let i = 0; i < 38; i++) {
-      if (rnd() < 0.86) out.push([-14.5 + i * 1 + rnd() * 0.25, y, s * (W + 5.6 + row * 1.05), s < 0 ? 0 : Math.PI, rnd()]);
-    }
+    const y = rowTop(row), o = 5.6 + row * DEEP;
+    for (let i = 0; i < 30; i++) if (!STAIRS.goal.includes(i)) free(L + o, y, -14.4 + i, -Math.PI / 2);
+    for (const s of [-1, 1]) for (let i = 0; i < 38; i++) if (!STAIRS.side.includes(i)) free(-14.4 + i, y, s * (W + o), s < 0 ? 0 : Math.PI);
   }
+}
+// Spectators: [x, y, z, face, random number]
+function seats() {
+  const out = [], rnd = random(7);
+  places((x, y, z, face) => {
+    const taken = rnd() < 0.88, shift = (rnd() - 0.5) * 0.2, side = Math.abs(face) < 1 || face > 3;
+    if (taken) out.push([x + (side ? shift : 0), y, z + (side ? 0 : shift), face, rnd()]);
+  });
   return out;
+}
+
+// Light from above on a picture for the boards: bright upper edge, darker towards the floor.
+function shadeBoards(g, w, h) {
+  const r = g.createLinearGradient(0, 0, 0, h);
+  r.addColorStop(0, 'rgba(255,255,255,.22)'); r.addColorStop(0.3, 'rgba(255,255,255,0)'); r.addColorStop(0.6, 'rgba(10,16,40,0)'); r.addColorStop(1, 'rgba(10,16,40,.34)');
+  g.fillStyle = r; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(0, 0, w, 4);
 }
 
 // Boards with invented slogans and both teams.
@@ -103,6 +128,7 @@ function makeBoards(teams, look) {
         else { g.beginPath(); g.arc((i + q) * w / 4, h / 2, 13, 0, 7); g.fill(); }
       }
     });
+    shadeBoards(g, w, h);
   });
   tex.wrapS = THREE.RepeatWrapping;
   return tex;
@@ -121,6 +147,7 @@ function makeJokeBoards(picture) {
       font(78);
       [0.14, 0.32, 0.68, 0.86].forEach((q, n) => g.fillText(n % 2 ? '7' : '6', (i + q) * w / 4, h / 2 + 4 + (n % 2 === picture ? -12 : 12)));
     });
+    shadeBoards(g, w, h);
   });
   tex.wrapS = THREE.RepeatWrapping;
   return tex;
@@ -128,19 +155,46 @@ function makeJokeBoards(picture) {
 
 function buildStands(scene, teams, look) {
   const b = new Builder();
-  const step = look.steps;
+  const step = look.steps, stairs = '#' + new THREE.Color(step[0]).lerp(new THREE.Color('#ffffff'), 0.28).getHexString();
+  // Painted shade: dark where a step meets the next one. from = height where the visible part of the step starts
+  const block = (sx, sz, x, z, low, top, color, back) => {
+    const k = b.size;
+    b.box(sx, top - low, sz, { color, at: [x, (low + top) / 2, z] });
+    b.tint((px, py, pz, nx, ny) => (ny > 0.5 ? (back(px, pz) ? 0.7 : 1.3) : py < top - 0.01 ? 0.6 : 1.05), k);
+  };
   for (let row = 0; row < ROWS; row++) {
-    const h = 0.75 + row * 0.62, o = row * 1.05, c = step[row % 2];
-    b.box(1.05, h, 32, { color: c, at: [L + 5.7 + o, h / 2, 0] });
-    for (const s of [-1, 1]) b.box(41, h, 1.05, { color: c, at: [4.5, h / 2, s * (W + 5.7 + o)] });
+    const h = rowTop(row), o = 5.7 + row * DEEP, c = step[row % 2], low = Math.max(0, h - RISE);
+    const behindGoal = (x) => x > L + o, behindSide = (x, z) => Math.abs(z) > W + o;
+    if (low) b.box(DEEP, low, 32, { color: step[1], at: [L + o, low / 2, 0] });
+    block(DEEP, 32, L + o, 0, low, h, c, behindGoal);
+    for (const i of STAIRS.goal) block(DEEP / 2, 0.8, L + o + DEEP / 4, -14.4 + i, h, h + RISE / 2, stairs, behindGoal);
+    for (const s of [-1, 1]) {
+      if (low) b.box(41, low, DEEP, { color: step[1], at: [4.5, low / 2, s * (W + o)] });
+      block(41, DEEP, 4.5, s * (W + o), low, h, c, behindSide);
+      for (const i of STAIRS.side) block(0.8, DEEP / 2, -14.4 + i, s * (W + o + DEEP / 4), h, h + RISE / 2, stairs, behindSide);
+    }
   }
-  // walls and roof
+  // rail in front of the first row, open at the stairs
+  const rail = (from, to, at) => { // at(q, y, length): place and size of a bar around q
+    const y = rowTop(0), long = to - from;
+    for (const q of [0.34, 0.56]) at((from + to) / 2, y + q, long, 0.045);
+    const n = Math.max(1, Math.round(long / 2.6));
+    for (let i = 0; i <= n; i++) at(from + long * i / n, y + 0.28, 0.05, 0.56);
+  };
+  const gaps = (list, n) => [-0.6, ...list.flatMap((i) => [i - 0.5, i + 0.5]), n - 0.4].map((i) => i - 14.4);
+  const pairs = (g, draw) => { for (let i = 0; i < g.length; i += 2) draw(g[i], g[i + 1]); };
+  const metal = '#b9c6d8';
+  pairs(gaps(STAIRS.goal, 30), (from, to) => rail(from, to, (q, y, long, h) => b.box(0.045, h, long, { color: metal, at: [L + 5.24, y, q] })));
+  for (const s of [-1, 1]) pairs(gaps(STAIRS.side, 38), (from, to) => rail(from, to, (q, y, long, h) => b.box(long, h, 0.045, { color: metal, at: [q, y, s * (W + 5.24)] })));
+  // walls and roof, the walls get darker towards the floor
+  const walls = b.size;
   b.box(0.4, 13, 60, { color: look.wall, at: [L + 14, 6.5, 0] });
   b.box(0.45, 1.2, 60, { color: look.band, at: [L + 13.95, 7.2, 0] });
   for (const s of [-1, 1]) {
     b.box(90, 13, 0.4, { color: look.side, at: [0, 6.5, s * (W + 14)] });
     b.box(90, 1.2, 0.45, { color: look.band, at: [0, 7.2, s * (W + 13.95)] });
   }
+  b.tint((x, y) => 0.68 + 0.32 * Math.min(1, y / 7), walls);
   // pictures of the country on the three walls, above the band
   const mural = canvasTexture(1024, 256, (g, w, h) => { g.fillStyle = look.wall; g.fillRect(0, 0, w, h); look.mural(g, w, h); });
   mural.wrapS = THREE.RepeatWrapping;
@@ -169,7 +223,8 @@ function buildStands(scene, teams, look) {
   scene.add(mesh, top);
 
   const lamps = new Builder();
-  for (let x = -24; x <= 27; x += 7.5) for (const z of [-9, -3, 3, 9]) lamps.box(3, 0.12, 0.7, { color: '#ffffff', at: [x, 11.85, z] });
+  const at = AREA_LIGHT.lamps;
+  for (let i = 0; i < at.nx; i++) for (let k = 0; k < at.nz; k++) lamps.box(3, 0.12, 0.7, { color: '#ffffff', at: [at.x0 + i * at.dx, at.y, at.z0 + k * at.dz] });
   const lm = new THREE.Mesh(lamps.build(), new THREE.MeshBasicMaterial({ color: '#fffbe8' }));
   lm.frustumCulled = false;
   top.add(lm);
@@ -206,6 +261,20 @@ function buildStands(scene, teams, look) {
   return { top, setTeams, update, endJoke, joking: () => !!funny };
 }
 
+// One seat for every place, also below the spectators.
+function buildSeats(scene, look) {
+  const b = new Builder();
+  b.box(0.62, 0.36, 0.06, { at: [0, 0.4, -0.3] });
+  b.add(new THREE.PlaneGeometry(0.62, 0.42), { at: [0, 0.23, -0.08], rot: [-Math.PI / 2, 0, 0] });
+  b.tint((x, y) => (y > 0.5 ? 1.1 : 0.7));
+  const seat = '#' + new THREE.Color(look.out).lerp(new THREE.Color(look.steps[0]), 0.35).getHexString();
+  const list = [], o = new THREE.Object3D();
+  places((x, y, z, face) => { o.position.set(x, y, z); o.rotation.y = face; o.updateMatrix(); list.push(o.matrix.clone()); });
+  const m = new THREE.InstancedMesh(b.build(), new THREE.MeshLambertMaterial({ vertexColors: true, color: linear(seat) }), list.length);
+  list.forEach((q, i) => m.setMatrixAt(i, q));
+  m.frustumCulled = false; scene.add(m);
+}
+
 function buildCrowd(scene, teams) {
   const uniforms = { uTime: { value: 0 }, uCheer: { value: 0 } };
   const list = seats();
@@ -233,6 +302,7 @@ function buildCrowd(scene, teams) {
   const head = new Builder();
   head.ball(0.19, { at: [0, 0.82, 0] }, 6, 4);
   head.add(new THREE.SphereGeometry(0.235, 6, 2, 0, Math.PI * 2, 0, Math.PI * 0.5), { at: [0, 0.86, -0.035], rot: [-0.4, 0, 0], color: '#5a4030' });
+  body.tint((x, y) => 0.7 + 0.38 * Math.min(1, y / 0.6)); // darker towards the seat
   const bodies = make(body.build()), heads = make(head.build());
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), S = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3();
   const skins = ['#f3c9a5', '#8d5a3b', '#e0a679', '#c68a5e', '#f7d7bd'].map((c) => linear(c).multiplyScalar(0.75));
@@ -319,6 +389,7 @@ export function buildHall(parent, teams, look) {
   const scene = new THREE.Group(); parent.add(scene);
   buildFloor(scene, look);
   const stands = buildStands(scene, teams, look), roof = stands.top;
+  buildSeats(scene, look);
   const crowd = buildCrowd(scene, teams);
   const netTexture = canvasTexture(128, 128, (g, w) => {
     g.clearRect(0, 0, w, w); g.strokeStyle = '#ffffff'; g.lineWidth = 4;
