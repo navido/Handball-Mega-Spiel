@@ -3,22 +3,12 @@ import * as THREE from 'three';
 import { Builder, linear } from './geo.js';
 import { loft, post, quad } from './shapes.js';
 import { PLACES } from './places.js';
+import { MOODS } from './moods.js';
+import { ground, painted, skyMaterial } from './paint.js';
+import { createBeams, createWeather } from './weather.js';
+import { MIRROR } from './post.js';
 
 const L = 20, W = 10, ROWS = 6; // court and stands, see hall.js
-
-function sky([top, low]) {
-  const b = new Builder(), a = linear(top), h = linear(low), mix = (f) => h.clone().lerp(a, f);
-  const R = 800, steps = [[-0.5, 0], [0, 0], [0.09, 0.12], [0.22, 0.45], [0.5, 0.85], [1.2, 1], [Math.PI / 2, 1]];
-  for (let i = 0; i < steps.length - 1; i++) {
-    const [e0, f0] = steps[i], [e1, f1] = steps[i + 1], n = 20;
-    for (let s = 0; s < n; s++) {
-      const k = b.p.length / 3;
-      for (const [e, f, q] of [[e0, f0, s], [e0, f0, s + 1], [e1, f1, s + 1], [e1, f1, s]]) { const t = q / n * Math.PI * 2; b._vertex(Math.cos(t) * Math.cos(e) * R, Math.sin(e) * R, Math.sin(t) * Math.cos(e) * R, 0, 1, 0, mix(f)); }
-      b.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
-    }
-  }
-  return b;
-}
 
 // The fourth side of the stands. During a match the camera is there, so it exists only for the flight.
 function backStand(b, look) {
@@ -37,7 +27,7 @@ function backStand(b, look) {
 }
 
 export function buildOutside(parent, teams, look, id) {
-  const place = PLACES[id], root = new THREE.Group(), shell = new THREE.Group();
+  const place = PLACES[id], mood = MOODS[id], root = new THREE.Group(), shell = new THREE.Group();
   root.scale.z = place.flip ? -1 : 1;
   parent.add(root); root.add(shell);
   const p = Object.fromEntries(['ground', 'land', 'glow', 'shell', 'lamp', 'glass', 'air'].map((k) => [k, new Builder()]));
@@ -45,19 +35,23 @@ export function buildOutside(parent, teams, look, id) {
   if (place.open || place.glass) backStand(p.shell, look);
   const add = (group, builder, material, order = 0) => {
     if (!builder.i.length) return;
-    const m = new THREE.Mesh(builder.build(), material); m.renderOrder = order; m.frustumCulled = false; group.add(m);
+    const m = new THREE.Mesh(builder.build(), material); m.renderOrder = order; m.frustumCulled = false; group.add(m); return m;
   };
   const { DoubleSide } = THREE, flat = (o) => new THREE.MeshBasicMaterial({ vertexColors: true, side: DoubleSide, ...o });
-  const lit = () => new THREE.MeshLambertMaterial({ vertexColors: true, side: DoubleSide, color: linear(place.tint || '#e2e2e2') });
+  const lit = () => painted(new THREE.MeshLambertMaterial({ vertexColors: true, side: DoubleSide }));
+  const solid = (group, b) => { const m = add(group, b, lit()); if (m) m.castShadow = m.receiveShadow = true; };
   const behind = { depthTest: false, depthWrite: false }; // painted before everything else, like the floor of the court
-  add(root, sky(place.sky), flat(behind), -20);
-  add(root, p.ground, flat(behind), -15);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(850, 24, 12), skyMaterial(mood)); sky.renderOrder = -20; sky.frustumCulled = false; sky.layers.enable(MIRROR); root.add(sky);
+  add(root, p.ground, ground(flat({ ...behind, color: linear(mood.night ? '#8f98d8' : '#ffffff') })), -15);
+  // long shadows of the building and the trees on the painted ground
+  const shade = new THREE.Mesh(new THREE.PlaneGeometry(280, 280), new THREE.ShadowMaterial({ color: linear(mood.shade), opacity: 0.55, ...behind }));
+  shade.rotation.x = -Math.PI / 2; shade.renderOrder = -14; shade.receiveShadow = true; shade.material.transparent = false; shade.material.blending = THREE.CustomBlending; shell.add(shade);
   // The court has no depth. This invisible plate hides what lies below it, such as the streets under a roof.
   const plate = new Builder(); loft(plate, [[-0.06, 48.5, 36.5], [-0.06, 0, 0]], { e: 8, seg: 48 });
   add(root, plate, flat({ colorWrite: false }), -9);
-  add(root, p.land, lit()); add(root, p.glow, flat());
+  solid(root, p.land); add(root, p.glow, flat());
   add(root, p.air, flat({ transparent: true, opacity: 0.38, depthWrite: false }));
-  add(shell, p.shell, lit()); add(shell, p.lamp, flat());
+  solid(shell, p.shell); add(shell, p.lamp, flat());
   add(shell, p.glass, flat({ transparent: true, opacity: 0.26, depthWrite: false }), 7);
   // flags in the colours of both teams along the way to the entrance
   const poles = new Builder();
@@ -69,12 +63,21 @@ export function buildOutside(parent, teams, look, id) {
     }
     const m = new THREE.Mesh(b.build(), flat()); m.frustumCulled = false; if (id !== 'usa') shell.add(m); return m;
   });
-  if (id !== 'usa') add(shell, poles, lit());
+  if (id !== 'usa') solid(shell, poles);
+  // the air: weather in the open, dust in the light of the lamps under a roof
+  const weather = createWeather(parent, mood.weather), motes = place.open ? null : createWeather(parent, 'motes');
+  const spots = place.open ? [[33, -28], [33, 28]].map(([x, z]) => [[x, 20, z], [x * 0.25, 0, z * 0.1], 1.6, 9]) : [-15, 0, 15, 27].flatMap((x) => [[[x, 12.4, -9], [x - 2, 0, -5], 0.7, 4.2], [[x, 12.4, 9], [x - 2, 0, 5], 0.7, 4.2]]);
+  const beams = createBeams(parent, spots, place.open ? '#fff0c8' : '#ffe2b0', place.open ? 0.16 : 0.13);
   const setTeams = (list) => flags.forEach((m, i) => m.material.color.copy(linear(list[i].colors.shirt)));
   setTeams(teams);
   return {
-    open: !!place.open, glass: !!place.glass, flip: !!place.flip, setTeams,
+    shell, open: !!place.open, mood, glass: !!place.glass, flip: !!place.flip, setTeams,
     // from outside everything is there. Inside, only an open stadium and a glass roof show the land
-    show(outside) { shell.visible = outside; root.visible = outside || !!place.open || !!place.glass; },
+    show(outside) {
+      shell.visible = outside; root.visible = outside || !!place.open || !!place.glass;
+      weather.mesh.visible = outside || !!place.open; weather.strength(outside ? 1 : 0.5, outside ? 60 : 34);
+      if (motes) motes.mesh.visible = !outside;
+      beams.visible = !outside || !!place.open;
+    },
   };
 }

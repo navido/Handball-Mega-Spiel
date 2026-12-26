@@ -11,6 +11,8 @@ import { buildHall } from './hall.js';
 import { HALLS } from './halls.js';
 import { createRig } from './camera.js';
 import { INTRO } from '../shared/intro.js';
+import { glossy, time } from './paint.js';
+import { MIRROR, createMirror, createPost } from './post.js';
 import { createMarkers } from './markers.js';
 import { BALL_SIZE, createBall, createConfetti, createShadows } from './effects.js';
 
@@ -57,13 +59,15 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   renderer.info.autoReset = false;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#2f3f60').convertSRGBToLinear();
-  scene.add(new THREE.HemisphereLight('#ffffff', '#c79f7a', 0.78));
+  const fill = new THREE.HemisphereLight('#ffffff', '#c79f7a', 0.78); scene.add(fill);
   const sun = new THREE.DirectionalLight('#fff4dd', 0.62);
   sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.002; sun.shadow.normalBias = 0.02;
   Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 2, far: 50 });
   scene.add(sun, sun.target);
 
-  let hall = buildHall(scene, T, HALLS[hallId], hallId);
+  for (const l of [fill, sun]) l.layers.enable(MIRROR);
+  const post = createPost(renderer), mirror = createMirror(renderer), NEUTRAL = new THREE.Color('#fff4dd'), size = new THREE.Vector2();
+  let hall = buildHall(scene, T, HALLS[hallId], hallId, mirror.uniforms), lit = '';
   const makeKits = () => Array.from({ length: 14 }, (_, i) => {
     const t = T[i < 7 ? 0 : 1];
     return { ...kitOf(t, i % 7), cell: i, nr: (t.players[i % 7] || {}).nr || i + 1 };
@@ -73,12 +77,12 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   const shapeKey = (kit, look) => JSON.stringify([look, kit.shirt, kit.accent, kit.shorts, kit.socks]);
   const kits = makeKits();
   let shirtKey = JSON.stringify(kits);
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true, map: makeShirtTexture(kits), skinning: true });
+  const material = glossy(new THREE.MeshLambertMaterial({ vertexColors: true, map: makeShirtTexture(kits), skinning: true }));
   const stoolGeometry = new Builder().box(0.42, 0.34, 0.38, { color: '#d9a066', at: [0, 0.17, -0.06] }).build(), stoolMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
   const figures = kits.map((kit, i) => {
     const f = makeFigure(lookOf(i), kit, material);
     const stool = new THREE.Mesh(stoolGeometry, stoolMaterial); stool.visible = false; f.mesh.add(stool);
-    scene.add(f.mesh);
+    f.mesh.layers.enable(MIRROR); scene.add(f.mesh);
     return { ...f, key: shapeKey(kit, lookOf(i)), stool, motion: newMotion(), x: 0, y: 0, z: 0, face: 0, vx: 0, vz: 0, ready: false, shown: false, sitting: false };
   });
   const shadows = createShadows(scene, 14), ball = createBall(scene), markers = createMarkers(scene), confetti = createConfetti(scene);
@@ -164,7 +168,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
       const n = makeFigure(lookOf(i), next[i], material);
       f.mesh.remove(f.stool); scene.remove(f.mesh); f.mesh.geometry.dispose(); f.mesh.skeleton.dispose();
       Object.assign(f, n, { key: k });
-      f.mesh.add(f.stool); scene.add(f.mesh);
+      f.mesh.add(f.stool); f.mesh.layers.enable(MIRROR); scene.add(f.mesh);
     });
   }
 
@@ -177,12 +181,35 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     return editorView;
   }
 
+  // Outside: the sun of the country with one large shadow picture. Inside: light from above that follows the play.
+  const glow = { sun: new THREE.Color(), sky: new THREE.Color(), earth: new THREE.Color(), power: 1, fill: 1 };
+  function setLight(aerial, dt) {
+    const key = `${hallId} ${aerial}`, m = hall.mood, s = hall.flip ? -1 : 1, c = sun.shadow.camera, open = aerial || hall.open;
+    let k = 1 - Math.exp(-dt * 2.6);
+    if (key !== lit) {
+      if (!(hall.open && !aerial && lit === `${hallId} true`)) k = 1; // soft only when the camera dives into an open stadium
+      lit = key;
+      glow.sun.set(m.light).lerp(NEUTRAL, aerial ? 0 : 0.45); glow.power = aerial ? m.power : hall.open ? 0.95 : 0.78;
+      glow.sky.set(m.sky).lerp(NEUTRAL, aerial ? 0 : 0.6); glow.earth.set(open ? m.earth : '#c79f7a'); glow.fill = aerial ? m.fill : 0.72;
+      const r = aerial ? 105 : 15; Object.assign(c, { left: -r, right: r, top: r, bottom: -r, near: 2, far: aerial ? 420 : 50 }); c.updateProjectionMatrix();
+      sun.shadow.normalBias = aerial ? 0.25 : 0.02;
+      sun.shadow.mapSize.setScalar(aerial ? 2048 : 1024); sun.shadow.map?.dispose(); sun.shadow.map = null;
+      if (aerial) { sun.position.set(m.sun[0], m.sun[1], m.sun[2] * s).normalize().multiplyScalar(200); sun.target.position.set(0, 0, 0); }
+      renderer.shadowMap.autoUpdate = !aerial; renderer.shadowMap.needsUpdate = true;
+      post.mood(m, aerial, hall.open);
+    }
+    sun.color.lerp(glow.sun, k); fill.color.lerp(glow.sky, k); fill.groundColor.lerp(glow.earth, k);
+    sun.intensity += (glow.power - sun.intensity) * k; fill.intensity += (glow.fill - fill.intensity) * k;
+    post.blend(k);
+  }
+
   function applyQuality() {
-    const high = quality === 'high';
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, high ? 2 : 1.25));
+    const high = quality !== 'low';
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, { high: 2, medium: 1.5, low: 1.25 }[quality]));
+    lit = ''; mirror.uniforms.uGloss.value = quality === 'high' ? 1 : 0; if (quality === 'low') post.free();
     renderer.shadowMap.enabled = high; sun.castShadow = high; shadows.strength(high ? 0.3 : 0.55);
     scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
-    if (W) renderer.setSize(W, H, true);
+    if (W) view.resize(W, H);
   }
 
   const view = {
@@ -194,12 +221,15 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
       placeBall(s, dt);
       rig.update(s === fallback || s === editorView ? null : s, dt);
       markers.update(mode === 'match' && s !== fallback ? s : null, where, dt);
-      hall.update(dt, s.phase === 'goal' || s.phase === 'end' ? 0.8 : mode !== 'match' ? 0.3 : s.shot || s.phase === 'seven' ? 0.35 : 0.08, rig.cam.position.y, mode === 'intro' && rig.outside);
+      const aerial = mode === 'intro' && rig.outside;
+      time.value = (time.value + dt) % 3600;
+      setLight(aerial, dt);
+      hall.update(dt, s.phase === 'goal' || s.phase === 'end' ? 0.8 : mode !== 'match' ? 0.3 : s.shot || s.phase === 'seven' ? 0.35 : 0.08, rig.cam.position.y, aerial);
       confetti.update(dt);
-      const lx = Math.round(rig.focus.x / 2) * 2;
-      sun.target.position.set(lx, 0, 0); sun.position.set(lx - 7, 22, -6);
+      if (!aerial) { const lx = Math.round(rig.focus.x / 2) * 2; sun.target.position.set(lx, 0, 0); sun.position.set(lx - 7, 22, -6); }
       renderer.info.reset();
-      renderer.render(scene, rig.cam);
+      if (quality === 'high' && !aerial) mirror.render(scene, rig.cam);
+      if (quality !== 'low' && post.able) post.render(scene, rig.cam, size.x, size.y); else renderer.render(scene, rig.cam);
     },
 
     event(ev) {
@@ -225,8 +255,8 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
 
     resize(width, height) {
       W = Math.max(1, Math.round(num(width, 844))); H = Math.max(1, Math.round(num(height, 390)));
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'high' ? 2 : 1.25));
-      renderer.setSize(W, H, true); rig.resize(W, H);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, { high: 2, medium: 1.5, low: 1.25 }[quality]));
+      renderer.setSize(W, H, true); renderer.getDrawingBufferSize(size); mirror.resize(size.x, size.y); rig.resize(W, H);
     },
 
     project(x, y, z) {
@@ -258,9 +288,9 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     setMode(m) { mode = m === 'menu' || m === 'team' || m === 'intro' ? m : 'match'; rig.setMode(mode); },
     intro() { return { t: rig.introT, open: hall.open, done: rig.introT >= (rig.calm ? INTRO.calm : INTRO.seconds) }; },
     showPlayer(index) { shownPlayer = Number.isInteger(index) && index >= 0 && index < 7 ? index : null; rig.closeUp(shownPlayer !== null); },
-    setHall(id) { if (id !== hallId && HALLS[id]) { hallId = id; hall.dispose(); hall = buildHall(scene, T, HALLS[id], id); rig.setPlace(hall); } },
+    setHall(id) { if (id !== hallId && HALLS[id]) { hallId = id; hall.dispose(); hall = buildHall(scene, T, HALLS[id], id, mirror.uniforms); rig.setPlace(hall); } },
     setTeams(list) { T = readTeams(list); dress(); hall.setTeams(T); },
-    setQuality(q) { const n = q === 'low' ? 'low' : 'high'; if (n !== quality) { quality = n; applyQuality(); } },
+    setQuality(q) { const n = q === 'low' || q === 'medium' ? q : 'high'; if (n !== quality) { quality = n; applyQuality(); } },
     stats() { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, joke: hall.joking() }; },
   };
   applyQuality();

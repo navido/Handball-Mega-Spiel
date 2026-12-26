@@ -1,6 +1,8 @@
 // Walls and roof of a closed hall, seen from the inside. Each kind of roof has its own beams, pillars and lamps.
 import * as THREE from 'three';
 import { Builder, canvasTexture } from './geo.js';
+import { painted } from './paint.js';
+import { MIRROR } from './post.js';
 import { beam, field, loft } from './shapes.js';
 
 const X = 34, Z = 24, H = 13; // inner side of the far wall, of the side walls, height
@@ -59,8 +61,8 @@ function pillars(b, color, w) {
 
 export function buildRoom(parent, look, glass) {
   const all = new THREE.Group(), roof = new THREE.Group(); parent.add(all); all.add(roof);
-  const lit = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const add = (group, b, material, order = 0) => { const m = new THREE.Mesh(b.build(), material); m.frustumCulled = false; m.renderOrder = order; group.add(m); };
+  const lit = painted(new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const add = (group, b, material, order = 0) => { const m = new THREE.Mesh(b.build(), material); m.frustumCulled = false; m.renderOrder = order; m.layers.enable(MIRROR); group.add(m); };
   const under = new Builder(); field(under, -48, -30, 40, 30, '#3a4a66');
   add(all, under, new THREE.MeshBasicMaterial({ vertexColors: true, depthTest: false, depthWrite: false }), -11);
   const walls = new Builder();
@@ -74,7 +76,7 @@ export function buildRoom(parent, look, glass) {
   for (const [x, z, turn, width] of [[X - 0.3, 0, -PI / 2, 48], [10, -Z + 0.3, 0, 48], [10, Z - 0.3, PI, 48]]) {
     const geometry = new THREE.PlaneGeometry(width, 5.9), uv = geometry.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * width / 23.6);
-    const m = new THREE.Mesh(geometry, picture); m.position.set(x, 10.75, z); m.rotation.y = turn; all.add(m);
+    const m = new THREE.Mesh(geometry, picture); m.position.set(x, 10.75, z); m.rotation.y = turn; m.layers.enable(MIRROR); all.add(m);
   }
   // hidden when the camera is higher, which happens on an iPad
   const beams = new Builder(), lamps = new Builder();

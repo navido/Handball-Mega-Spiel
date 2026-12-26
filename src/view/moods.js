@@ -1,0 +1,13 @@
+// Light, sky, mist and weather of every country. sun: direction to the sun in the space of places.js (before flip).
+// mist: [colour, density, height in metres, haze with distance]. weather: see weather.js. grade: tint of shadows and lights.
+export const MOODS = {
+  germany: { top: '#2c5f93', low: '#f3c9a0', cloud: '#fff0dc', clouds: 0.62, sun: [-0.75, 0.5, 0.35], light: '#ffd9a8', power: 1.05, sky: '#a9c8ee', earth: '#8a7a80', fill: 0.62, mist: ['#e6d3cb', 0.012, 7, 0.0011], weather: 'rain', shade: '#28406e', warm: '#ffe2b8' },
+  australia: { top: '#2a6fc0', low: '#ffc27a', cloud: '#fff1d8', clouds: 0.3, sun: [0.65, 0.36, 0.6], light: '#ffcf8a', power: 1.15, sky: '#9cc4f2', earth: '#c0603c', fill: 0.58, mist: ['#ffb070', 0.008, 6, 0.0012], weather: 'dust', shade: '#5a2a5c', warm: '#ffdca0' },
+  usa: { top: '#1b1c58', low: '#ff7f6a', cloud: '#c86a9a', clouds: 0.55, sun: [0.5, 0.42, 0.72], light: '#ff9f86', power: 0.8, sky: '#8f9cf0', earth: '#5a4a8c', fill: 0.72, mist: ['#b25a92', 0.03, 26, 0.0011], base: -95, weather: 'rain', shade: '#1c1c5e', warm: '#ffc4a8', night: 0.55 },
+  japan: { top: '#5a8fd8', low: '#ffd0dc', cloud: '#ffffff', clouds: 0.45, sun: [-0.6, 0.5, 0.55], light: '#ffdcc4', power: 1.05, sky: '#c4d4ff', earth: '#b08a9c', fill: 0.62, mist: ['#ffe0ea', 0.014, 5, 0.0013], weather: 'petals', shade: '#4a3a7c', warm: '#fff0dc' },
+  brazil: { top: '#0f74d6', low: '#b8f0f2', cloud: '#ffffff', clouds: 0.38, sun: [-0.55, 0.72, 0.5], light: '#fff0c4', power: 1.15, sky: '#a8dcff', earth: '#5a9c6c', fill: 0.58, mist: ['#d8fbf4', 0.005, 8, 0.0009], weather: 'confetti', shade: '#0f4a6c', warm: '#fff4cc' },
+  egypt: { top: '#3f7fc0', low: '#ffb35c', cloud: '#ffe0b0', clouds: 0.25, sun: [0.8, 0.33, 0.45], light: '#ffc274', power: 1.25, sky: '#b0c0e8', earth: '#b87a48', fill: 0.68, mist: ['#ffc27a', 0.014, 7, 0.0016], weather: 'sand', shade: '#5c2f5a', warm: '#ffe0a0' },
+  norway: { top: '#070c30', low: '#3f69b4', cloud: '#5f86c8', clouds: 0.2, sun: [-0.5, 0.6, 0.6], light: '#b8ccff', power: 0.8, sky: '#7f9cf0', earth: '#5a6ca8', fill: 0.62, mist: ['#a8c4f4', 0.015, 6, 0.001], weather: 'snow', shade: '#101c58', warm: '#e0ecff', night: 1 },
+  france: { top: '#5460c4', low: '#ffb09a', cloud: '#ffd4d0', clouds: 0.5, sun: [0.7, 0.36, 0.55], light: '#ffc49a', power: 1.05, sky: '#c0b8ff', earth: '#9c7a90', fill: 0.62, mist: ['#ffc8c4', 0.01, 5, 0.0012], weather: 'leaves', shade: '#43307c', warm: '#ffe4c8' },
+  denmark: { top: '#3a5f8c', low: '#d8dce0', cloud: '#f4f4f0', clouds: 0.72, sun: [-0.62, 0.5, 0.6], light: '#fff0d4', power: 1, sky: '#b8d0ec', earth: '#7a8a70', fill: 0.64, mist: ['#e4ecf2', 0.022, 6, 0.0018], weather: 'rain', shade: '#24466c', warm: '#fff0d8' },
+};

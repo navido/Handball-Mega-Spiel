@@ -35,7 +35,7 @@ A ready team is `{ id, name, short, pattern, crest, colors: { shirt, shorts, acc
 
 ## World trip: `src/shared/world.js`
 
-`COUNTRIES` is the route: `{ id, team, level, style, rewards: { symbols, patterns } }`. Texts are `country.<id>` and `style.<style>`, halls are in `src/view/halls.js`.
+`COUNTRIES` is the route: `{ id, team, level, style, rewards: { symbols, patterns } }`. Texts are `country.<id>` and `style.<style>`, names of the stadiums are `hall.<id>`. The stadiums are in `src/view/`, see View.
 Progress is `{ stars: { id: 1..3 }, losses: { id: n } }`. `main.js` stores it on the device only.
 
     cleanProgress(anything), isOpen(progress, id), nextCountry(progress), lockedBy(progress, 'symbols' | 'patterns', value)
@@ -119,12 +119,33 @@ Fouls, seven-metre throws and the end of a half also send 'whistle'.
     view.resize(width, height)
     view.project(x, y, z) -> { sx, sy }  // CSS pixels in the canvas
     view.pick(sx, sy, { team, exclude }) -> id | null   // generous: nearest player within about 60 px
-    view.setMode('menu' | 'team' | 'match') // menu = slow camera flight through the hall, team = preview for the editor
+    view.setMode('menu' | 'team' | 'intro' | 'match') // intro = TV flight from outside into the stadium, menu = slow camera flight through the hall, team = preview for the editor
     view.showPlayer(index | null)        // team mode: one player of HOME close up, or three players
     view.setHall(countryId)              // builds another hall, also createView(canvas, { teams, hall })
     view.setTeams(teams)                 // new clothes, looks, boards and crowd without a restart
-    view.setQuality('low' | 'high')
+    view.intro() -> { t, open, done }    // seconds of the flight, open air or not, flight is over
+    view.setQuality('low' | 'medium' | 'high') // medium: no reflections on the floor. low: also no finished picture (post.js)
     view.stats() -> { calls, triangles, joke }  // joke = the boards show the "six seven" joke now
+
+### Stadiums
+
+| File in `src/view` | What it holds |
+|---|---|
+| `halls.js`, `hall.js`, `room.js` | the inside: colours, court, stands, crowd; walls and roof of closed halls |
+| `places.js`, `outside.js`, `shapes.js` | the building from outside and the land around it. `open` = no roof, the land stays visible in the match |
+| `moods.js` | sun, sky, mist, weather and colours of every country |
+| `fans.js` | paths of the walking fans |
+| `paint.js`, `weather.js`, `post.js` | shaders: painted materials and sky, particles and light beams, finished picture (ink lines, mist, blur, glow) |
+
+- The ground and the floor of the court have no depth. They are drawn first, in the order sky -20, ground -15, shadows -14, floor -10. `post.js` works out their distance from the height 0.
+- Objects on the layer `MIRROR` are reflected by the floor.
+- `main.js` lowers the quality in two steps when the device is too slow.
+
+### TV intro
+
+Mode 'intro' of `main.js` runs before a match that starts from the map, not after "again" or "restart". The match waits. `src/shared/intro.js` holds the times.
+The path is in `src/view/flight.js`. A coloured band of the ui hides the cut into a closed hall. A tap ends the intro. With reduced motion there is one still picture instead of the flight.
+For tests: `?intro=0` leaves it out, `?quality=low` starts with the simple picture.
 
 The boards around the court sometimes show a "six seven" joke instead of the teams. `src/view/joke.js` decides when:
 first after 10 to 25 seconds, then for 6.7 seconds, then again after 25 to 50 seconds. It only changes the picture and never the match.
@@ -149,8 +170,9 @@ What a gesture means depends on the state:
 
 ## UI: `src/ui/index.js`
 
-    createUI(root, { teams, team, progress, settings, onWorld, onTeamOpen, onTeam(saved team), onTeamFocus(index | null), onTeamDone, onStart({country, difficulty}), onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings(settings), project }) -> ui
-    ui.showMenu() / ui.showWorld(countryId) / ui.showTeam() / ui.showMatch() / ui.showPause() / ui.showHalftime(state) / ui.showEnd(state, result of recordResult)
+    createUI(root, { teams, team, progress, settings, onWorld, onTeamOpen, onTeam(saved team), onTeamFocus(index | null), onTeamDone, onStart({country, difficulty}), onSkip, onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings(settings), project }) -> ui
+    ui.showMenu() / ui.showWorld(countryId) / ui.showTeam() / ui.showIntro(countryId) / ui.showMatch() / ui.showPause() / ui.showHalftime(state) / ui.showEnd(state, result of recordResult)
+    ui.updateIntro(view.intro()) // every frame of the intro
     ui.setTeams(teams)        // after onTeam and in another country
     ui.setProgress(progress)
     ui.update(state)          // every frame; only touch the DOM when a value changed
@@ -164,6 +186,6 @@ The team editor is `src/ui/team.js`. It covers the left 60 % of the screen; the 
 
 ## Audio: `src/audio/index.js`
 
-    createAudio() -> { unlock(), setOn(bool), event(ev), update(state), pause(bool) }
+    createAudio() -> { unlock(), setOn(bool), event(ev), update(state), intro(view.intro() | null), pause(bool) }
 
 Web Audio only, no files.
