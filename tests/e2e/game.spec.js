@@ -14,8 +14,9 @@ const test = base.extend({
 });
 
 
-async function open(page, query = '?seed=5&half=20') {
-  await page.goto('/' + query);
+// Most tests need neither the intro nor the full picture, which is slow without a GPU.
+async function open(page, query = '?seed=5&half=20', extra = '&intro=0&quality=low') {
+  await page.goto('/' + query + extra);
   await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
 }
 async function openWorld(page) {
@@ -423,20 +424,97 @@ test('the six seven joke on the boards comes and goes', async ({ page }) => {
   expect(seen).toEqual([false, true, false]);
 });
 
+const ALL = ['germany', 'australia', 'usa', 'japan', 'brazil', 'egypt', 'norway', 'france', 'denmark'];
+const travel = (page, id) => page.evaluate((land) => {
+  document.querySelector('[data-screen=menu] [data-act=world]').click();
+  document.querySelector(`[data-land=${land}]`).click();
+  document.querySelector('[data-screen=world] [data-act=play]').click();
+}, id);
+
+test('the TV intro shows the stadium and both teams, then the match starts', async ({ page }) => {
+  await open(page, '?seed=5&half=20', '&quality=low');
+  await page.evaluate(() => __game.manual(true));
+  await travel(page, 'germany');
+  expect(await page.evaluate(() => __game.mode)).toBe('intro');
+  await page.evaluate(() => __game.run(1));
+  await expect(page.locator('.hms-lower.place')).toHaveText('Hafen-HalleDeutschland');
+  await page.evaluate(() => __game.run(4));
+  await expect(page.locator('[data-card=teams]')).toContainText('Hafenhaie');
+  await expect(page.locator('.hms-lower.place')).toBeHidden();
+  expect(await page.evaluate(() => [__game.state.phase, __game.state.clock])).toEqual(['kickoff', 20]); // the match waits
+  await page.evaluate(() => __game.run(5));
+  expect(await page.evaluate(() => __game.mode)).toBe('match');
+  await expect(page.locator('.hms-intro')).toBeHidden();
+});
+
+test('a tap ends the intro, and a second match starts without it', async ({ page }) => {
+  await open(page, '?seed=5&half=20', '&quality=low');
+  await travel(page, 'germany');
+  await page.waitForTimeout(700); // the first half second ignores taps
+  await page.touchscreen.tap(300, 150);
+  await expect.poll(() => page.evaluate(() => __game.mode)).toBe('match');
+  await page.getByRole('button', { name: /pause/i }).first().tap();
+  await page.waitForTimeout(700);
+  await page.getByRole('button', { name: 'Neu starten' }).tap();
+  await expect.poll(() => page.evaluate(() => __game.mode)).toBe('match');
+});
+
+// The full picture of three countries per test: every shader has to compile, from outside and from inside.
+for (const lands of [ALL.slice(0, 3), ALL.slice(3, 6), ALL.slice(6)]) {
+  test(`the full picture works in ${lands.join(', ')}`, async ({ page }) => {
+    await page.addInitScript((ids) => localStorage.setItem('handball-mega-spiel-world-1', JSON.stringify({ stars: Object.fromEntries(ids.map((id) => [id, 1])) })), ALL);
+    await open(page, '?seed=5&half=20', '');
+    await page.evaluate(() => __game.manual(true));
+    for (const id of lands) {
+      await travel(page, id);
+      const calls = await page.evaluate(() => { const { view, state } = __game; view.render(state, 0.1); view.render(state, 0.1); return view.stats().calls; });
+      expect(calls).toBeGreaterThan(30);
+      expect(calls).toBeLessThan(140);
+      await page.evaluate(() => { document.querySelector('[data-act=skip]').click(); __game.view.render(__game.state, 0.1); });
+      expect(await page.evaluate(() => __game.mode)).toBe('match');
+      await page.evaluate(() => document.querySelector('[data-screen=pause] [data-act=quit]').click());
+    }
+  });
+}
+
+test('the finished picture changes the hall but not the players', async ({ page }) => {
+  await open(page, '?seed=5', '');
+  const change = await page.evaluate(() => {
+    const { view } = __game, canvas = document.querySelector('canvas');
+    __game.manual(true);
+    view.setMode('team'); view.showPlayer(2);
+    for (let i = 0; i < 3; i++) view.render(null, 0.1);
+    const shot = (quality) => { // the same moment, with and without post.js
+      view.setQuality(quality); view.render(null, 0);
+      const c = document.createElement('canvas'); c.width = innerWidth; c.height = innerHeight;
+      const g = c.getContext('2d'); g.drawImage(canvas, 0, 0, c.width, c.height); return g;
+    };
+    const a = shot('low'), b = shot('medium');
+    const difference = (x, y, w, h) => { const p = a.getImageData(x, y, w, h).data, q = b.getImageData(x, y, w, h).data; return p.reduce((sum, v, i) => sum + Math.abs(v - q[i]), 0) / (w * h * 3); };
+    const { sx, sy } = view.project(0, 1.05, 0);
+    return { player: difference(Math.round(sx) - 6, Math.round(sy) - 6, 12, 12), hall: difference(0, 0, innerWidth, innerHeight) };
+  });
+  expect(change.player).toBeLessThan(2.5); // only the fine noise
+  expect(change.hall).toBeGreaterThan(6);
+});
+
 test('a frame stays inside the budget and a slow device gets no gloss, also in the next hall', async ({ page }) => {
-  await open(page);
+  await open(page, '?seed=5', '&intro=0');
   await start(page);
   await until(page, attack);
   const r = await page.evaluate(() => {
     const { view, state } = __game, look = () => { view.render(state, 0.05); return view.stats(); };
     const high = look();
+    view.setHall('france'); const heavy = look(); view.setHall('germany'); // France has the most triangles
     view.setQuality('low'); const low = look();
     view.setHall('norway'); const next = look();
     view.setQuality('high'); const again = look();
-    return { high, low, next, again };
+    return { high, heavy, low, next, again };
   });
-  expect(r.high.calls).toBeLessThanOrEqual(84);
-  expect(r.high.triangles).toBeLessThanOrEqual(180000);
+  for (const { calls, triangles } of [r.high, r.heavy]) {
+    expect(calls).toBeLessThanOrEqual(110);
+    expect(triangles).toBeLessThanOrEqual(250000);
+  }
   expect(r.high.polished).toBeGreaterThan(10);
   expect(r.low.polished).toBe(0);
   expect(r.next.polished).toBe(0);

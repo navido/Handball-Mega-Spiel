@@ -3,13 +3,15 @@
 import * as THREE from 'three';
 import { AWAY, GOAL, HOME, offCourt } from '../shared/constants.js';
 import { clamp, num, smooth } from './geo.js';
+import { INTRO } from '../shared/intro.js';
+import { flight } from './flight.js';
 
 const TOP_PX = 54, BOTTOM_PX = 14, SIDE_PX = 22; // free for HUD and rings
 const FOV = 38;
 const FREE = 0.4; // right part of the picture that the team editor leaves free (.hms-panel in ui/css.js)
 
 export function createRig() {
-  const cam = new THREE.PerspectiveCamera(FOV, 2, 0.3, 140);
+  const cam = new THREE.PerspectiveCamera(FOV, 2, 0.3, 1200);
   let W = 844, H = 390, tx = 1, tTop = 1, tBot = 1;
   // current and target: x, y, z, pitch, yaw + velocities
   const cur = new Float64Array(5), goal = new Float64Array(5), vel = new Float64Array(5);
@@ -87,6 +89,18 @@ export function createRig() {
     focus.set(1, 0, 0);
   }
 
+  // TV intro: the path is fixed, so the camera follows it without the spring. With reduced motion it is one still picture.
+  let introT = 0, place = { open: false, flip: false };
+  const path = new Float64Array(6);
+  function intro(dt) {
+    introT += dt;
+    flight(calm ? 3.4 : introT, place.open, path);
+    const s = place.flip ? -1 : 1, dx = path[3] - path[0], dy = path[4] - path[1], dz = (path[5] - path[2]) * s;
+    goal[0] = path[0]; goal[1] = path[1]; goal[2] = path[2] * s;
+    goal[3] = Math.atan2(-dy, Math.hypot(dx, dz)); goal[4] = Math.atan2(dz, dx);
+    focus.set(0, 0, 0); first = true;
+  }
+
   // Team editor: the players stand at x = 0 and look at the camera.
   let close = false;
   function team() {
@@ -115,9 +129,18 @@ export function createRig() {
   }
 
   return {
-    cam, focus,
+    cam, focus, calm,
+    get introT() { return introT; },
+    get outside() { return calm || introT < INTRO.inside; },
+    setPlace(p) { place = p; },
     get side() { return situation; },
-    setMode(m) { if (m !== mode) { mode = m; first = true; situation = ''; } },
+    setMode(m) {
+      if (m === 'intro') introT = 0;
+      if (m === mode) return;
+      // from the end of the flight the camera glides on into the match, everything else is a cut
+      first = !(mode === 'intro' && m === 'match' && !calm && introT > INTRO.inside + 1);
+      mode = m; situation = '';
+    },
     closeUp(on) { close = on; },
     shake(v) { if (!calm) shake = Math.max(shake, v); },
     resize(w, h) {
@@ -128,10 +151,11 @@ export function createRig() {
       first = true;
     },
     update(state, dt) {
-      const s = mode === 'team' ? 'team' : mode === 'menu' || !state ? 'menu' : choose(state);
+      const s = mode === 'team' || mode === 'intro' ? mode : mode === 'menu' || !state ? 'menu' : choose(state);
       if (s !== situation) { before = situation; situation = s; soft = s === 'star' ? 0 : 1; }
       if (s === 'menu') menu(dt);
       else if (s === 'team') team();
+      else if (s === 'intro') intro(dt);
       else if (s === 'star') star(starOf(state));
       else if (s === 'defence') defence(state);
       else if (s === 'attack') attack(state);

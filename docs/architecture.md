@@ -35,7 +35,7 @@ A ready team is `{ id, name, short, pattern, crest, colors: { shirt, shorts, acc
 
 ## World trip: `src/shared/world.js`
 
-`COUNTRIES` is the route: `{ id, team, level, style, rewards: { symbols, patterns } }`. Texts are `country.<id>` and `style.<style>`, halls are in `src/view/halls.js`.
+`COUNTRIES` is the route: `{ id, team, level, style, rewards: { symbols, patterns } }`. Texts are `country.<id>` and `style.<style>`, names of the stadiums are `hall.<id>`. The stadiums are in `src/view/`, see View.
 Progress is `{ stars: { id: 1..3 }, losses: { id: n } }`. `main.js` stores it on the device only.
 
     cleanProgress(anything), isOpen(progress, id), nextCountry(progress), lockedBy(progress, 'symbols' | 'patterns', value)
@@ -113,31 +113,80 @@ Fouls, seven-metre throws and the end of a half also send 'whistle'.
 
 ## View: `src/view/index.js`
 
-    createView(canvas, { teams }) -> view
+    createView(canvas, { teams, hall: countryId }) -> view
     view.render(state, dt)               // draws one frame. dt = real seconds. Handles all smoothing
     view.event(ev)                       // confetti, net movement, shake
     view.resize(width, height)
     view.project(x, y, z) -> { sx, sy }  // CSS pixels in the canvas
     view.pick(sx, sy, { team, exclude }) -> id | null   // generous: nearest player within about 60 px
-    view.setMode('menu' | 'team' | 'match') // menu = slow camera flight through the hall, team = preview for the editor
+    view.setMode('menu' | 'team' | 'intro' | 'match') // intro = TV flight from outside into the stadium, menu = slow camera flight through the hall, team = preview for the editor
     view.showPlayer(index | null)        // team mode: one player of HOME close up, or three players
-    view.setHall(countryId)              // builds another hall, also createView(canvas, { teams, hall })
+    view.setHall(countryId)              // builds the stadium of another country
     view.setTeams(teams)                 // new clothes, looks, boards and crowd without a restart
-    view.setQuality('low' | 'high')
+    view.intro() -> { t, open, done }    // seconds of the flight, open air or not, flight is over
+    view.setQuality('low' | 'medium' | 'high') // medium: no reflections on the floor. low: also no finished picture (post.js)
     view.stats() -> { calls, triangles, polished, joke }  // joke = the boards show the "six seven" joke now
-                                         // polished = number of meshes with gloss, 0 in 'low'
+                                         // polished = number of players with gloss, 0 in 'low'
 
-How the picture is made. There is one extra pass (the mirror) and no full-screen effects:
+### Stadiums
 
-- `src/view/polish.js` adds small parts to the Lambert shaders. Figures: gloss, bright edge, fabric, strands of hair. Floor: a slope and a roughness for every board (normal and roughness map), worn areas, soft reflections of the lamps. Walls: noise. It also holds the film curve, which only changes bright spots, so shirts keep their colours.
-- `src/view/noise.js` makes the one noise picture for all surfaces. Read it in several sizes, then no repeat shows.
-- `src/view/mirror.js` draws players, ball and goals (layer `MIRRORED`) once more into a picture of 256 x 128 for the varnish of the floor. Players outside the picture or on the bench are left out.
-- `'low'` switches off gloss, mirror and real shadows. The brighter middle of the floor stays.
-- The light rays below the lamps show only in the menu and the team editor. In a match they would cover the play.
-- `src/view/light.js` holds the numbers about lamps and floor, and the light of a country (`light` in `halls.js`).
-- `Builder.tint()` paints shade into the vertex colours: below the chin, under the arms, on the steps of the stands. This costs nothing per frame.
-- Markers, ball shadow and trail ignore the haze (`fog: false`), because the child must see them well.
-- Budget for one frame in a match: at most 84 draw calls and 180,000 triangles. A test checks it.
+| File in `src/view` | What it holds |
+|---|---|
+| `hall.js`, `halls.js` | the inside: court, boards, benches, goals, crowd, walking fans; `HALLS` = colours and wall pictures of every country |
+| `stands.js` | the steps, seats and decoration of the stands, one kind per country |
+| `room.js` | walls, roof and lamps of closed halls |
+| `places.js`, `outside.js`, `shapes.js` | the building from outside and the land around it. `open` = no roof, the land stays visible in the match |
+| `moods.js` | sun, sky, mist, weather and colours of every country |
+| `fans.js` | paths of the walking fans, places of the stairs (`AISLES`). No three.js |
+| `flight.js` | path of the camera in the TV intro |
+| `paint.js`, `weather.js`, `post.js` | shaders: painted materials and sky, particles and light beams, finished picture (ink lines, mist, blur, glow), reflections on the floor |
+
+The other files: `index.js` is the view itself, `figure.js` and `anim.js` build and move the players, `bench.js` says who sits, `camera.js` moves the camera,
+`polish.js` is the material of the players, `light.js` their light, `noise.js` the noise picture for fabric and hair, `boards.js` says where the boards stand,
+`effects.js` holds the ball, the shadows and the confetti, `markers.js` the marks on the court, `joke.js` the joke on the boards, `geo.js` the tools for geometry.
+
+- The ground and the floor of the court have no depth. They are drawn first, in the order sky -20, ground -15, shadows -14, floor -10. `post.js` works out their distance from the height 0.
+- Objects on the layer `MIRROR` are reflected by the floor.
+- `main.js` lowers the quality in two steps when the device is too slow.
+- Budget for one frame in a match: at most 110 draw calls and 250,000 triangles in 'high'. A test checks it.
+
+### Stands: `src/view/stands.js`
+
+`STAND_OF` gives every country its kind of stands. There are nine kinds and no kind is used twice.
+
+    buildSeats(kind, b, glow, look, shirts) -> { seats, heightAt }
+      // b, glow = Builder of geo.js for the lit parts and for the lamps. buildSeats adds the shapes to them
+      // look = HALLS[country], shirts = the shirt colours of both teams
+      // seats = [[x, y, z, face, random 0..1]], one per spectator
+      // heightAt(d) = height of the step d metres behind the front edge. 0 in front of the stands, and it never goes down
+
+- The front edge is at z = 15.18 and -15.18 on the long sides and at x = 25.18 behind the far goal. Nothing may stand in front of it.
+- Nobody sits on the stairs. They are at the three x values in `AISLES`, on both long sides.
+- The side behind the camera has no stands in the match. `outside.js` shows simple ones there during the TV flight.
+
+`fans.js` gives the place of the walking fan i at the time t. Both functions fill and return `out`.
+
+    streetFan(i, t, roof, out) -> { x, y, z, face, size }     // outside. roof = true: around the stadium, otherwise along the path to the entrance
+    standFan(i, t, heightAt, out) -> { x, y, z, face, size, walk } // inside: behind the boards, and up and down the stairs
+
+### Players and the finished picture
+
+- The style of the players does not depend on the style of the stadium: no ink lines, no mist, no blur and no change of colours. A child must see them clearly in every country.
+- Their material is `polishFigure()` in `polish.js`: fabric, strands of hair, highlights and a bright edge. `'low'` switches these off. The vertex attribute `gloss` says how shiny a part is.
+- They have their own light, `light` in `halls.js`, with pale colours so that shirts keep their colours. The hall and the crowd use the lights of the scene. A film curve only changes bright spots.
+- The material writes a mark into the alpha channel: 0 for players, 1 for everything else. `post.js` keeps the marked pixels as they are.
+- `mark` in `paint.js` is 1 only while `post.js` draws the scene. Without `post.js` (quality 'low' or no WebGL 2) and in the reflections it is 0, so the players are opaque.
+- `Builder.tint()` paints shade into the vertex colours of the figures: below the chin, under the arms. This costs nothing per frame.
+- The floor reflects only players who are in the picture and not on the bench.
+- In the TV flight outside, `post.js` changes the whole picture, players too.
+- The light of the hall is the same in every country. Only the TV flight outside uses the sun of `moods.js`.
+- The ball and the goals use `glossy()`, buildings use `painted()`, the land uses `ground()`. They have no mark.
+
+### TV intro
+
+Mode 'intro' of `main.js` runs before a match that starts from the map, not after "again" or "restart". The match waits. `src/shared/intro.js` holds the times.
+The path is in `src/view/flight.js`. A coloured band of the ui hides the cut into a closed hall. A tap ends the intro. With reduced motion there is one still picture instead of the flight.
+For tests: `?intro=0` leaves it out, `?quality=low` starts with the simple picture.
 
 The boards around the court sometimes show a "six seven" joke instead of the teams. `src/view/joke.js` decides when:
 first after 10 to 25 seconds, then for 6.7 seconds, then again after 25 to 50 seconds. It only changes the picture and never the match.
@@ -162,8 +211,9 @@ What a gesture means depends on the state:
 
 ## UI: `src/ui/index.js`
 
-    createUI(root, { teams, team, progress, settings, onWorld, onTeamOpen, onTeam(saved team), onTeamFocus(index | null), onTeamDone, onStart({country, difficulty}), onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings(settings), project }) -> ui
-    ui.showMenu() / ui.showWorld(countryId) / ui.showTeam() / ui.showMatch() / ui.showPause() / ui.showHalftime(state) / ui.showEnd(state, result of recordResult)
+    createUI(root, { teams, team, progress, settings, onWorld, onTeamOpen, onTeam(saved team), onTeamFocus(index | null), onTeamDone, onStart({country, difficulty}), onSkip, onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings(settings), project }) -> ui
+    ui.showMenu() / ui.showWorld(countryId) / ui.showTeam() / ui.showIntro(countryId) / ui.showMatch() / ui.showPause() / ui.showHalftime(state) / ui.showEnd(state, result of recordResult)
+    ui.updateIntro(view.intro()) // every frame of the intro
     ui.setTeams(teams)        // after onTeam and in another country
     ui.setProgress(progress)
     ui.update(state)          // every frame; only touch the DOM when a value changed
@@ -177,6 +227,6 @@ The team editor is `src/ui/team.js`. It covers the left 60 % of the screen; the 
 
 ## Audio: `src/audio/index.js`
 
-    createAudio() -> { unlock(), setOn(bool), event(ev), update(state), pause(bool) }
+    createAudio() -> { unlock(), setOn(bool), event(ev), update(state), intro(view.intro() | null), pause(bool) }
 
 Web Audio only, no files.
