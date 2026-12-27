@@ -10,7 +10,7 @@ const metal = (level) => t(`metal.${METALS[level - 1]}`);
 
 export const rankHtml = `<div class="hms-screen hms-final" data-screen="final" role="dialog" data-l="cup.title" hidden>
   <div class="txt"><div class="hms-stars" aria-hidden="true"></div><h2 class="ink" data-t="cup.champion"></h2>
-  <div class="us ink"><span class="cr" data-crest="0"></span><b data-name="0"></b></div><p class="ink"></p>
+  <div class="us ink"><span class="cr" data-crest="0"></span><b data-name="0"></b></div><p class="ink"></p><p class="new" data-t="legend.new" hidden></p>
   <button type="button" class="go" data-act="rank">${ICONS.podium}<span data-t="rank.open"></span></button></div>
 </div>
 <div class="hms-screen hms-rank" data-screen="rank" role="dialog" data-l="rank.title" hidden>
@@ -21,6 +21,7 @@ export const rankHtml = `<div class="hms-screen hms-final" data-screen="final" r
 
 export function createRank(final, table) {
   let progress = cleanProgress(null), home = null, seen = null;
+  const news = final.querySelector('.new');
 
   function render(climb = 0) {
     if (!home) return;
@@ -46,6 +47,8 @@ export function createRank(final, table) {
   }
   return {
     render: () => render(),
+    // The ceremony. legend: the mode "legend" has just opened
+    celebrate(legend) { news.hidden = !legend; render(); },
     set(next) { progress = next; seen ??= placeOf(next); render(); },
     setHome(team) { home = team; render(); },
     // The table opens: the first time after a win the child moves up.

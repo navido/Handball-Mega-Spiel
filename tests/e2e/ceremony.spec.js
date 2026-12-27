@@ -36,11 +36,14 @@ test('a win in Denmark leads to the podium, and the next match works as before',
   // the cup button, the text and the podium do not cover each other
   const box = await page.locator('.hms-final .txt').boundingBox(); expect(box.x).toBeGreaterThan(844 / 2);
 
+  await expect(page.getByText('Neuer Modus: Legende!')).toBeVisible();
+
   await page.getByRole('button', { name: 'Rangliste' }).tap();
   expect([await mode(page), await page.evaluate(() => __game.view.podiumT)]).toEqual(['rank', -1]);
   await page.getByRole('button', { name: 'Siegerehrung noch einmal' }).tap(); // the cup in the ranking shows it again
   expect(await mode(page)).toBe('final');
   expect(await watch(page, 1)).toBeLessThan(2);
+  await expect(page.getByText('Neuer Modus: Legende!')).toBeHidden(); // that was only news the first time
   await page.getByRole('button', { name: 'Rangliste' }).tap();
   await page.locator('[data-screen=rank] [data-act=world]').tap();
   expect(await mode(page)).toBe('world');

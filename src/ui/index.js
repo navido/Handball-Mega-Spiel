@@ -327,7 +327,7 @@ ${teamHtml}
     showWorld(id) { world.set(progress, id); show('world'); },
     moveMap(spots) { world.move(spots); },
     showRank() { rank.open(); show('rank'); },
-    showFinal() { rank.render(); show('final'); },
+    showFinal() { rank.celebrate(!!trip.finished); trip = {}; show('final'); },
     showEnd(state, result = {}) { trip = result; lastState = state; fillEnd(state, true); show('end'); },
 
     update(state) {

@@ -117,6 +117,7 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms-final .us{display:flex;align-items:center;gap:.4em;font-size:1.5em;max-width:100%}
 .hms-final .us b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:.15em}
 .hms-final p{font-size:1.25em;font-weight:800}
+.hms-final .new{font-size:1em;padding:.3em .9em;border-radius:99px;background:linear-gradient(100deg,#8a45f0,#d45cff);color:#fff;animation-delay:6s}
 .hms-rank{font-size:16px;pointer-events:auto;background:linear-gradient(90deg,rgba(16,26,66,.7) 60%,rgba(16,26,66,.45))}
 .hms-rank .list{position:absolute;left:var(--sl);width:calc(66% - var(--sl));top:calc(8px + var(--st));bottom:calc(8px + var(--sb));display:flex;flex-direction:column;padding:6px 10px 8px;border-radius:20px;background:linear-gradient(165deg,rgba(42,60,140,.97),rgba(16,26,66,.97) 46%);box-shadow:inset 0 2px 0 rgba(255,255,255,.22),0 10px 26px rgba(5,12,40,.5)}
 .hms-rank header{display:flex;align-items:baseline;justify-content:space-between;padding:0 12px 3px 8px}
