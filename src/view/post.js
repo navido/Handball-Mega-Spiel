@@ -33,7 +33,7 @@ export function createPost(renderer) {
       float ink = smoothstep(.02, .075, (abs(l + r - 2. * c) + abs(t + b - 2. * c)) / max(c, .0006));
       vec2 off = max(abs(at.xz) - vec2(20.5, 11.5), 0.); float out1 = length(off); // metres outside the court
       ink *= mix(mix(.85 * mix(1., .22, smoothstep(13., 32., z)), .12, smoothstep(1., 9., out1)), .72 * smoothstep(420., 90., z), aerial);
-      vec4 raw = texture2D(map, vUv); float keep = 1. - raw.a; // players in their own look: no ink around them, no grading
+      vec4 raw = texture2D(map, vUv); float keep = 1. - raw.a; // players carry a mark in the alpha channel (paint.js): no ink around them, no blur, no mist, no other colours
       vec2 e2 = e * 1.6; ink *= min(raw.a, min(min(texture2D(map, vUv + vec2(e2.x, 0.)).a, texture2D(map, vUv - vec2(e2.x, 0.)).a), min(texture2D(map, vUv + vec2(0., e2.y)).a, texture2D(map, vUv - vec2(0., e2.y)).a)));
       // sharp in the middle, soft around it, like a lens close to a small model
       float lens = mix(smoothstep(4., 16., out1) * .4, smoothstep(.2, .52, abs(vUv.y - .47)) * .8 + smoothstep(170., 520., z) * .5, aerial);

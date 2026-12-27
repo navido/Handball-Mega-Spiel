@@ -4,10 +4,14 @@ import { COUNTRIES } from '../../src/shared/world.js';
 import { INTRO, introStage } from '../../src/shared/intro.js';
 import { TEXTS } from '../../src/shared/i18n.js';
 import { flight } from '../../src/view/flight.js';
-import { standFan, streetFan } from '../../src/view/fans.js';
+import * as THREE from 'three';
+import { AISLES, standFan, streetFan } from '../../src/view/fans.js';
+import { Builder } from '../../src/view/geo.js';
 import { HALLS } from '../../src/view/halls.js';
 import { MOODS } from '../../src/view/moods.js';
+import { glossy, ground, painted, plain } from '../../src/view/paint.js';
 import { PLACES } from '../../src/view/places.js';
+import { STAND_OF, buildSeats } from '../../src/view/stands.js';
 
 test('every country has a stadium, a mood and a name, and some are open air', () => {
   for (const { id } of COUNTRIES) {
@@ -49,4 +53,39 @@ test('walking fans never step on the court or into the benches', () => {
     assert.ok(Math.abs(roof.x) < 48 && Math.abs(roof.z) < 36);
     assert.ok(streetFan(i, t, false).x <= -40);
   }
+});
+
+test('every country has its own kind of stands', () => {
+  assert.deepEqual(Object.keys(STAND_OF).sort(), COUNTRIES.map((c) => c.id).sort());
+  assert.equal(new Set(Object.values(STAND_OF)).size, COUNTRIES.length);
+});
+
+for (const [id, kind] of Object.entries(STAND_OF)) {
+  test(`the stands of ${id} have enough seats and leave the court and the stairs free`, () => {
+    const solid = new Builder(), { seats, heightAt } = buildSeats(kind, solid, new Builder(), HALLS[id], ['#ff0000', '#0000ff']);
+    assert.ok(seats.length > 150, `${seats.length} seats`);
+    assert.ok(solid.p.length > 0 && solid.p.every(Number.isFinite));
+    for (const seat of seats) {
+      const [x, y, z] = seat;
+      assert.ok(seat.length === 5 && seat.every(Number.isFinite) && y > 0, `seat ${seat}`);
+      assert.ok(x > 25.18 || Math.abs(z) > 15.18, `in front of the stands: ${seat}`); // the boards are at x = 24.2 and z = 14.6
+      if (Math.abs(z) > 15.18 && x <= 25) for (const a of AISLES) assert.ok(Math.abs(x - a) > 0.7, `on the stairs: ${seat}`);
+    }
+    for (const d of [-5, -1, -0.01]) assert.equal(heightAt(d), 0);
+    for (let d = 0, old = 0; d < 10; d += 0.05) { const h = heightAt(d); assert.ok(Number.isFinite(h) && h >= old, `height at ${d}`); old = h; }
+    assert.ok(heightAt(6.2) > 1); // the highest point of the walking fans
+  });
+}
+
+test('only the material of the players carries the mark for post.js', () => {
+  const compile = (paint) => {
+    const s = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
+    paint(new THREE.MeshLambertMaterial()).onBeforeCompile(s);
+    return s;
+  };
+  const s = compile(plain);
+  assert.equal(s.uniforms.uMark, plain.mark);
+  assert.match(s.fragmentShader, /gl_FragColor\.a = 1\. - uMark;\s*}\s*$/); // the last word in the shader
+  assert.equal(plain.mark.value, 0); // without post.js the players are opaque
+  for (const paint of [glossy, ground, painted]) assert.doesNotMatch(compile(paint).fragmentShader, /uMark/);
 });

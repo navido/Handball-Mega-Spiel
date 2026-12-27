@@ -34,13 +34,13 @@ export const ground = (material) => patch(material, 'vNor = normal;', `
   float crest = smoothstep(.6, .68, vnoise(w + vnoise(w * 1.7 - uTime * .13) * 1.4));
   outgoingLight = mix(outgoingLight, outgoingLight * 1.25 + vec3(.2, .3, .34) * crest * (.35 + .65 * far), water);`, 'ground');
 
-// Players, ball and goals: a light edge and a glossy spot, like a comic figure made of vinyl.
-export const glossy = (material, rim = 0.5) => patch(material, 'vNor = transformedNormal;', `
+// Ball and goals: a light edge and a glossy spot.
+export const glossy = (material) => patch(material, 'vNor = transformedNormal;', `
   vec3 nn = normalize(vNor), ee = normalize(vEye);
   float edge = 1. - max(dot(nn, ee), 0.);
   outgoingLight *= mix(1.12, .8, smoothstep(.15, -.6, nn.y));
-  outgoingLight += vec3(1., .93, .84) * smoothstep(.62, .8, edge) * max(nn.y * .6 + .4, 0.) * ${rim.toFixed(2)};
-  outgoingLight += vec3(1.) * smoothstep(.955, .985, dot(nn, normalize(ee + vec3(-.35, .95, .25)))) * .3;`, 'glossy' + rim);
+  outgoingLight += vec3(1., .93, .84) * smoothstep(.62, .8, edge) * max(nn.y * .6 + .4, 0.) * 0.5;
+  outgoingLight += vec3(1.) * smoothstep(.955, .985, dot(nn, normalize(ee + vec3(-.35, .95, .25)))) * .3;`, 'glossy');
 
 export function skyMaterial(mood) {
   const c = (hex) => ({ value: new THREE.Color(hex).convertSRGBToLinear() });
@@ -68,10 +68,10 @@ export function skyMaterial(mood) {
   });
 }
 
-// Players in their old look: plain material, and a mark in the alpha channel that tells post.js to leave them alone.
+// Players: a plain material without comic shading. A mark in the alpha channel tells post.js to leave them alone.
 export function plain(material) {
   material.onBeforeCompile = (s) => { s.uniforms.uMark = plain.mark; s.fragmentShader = 'uniform float uMark;\n' + s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a = 1. - uMark;'); };
   material.customProgramCacheKey = () => 'plain';
   return material;
 }
-plain.mark = { value: 0 }; // 1 only while the scene is drawn for post.js
+plain.mark = { value: 0 }; // 1 only while post.js draws the scene. Without post.js it stays 0 and the players are opaque

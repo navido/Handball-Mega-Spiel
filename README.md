@@ -15,7 +15,7 @@ Ein Handball-Actionspiel 4 gegen 4 plus Torwart für Kinder von 7 bis 10 Jahren.
 
 Neun Länder von Deutschland bis Dänemark. Ein Sieg öffnet das nächste Land und schenkt ein Wappenbild oder Muster für das eigene Team. Leicht bringt 1 Stern, Mittel 2, Schwer 3.
 
-Jedes Land hat ein eigenes Stadion mit eigenem Licht und Wetter. Vier sind unter freiem Himmel. Vor dem Spiel fliegt eine TV-Kamera um das Stadion und hinein. Antippen überspringt den Flug.
+Jedes Land hat ein eigenes Stadion mit eigenen Tribünen, eigenem Licht und Wetter. Vier sind unter freiem Himmel. Vor dem Spiel fliegt eine TV-Kamera um das Stadion und hinein. Antippen überspringt den Flug.
 
 ## Eigenes Team
 
