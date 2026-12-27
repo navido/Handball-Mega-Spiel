@@ -8,7 +8,7 @@
 //   shell, lamp  the building, hidden once the camera is inside     glass, air  see-through panes, clouds and northern lights
 import { MASTS, MAST_HIGH } from './light.js';
 import { CylinderGeometry } from 'three';
-import { beam, boat, cone, dice, disc, field, fir, house, loft, palm, post, quad, tree } from './shapes.js';
+import { beam, boat, cone, dice, disc, eiffel, field, fir, house, loft, palm, post, quad, tree } from './shapes.js';
 
 const PI = Math.PI;
 const cylinder = (r, h) => new CylinderGeometry(r, r, h, 14);
@@ -244,7 +244,7 @@ export const PLACES = {
 
   // A pyramid of glass in a park, the iron tower behind it.
   france: { glass: true, build(p) {
-    const { ground, land, glow, shell, lamp, glass } = p, r = dice(83), iron = '#7a6250';
+    const { ground, land, glow, shell, lamp, glass } = p, r = dice(83);
     disc(ground, 0, 0, 720, 720, '#8fbf72'); disc(ground, 0, 0, 78, 62, '#ead9b8'); field(ground, -190, -9, 250, 9, '#ead9b8'); for (const z of [-26, 26]) field(ground, -150, z - 9, -84, z + 9, '#6fae5c');
     field(ground, -720, 88, 720, 112, '#5a9ccc'); field(ground, -720, 84, 720, 88, '#d8cdb8'); for (const [x, z] of [[-62, -44], [-62, 44], [64, 44], [64, -44]]) { disc(ground, x, z, 13, 10, '#d8cdb8'); disc(ground, x, z, 11.4, 8.6, '#5fb5dc'); }
     // the pyramid: glass panes between white bars
@@ -262,13 +262,7 @@ export const PLACES = {
     shell.box(7, 9, 13, { color: '#ffffff', at: [-37.5, 4.5, 0] }); lamp.box(0.4, 7, 10, { color: '#fff0c0', at: [-41.1, 3.6, 0] });
     for (const [x, z] of [[-62, -44], [-62, 44], [64, 44], [64, -44]]) { post(land, x, 0, z, 1.6, 1.4, '#efe6d4', 1.2, 10); for (let i = 0; i < 5; i++) glow.ball(0.8 - i * 0.1, { color: '#e8f8ff', at: [x, 2 + i * 1.3, z] }, 6, 4); }
     // the tower
-    const tx = 165, tz = -112, leg = (h) => 25 * Math.exp(-h * 3.1) + 1.1, hh = 150, lv = [0, 0.07, 0.14, 0.2, 0.28, 0.37, 0.48, 0.6, 0.73, 0.87, 1];
-    for (let i = 0; i < 10; i++) for (const [sx, sz, nx, nz] of [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]]) {
-      const a = leg(lv[i]), b = leg(lv[i + 1]), y0 = lv[i] * hh, y1 = lv[i + 1] * hh, w = 3.2 * (1 - lv[i]) ** 1.5 + 0.6;
-      beam(land, [tx + sx * a, y0, tz + sz * a], [tx + sx * b, y1, tz + sz * b], w, iron);
-      if (i > 0) { beam(land, [tx + sx * a, y0, tz + sz * a], [tx + nx * b, y1, tz + nz * b], w * 0.4, iron); beam(land, [tx + nx * a, y0, tz + nz * a], [tx + sx * b, y1, tz + sz * b], w * 0.4, iron); }
-    }
-    for (const [h, q] of [[0.14, 3], [0.37, 2.2], [0.87, 1.6]]) land.box((leg(h) + q) * 2, 2.6, (leg(h) + q) * 2, { color: '#8c7460', at: [tx, h * hh, tz] }); post(land, tx, hh, tz, 0.8, 16, iron, 0.2, 5);
+    const tx = 165, tz = -112; eiffel(land, tx, tz, 155);
     // streets with slate roofs, trees in lines
     for (let x = -210; x < 330; x += 19) for (const z of [-175, 132, 160]) { if (Math.abs(x - tx) < 40 && z < 0) continue; const h = r(13, 18); land.box(17.5, h, 14, { color: x % 2 ? '#f3e6cc' : '#ecdcbc', at: [x, h / 2, z] }); loft(land, [[h, 9, 7.3, '#5f6f94'], [h + 5, 7, 5, '#54648a'], [h + 5.6, 0, 0]], { e: 0, seg: 8, at: [x, 0, z] }); for (const q of [-5.4, 0, 5.4]) for (const y of [4, 9]) glow.box(1.8, 2.8, 14.2, { color: '#7a86a8', at: [x + q, y, z] }); }
     for (let x = -150; x < 240; x += 13) for (const z of [-16, 16]) if (Math.abs(x) > 80) tree(land, x, z, 1.2, ['#5f9c4c', '#6fae5a', '#548c44']);

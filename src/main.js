@@ -336,7 +336,10 @@ function draw(dt) {
   if (intro.done) endIntro();
 }
 
-function resize() { view.resize(window.innerWidth, window.innerHeight); }
+// The notch and the home bar of the phone cover a part of the picture. Only CSS knows how large they are.
+const probe = document.body.appendChild(document.createElement('i'));
+probe.style.cssText = 'position:fixed;visibility:hidden;padding:0 0 env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+function resize() { const s = getComputedStyle(probe); view.resize(window.innerWidth, window.innerHeight, parseFloat(s.paddingLeft) || 0, parseFloat(s.paddingBottom) || 0); }
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 300));
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });

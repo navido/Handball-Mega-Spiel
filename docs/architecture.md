@@ -175,7 +175,7 @@ Pure JavaScript. The match waits during a replay and goes on where it was.
     createView(canvas, { teams, hall: countryId }) -> view
     view.render(state, dt)               // draws one frame. dt = real seconds. Handles all smoothing
     view.event(ev)                       // confetti, net movement, shake
-    view.resize(width, height)
+    view.resize(width, height, left, bottom) // left = width of the notch, bottom = height of the home bar. The markers of the map keep away from both
     view.project(x, y, z) -> { sx, sy }  // CSS pixels in the canvas
     view.pick(sx, sy, { team, exclude }) -> id | null   // generous: nearest player within about 60 px
     view.setMode('menu' | 'team' | 'intro' | 'match' | 'replay' | 'map' | 'podium') // intro = TV flight from outside into the stadium, menu = slow camera flight through the hall, team = preview for the editor

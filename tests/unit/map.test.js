@@ -6,6 +6,9 @@ import { bakeLand, RANGES } from '../../src/view/atlas-data.js';
 import { buildProps } from '../../src/view/atlas-props.js';
 import { drop, MAP_MOOD } from '../../src/view/atlas-paint.js';
 import { cloudX } from '../../src/view/atlas.js';
+import { Builder } from '../../src/view/geo.js';
+import { PLACES as STADIUMS } from '../../src/view/places.js';
+import { eiffel } from '../../src/view/shapes.js';
 import { MOODS } from '../../src/view/moods.js';
 import { PANELS } from '../../src/view/trophy.js';
 
@@ -74,4 +77,13 @@ test('the wind moves every cloud all the time, without a gap and without a jump 
     }
     if (laps) assert.ok(Math.abs(at(2999.999)[1] - at(0)[1]) < 0.001);
   }
+});
+
+test('the Eiffel Tower at the stadium is the same model as the one on the map', () => {
+  const one = new Builder(), park = Object.fromEntries(['ground', 'land', 'glow', 'shell', 'lamp', 'glass', 'air'].map((k) => [k, new Builder()]));
+  eiffel(one); STADIUMS.france.build(park);
+  const { p } = park.land, max = Math.max(...one.p.filter((_, i) => i % 3 === 1)); assert.ok(max > 1 && max < 1.06);
+  const same = (from) => { for (let i = 0; i < one.p.length; i += 30) for (const [q, move] of [[0, 165], [1, 0], [2, -112]]) if (Math.abs(one.p[i + q] * 155 + move - p[from + i + q]) > 1e-6) return false; return true; };
+  let found = false; for (let from = 0; from + one.p.length <= p.length && !found; from += 3) found = same(from);
+  assert.ok(found);
 });

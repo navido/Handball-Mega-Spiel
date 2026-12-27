@@ -76,7 +76,7 @@ export function createAtlas(renderer) {
     return m.uniforms;
   });
 
-  let plane = null, paint = '', twin = null, below = null, W = 844, H = 390, age = 9, flying = false, leg = -1, chosen = 0, landing = 1, waited = 9, fresh = true;
+  let plane = null, paint = '', twin = null, below = null, W = 844, H = 390, notch = 0, foot = 0, age = 9, flying = false, leg = -1, chosen = 0, landing = 1, waited = 9, fresh = true;
   const rest = { x: 0, z: 0, d: 12 };
   function place(x, z, d) {
     cam.position.set(x, Math.sin(PITCH) * d, z + Math.cos(PITCH) * d).multiplyScalar(SCALE); cam.rotation.set(-PITCH, 0, 0); cam.updateMatrixWorld();
@@ -85,7 +85,7 @@ export function createAtlas(renderer) {
   const pixel = (p) => { v.set(p.x, p.y - drop(p.z), p.z).multiplyScalar(SCALE).project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; };
   // The nearest camera that shows all nine markers beside the card.
   function fit() {
-    const free = W - panelOf(W), box = [44, 70, free - 34, H - 80];
+    const free = W - panelOf(W), box = [Math.max(44, notch + 34), 70, free - 34, H - 80 - foot];
     for (rest.d = 6; rest.d < 26; rest.d += 0.25) {
       let fits = false;
       for (let n = 0; n < 6; n++) {
@@ -107,7 +107,8 @@ export function createAtlas(renderer) {
     // Is a new picture needed? Waves need 30 per second, a still map (reduced motion) needs one after every change.
     get due() { const yes = fresh || flying || landing < 1 || waited >= STEP; if (yes) { waited = 0; fresh = false; } return yes; },
     get moving() { return flying || landing < 1; },
-    resize(w, h) { W = w; H = h; cam.aspect = w / h; cam.updateProjectionMatrix(); fit(); fresh = true; },
+    // left: width of the notch, bottom: height of the home bar. The markers keep away from both
+    resize(w, h, left = 0, bottom = 0) { W = w; H = h; notch = left; foot = bottom; cam.aspect = w / h; cam.updateProjectionMatrix(); fit(); fresh = true; },
     // fly: the plane comes from the country before. open: the map has just been opened, the camera glides down.
     set({ progress, chosen: id, color = '#ff7a1a', fly = false, open = false, calm = false }) {
       const next = COUNTRIES.findIndex((c) => c.id === nextCountry(progress)), done = !!progress.stars[COUNTRIES[next].id];
@@ -127,7 +128,8 @@ export function createAtlas(renderer) {
     },
     update(dt, calm) {
       age += dt; if (!calm) { time.value = (time.value + dt) % CLOCK; waited += dt; }
-      for (let i = 0; i < 9; i++) uPick.value[i] += ((i === chosen ? 1 + (calm ? 0 : 0.07 * Math.sin(time.value * 3.2)) : 0) - uPick.value[i]) * (calm ? 1 : 1 - Math.exp(-dt * 11));
+      // the chosen landmark grows once and then stands still: a size that never rests makes fine lattice flicker
+      for (let i = 0; i < 9; i++) uPick.value[i] += ((i === chosen ? 1 : 0) - uPick.value[i]) * (calm ? 1 : 1 - Math.exp(-dt * 11));
       const b = uBase.value[chosen]; ring.position.set(b.x, 0.03, b.z);
       for (const m of clouds) { const u = m.userData, x = cloudX(u, time.value); u.dark.position.x += x - m.position.x; m.position.x = x; m.position.y = u.up + 0.03 * Math.sin(time.value * 0.5 + u.i); }
       for (const s of ships) { const t = time.value * 0.05 + s.userData.turn; s.position.set(s.userData.x + Math.sin(t) * 0.32, 0.015 * Math.sin(time.value * 1.6 + s.userData.turn), s.userData.z + Math.cos(t * 0.8) * 0.1); s.rotation.set(0.07 * Math.sin(time.value * 1.3 + s.userData.turn), Math.cos(t) > 0 ? 0.15 : Math.PI - 0.15, 0.04 * Math.sin(time.value * 1.9)); }

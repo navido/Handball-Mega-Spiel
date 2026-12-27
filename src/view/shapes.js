@@ -82,5 +82,41 @@ export function boat(b, x, z, s, hull, sail) {
   quad(b, [x + 0.3, 2.6, z], [x + 4, 2.8, z + 0.4], [x + 0.3, 8.4 * s, z], [x + 0.3, 8.4 * s, z], sail);
   quad(b, [x - 3.4, 2.6, z + 0.3], [x - 0.3, 2.6, z], [x - 0.3, 7.6 * s, z], [x - 0.3, 7.6 * s, z], sail);
 }
+// The Eiffel Tower: four curved legs of lattice, arches, three platforms and the long thin top. It stands on the world map and behind the stadium in France.
+const HALF = [[0, 0.2], [0.09, 0.152], [0.175, 0.115], [0.26, 0.084], [0.35, 0.062], [0.46, 0.045], [0.6, 0.031], [0.74, 0.022], [0.87, 0.015]]; // [height, half width]
+export function eiffel(b, x = 0, z = 0, size = 1) {
+  const start = b.size, block = (w, h, y, color, u = 0, v = 0) => b.box(w, h, w, { color, at: [u, y + h / 2, v] });
+  const iron = '#a87a50', light = '#c99a68', dark = '#6d4a30';
+  const leg = (i) => (i < 5 ? HALF[i][1] * [0.4, 0.42, 0.46, 0.55, 0.7][i] : HALF[i][1]); // width of a leg. Above, the four legs are one
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    block(0.105, 0.03, 0, '#e6d3b0', sx * 0.162, sz * 0.162); // foot of stone
+    for (let i = 0; i + 1 < HALF.length; i++) {
+      const [y0, h0] = HALF[i], [y1, h1] = HALF[i + 1], w0 = leg(i), w1 = leg(i + 1);
+      const P = (h, w, y, u, v) => [sx * (h - w * u), y, sz * (h - w * v)]; // u, v: 0 = outside, 1 = inside
+      const c = [[0, 0], [1, 0], [1, 1], [0, 1]];
+      for (let q = 0; q < 4; q++) {
+        const [u, v] = c[q], [s, t] = c[(q + 1) % 4]; if (i >= 4 && q !== 0 && q !== 3) continue; // nobody sees the inside of the top
+        const f = [P(h0, w0, y0, u, v), P(h0, w0, y0, s, t), P(h1, w1, y1, s, t), P(h1, w1, y1, u, v)], out = q === 0 || q === 3;
+        quad(b, ...(sx * sz > 0 ? f.slice().reverse() : f), out ? dark : '#573a27');
+        if (!out) continue;
+        const grow = (p) => [p[0] * 1.03, p[1], p[2] * 1.03], g = f.map(grow), thin = Math.max(0.006, w0 * 0.15);
+        beam(b, g[0], g[3], thin * 1.3, light); beam(b, g[1], g[2], thin * 1.3, iron); // edges
+        beam(b, g[0], g[2], thin, iron); beam(b, g[1], g[3], thin * 0.8, iron); beam(b, g[3], g[2], thin * 1.6, light); // cross and bar. No two are equally thick, so no faces lie in the same plane
+      }
+    }
+  }
+  for (const s of [-1, 1]) { // arches between the legs
+    let last = null;
+    for (let i = 0; i <= 8; i++) {
+      const a = Math.PI * i / 8, x = -Math.cos(a) * 0.105, y = 0.055 + Math.sin(a) * 0.095, o = s * (0.2 - y * 0.49), p = [[x, y, o], [o, y, x]];
+      if (last) p.forEach((q, k) => beam(b, last[k], q, 0.016, light));
+      last = p;
+    }
+  }
+  const deck = (y, w, h) => { block(w, h, y, light); block(w * 1.07, h * 0.35, y + h * 0.65, dark); };
+  deck(0.165, 0.262, 0.034); deck(0.345, 0.15, 0.028); deck(0.865, 0.056, 0.024);
+  block(0.034, 0.03, 0.889, iron); b.ball(0.018, { color: light, at: [0, 0.922, 0] }, 8, 6); post(b, 0, 0.93, 0, 0.007, 0.11, dark, 0.003, 5);
+  for (let i = start; i < b.size; i++) { b.p[i * 3] = b.p[i * 3] * size + x; b.p[i * 3 + 1] *= size; b.p[i * 3 + 2] = b.p[i * 3 + 2] * size + z; }
+}
 // The same numbers for every start, so a country always looks the same.
 export function dice(seed) { let r = seed; return (a = 0, b = 1) => { r = (r * 16807) % 2147483647; return a + (r / 2147483647) * (b - a); }; }

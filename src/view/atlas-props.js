@@ -4,48 +4,13 @@ import { PLACES } from '../shared/map.js';
 import { COUNTRIES } from '../shared/world.js';
 import { Builder } from './geo.js';
 import { RANGES, UNIT } from './atlas-data.js';
-import { beam, cone, dice, loft, post, quad } from './shapes.js';
+import { beam, cone, dice, eiffel, loft, post, quad } from './shapes.js';
 
 const roof = (b, x, y, z, w, d, h, color) => { const l = x - w / 2, r = x + w / 2, n = z - d / 2, f = z + d / 2; quad(b, [l, y, f], [r, y, f], [r, y + h, z], [l, y + h, z], color); quad(b, [r, y, n], [l, y, n], [l, y + h, z], [r, y + h, z], color); quad(b, [l, y, n], [l, y, f], [l, y + h, z], [l, y + h, z], '#f4e6cc'); quad(b, [r, y, f], [r, y, n], [r, y + h, z], [r, y + h, z], '#f4e6cc'); };
 const block = (b, x, z, w, h, d, color, y = 0) => b.box(w, h, d, { color, at: [x, y + h / 2, z] });
 const pine = (b, x, z, s, color = '#2c7d4a', top = color, y = 0) => { post(b, x, y, z, 0.02 * s, 0.08 * s, '#6b4a34', 0.02 * s, 4); cone(b, x, y + 0.06 * s, z, 0.1 * s, 0.16 * s, color, 6); cone(b, x, y + 0.15 * s, z, 0.075 * s, 0.16 * s, top, 6); };
 const bush = (b, x, z, s, y) => { post(b, x, y, z, 0.014 * s, 0.09 * s, '#7a5236', 0.012 * s, 4); b.ball(0.075 * s, { color: '#2f9a48', at: [x, y + 0.13 * s, z], scale: [1.15, 0.85, 1.15] }, 6, 4); b.ball(0.05 * s, { color: '#46b257', at: [x + 0.03 * s, y + 0.17 * s, z + 0.02 * s] }, 6, 4); };
 const palmTree = (b, x, z, s, y = 0) => { beam(b, [x, y, z], [x + 0.05 * s, y + 0.3 * s, z], 0.045 * s, '#b07a48'); for (let i = 0; i < 6; i++) { const a = i * 1.047, c = Math.cos(a), d = Math.sin(a), X = x + 0.05 * s, Y = y + 0.3 * s, m = [X + c * 0.12 * s, Y + 0.05 * s, z + d * 0.12 * s], w = 0.06 * s; quad(b, [X, Y, z], [m[0] + d * w, m[1], m[2] - c * w], [X + c * 0.24 * s, Y - 0.07 * s, z + d * 0.24 * s], [m[0] - d * w, m[1], m[2] + c * w], i % 2 ? '#36ab58' : '#258a44'); } };
-
-// The Eiffel Tower, 1 high: four curved legs of lattice, arches, three platforms and the long thin top.
-const HALF = [[0, 0.2], [0.09, 0.152], [0.175, 0.115], [0.26, 0.084], [0.35, 0.062], [0.46, 0.045], [0.6, 0.031], [0.74, 0.022], [0.87, 0.015]]; // [height, half width]
-function eiffel(b) {
-  const iron = '#a87a50', light = '#c99a68', dark = '#6d4a30';
-  const leg = (i) => (i < 5 ? HALF[i][1] * [0.4, 0.42, 0.46, 0.55, 0.7][i] : HALF[i][1]); // width of a leg. Above, the four legs are one
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    block(b, sx * 0.162, sz * 0.162, 0.105, 0.03, 0.105, '#e6d3b0'); // foot of stone
-    for (let i = 0; i + 1 < HALF.length; i++) {
-      const [y0, h0] = HALF[i], [y1, h1] = HALF[i + 1], w0 = leg(i), w1 = leg(i + 1);
-      const P = (h, w, y, u, v) => [sx * (h - w * u), y, sz * (h - w * v)]; // u, v: 0 = outside, 1 = inside
-      const c = [[0, 0], [1, 0], [1, 1], [0, 1]];
-      for (let q = 0; q < 4; q++) {
-        const [u, v] = c[q], [s, t] = c[(q + 1) % 4]; if (i >= 4 && q !== 0 && q !== 3) continue; // nobody sees the inside of the top
-        const f = [P(h0, w0, y0, u, v), P(h0, w0, y0, s, t), P(h1, w1, y1, s, t), P(h1, w1, y1, u, v)], out = q === 0 || q === 3;
-        quad(b, ...(sx * sz > 0 ? f.slice().reverse() : f), out ? dark : '#573a27');
-        if (!out) continue;
-        const grow = (p) => [p[0] * 1.02, p[1], p[2] * 1.02], g = f.map(grow), thin = Math.max(0.006, w0 * 0.15);
-        beam(b, g[0], g[3], thin * 1.3, light); beam(b, g[1], g[2], thin * 1.3, iron); // edges
-        beam(b, g[0], g[2], thin, iron); beam(b, g[1], g[3], thin, iron); beam(b, g[3], g[2], thin, light); // cross and bar
-      }
-    }
-  }
-  for (const s of [-1, 1]) { // arches between the legs
-    let last = null;
-    for (let i = 0; i <= 8; i++) {
-      const a = Math.PI * i / 8, x = -Math.cos(a) * 0.105, y = 0.055 + Math.sin(a) * 0.095, o = s * (0.2 - y * 0.49), p = [[x, y, o], [o, y, x]];
-      if (last) p.forEach((q, k) => beam(b, last[k], q, 0.016, light));
-      last = p;
-    }
-  }
-  const deck = (y, w, h) => { block(b, 0, 0, w, h, w, light, y); block(b, 0, 0, w * 1.07, h * 0.35, w * 1.07, dark, y + h * 0.65); };
-  deck(0.165, 0.262, 0.034); deck(0.345, 0.15, 0.028); deck(0.865, 0.056, 0.024);
-  block(b, 0, 0, 0.034, 0.03, 0.034, iron, 0.889); b.ball(0.018, { color: light, at: [0, 0.922, 0] }, 8, 6); post(b, 0, 0.93, 0, 0.007, 0.11, dark, 0.003, 5);
-}
 
 const SIZE = { denmark: 1.3, norway: 1.3, france: 1.5, egypt: 1.6 };
 const LANDMARKS = {
