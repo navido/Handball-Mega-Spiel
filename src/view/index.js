@@ -4,19 +4,23 @@ import * as THREE from 'three';
 import { AWAY, HOME, ROLES, offCourt } from '../shared/constants.js';
 import { TEAMS } from '../shared/teams.js';
 import { brightness } from '../shared/color.js';
-import { Builder, clamp, num } from './geo.js';
+import { Builder, clamp, num, smooth } from './geo.js';
 import { B, HAND, makeFigure, makeShirtTexture } from './figure.js';
 import { animate, newMotion } from './anim.js';
 import { buildHall } from './hall.js';
+import { crowdMood, newMood } from './fans.js';
 import { HALLS } from './halls.js';
 import { createRig } from './camera.js';
 import { INTRO } from '../shared/intro.js';
-import { lightOf } from './light.js';
+import { HALL_LIGHT, house, lightOf, stage } from './light.js';
+import { createShow } from './show.js';
 import { time } from './paint.js';
 import { figureLight, lightFigures, polishFigure, setPolish } from './polish.js';
 import { MIRROR, createMirror, createPost } from './post.js';
 import { createMarkers } from './markers.js';
-import { BALL_SIZE, createBall, createConfetti, createShadows } from './effects.js';
+import { createTrophy } from './trophy.js';
+import { BALL_SIZE, createBall, createConfetti, createImpacts, createShadows } from './effects.js';
+import { BACK, HOLD, createFreeze, createLandings } from './impact.js';
 
 const PICK_RADIUS = 60;
 const V = new THREE.Vector3(), V2 = new THREE.Vector3();
@@ -88,19 +92,30 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     return { ...f, key: shapeKey(kit, lookOf(i)), stool, motion: newMotion(), x: 0, y: 0, z: 0, face: 0, vx: 0, vz: 0, ready: false, shown: false, sitting: false };
   });
   const shadows = createShadows(scene, 14), ball = createBall(scene), markers = createMarkers(scene), confetti = createConfetti(scene);
-  const rig = createRig();
+  const impacts = createImpacts(scene), freeze = createFreeze(), landings = createLandings(14);
+  let shotPace = 0; // speed of the last shot, metres per second
+  const rig = createRig(), trophy = createTrophy(scene);
   rig.setPlace(hall);
+  const show = createShow(scene); show.setHall(hall); show.setTeams(T);
+  const mood = newMood(); // what the crowd feels, filled every frame
   const fallback = menuState(), editor = editorState();
   const editorPlayers = new Array(14).fill(null), editorView = { ...editor, players: editorPlayers };
   let shownPlayer = null, editorT = 0;
-  const ctx = { hasBall: false, defending: false, side: 0, speed: 0, back: false, seven: false, sitting: false, keeper: false, asks: false };
+  // what animate() has to know about a player, see anim.js
+  const ctx = { hasBall: false, defending: false, side: 0, vx: 0, vz: 0, face: 0, seven: false, sitting: false, keeper: false, asks: false, look: 0, lookUp: 0, sees: 0, goals: 0, star: false, joy: 0, tense: false };
+  let thrower = null; // had the ball last. In the phase 'goal' this is the scorer
   const ballPos = new THREE.Vector3(0, 1, 0), lastBall = new THREE.Vector3(0, 1, 0), offset = new THREE.Vector3();
   let W = 0, H = 0, quality = 'high', mode = 'match', lastOwner = null, last = null, ballStarted = false;
 
   const where = (id) => { const f = figures[id]; return f && f.shown && !f.sitting ? f : null; };
 
   function placePlayers(state, dt) {
-    const list = Array.isArray(state.players) ? state.players : [];
+    const list = Array.isArray(state.players) ? state.players : [], b = state.ball || fallback.ball, score = state.score;
+    if (state.phase !== 'goal' && Number.isInteger(b.owner)) thrower = b.owner;
+    if (mode !== 'replay' && score) ctx.goals = num(score[0]) + num(score[1]); // a replay has no score, and shows the same celebration again
+    // the team that has a reason to be happy: 0, 1, 2 = both, -1 = none
+    const winner = state.phase === 'goal' && thrower !== null ? (thrower < 7 ? HOME : AWAY) : state.phase === 'end' && score ? (score[0] === score[1] ? 2 : score[0] > score[1] ? HOME : AWAY) : -1;
+    ctx.tense = !!state.shot;
     for (let i = 0; i < 14; i++) {
       const f = figures[i], p = list[i];
       f.mesh.visible = f.shown = !!p;
@@ -112,7 +127,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
       f.x += (x - f.x) * k; f.z += (z - f.z) * k; f.y += (y - f.y) * (jump ? 1 : 1 - Math.exp(-dt * 45));
       let turn = face - f.face; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
       f.face += jump ? turn : turn * (1 - Math.exp(-dt * 14));
-      if (jump) { f.vx = f.vz = 0; f.ready = true; } else if (dt > 0) {
+      if (jump) { f.vx = f.vz = 0; f.ready = f.motion.fresh = true; } else if (dt > 0) {
         const q = 1 - Math.exp(-dt * 12); f.vx += ((f.x - ox) / dt - f.vx) * q; f.vz += ((f.z - oz) / dt - f.vz) * q;
       }
       f.sitting = f.stool.visible = sitting;
@@ -120,13 +135,17 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
       ctx.sitting = sitting; ctx.keeper = i % 7 === 0;
       ctx.hasBall = !!state.ball && state.ball.owner === i;
       ctx.defending = state.phase !== 'menu' && state.phase !== 'halftime' && state.phase !== 'end' && state.possession !== p.team;
-      ctx.speed = sitting ? 0 : Math.min(9, Math.hypot(f.vx, f.vz));
-      ctx.back = f.vx * Math.sin(f.face) + f.vz * Math.cos(f.face) < -0.2;
+      ctx.vx = f.vx; ctx.vz = f.vz; ctx.face = f.face;
+      ctx.star = state.phase === 'goal' && thrower === i;
+      ctx.joy = winner < 0 ? 0 : winner === 2 || winner === p.team ? 1 : -1;
+      const bx = num(b.x) - f.x, bz = num(b.z) - f.z, far = Math.hypot(bx, bz), look = Math.atan2(bx, bz) - f.face;
+      ctx.look = Math.atan2(Math.sin(look), Math.cos(look)); ctx.lookUp = Math.atan2(num(b.y, 1) - f.y - 1.6, Math.max(0.5, far));
+      ctx.sees = state.phase === 'menu' ? 0 : smooth(0.4, 1, far); // in the menu and the editor the players look at the child
       ctx.side = Math.sign(num(p.side)) * -Math.sign(Math.sin(f.face) || 1) || 0; // world z -> left or right of the figure
       ctx.seven = state.phase === 'seven';
       ctx.asks = p.team === HOME && isOpen(state, i);
       if (p.anim === 'save' && state.shot) f.motion.saveHigh = clamp(num(state.shot.y, 1) / 2, 0, 1);
-      if (ctx.hasBall && p.anim === 'dribble') f.motion.dribble = (f.motion.dribble + dt * 2.1) % 1;
+      if (ctx.hasBall && p.anim === 'dribble') f.motion.dribble = (f.motion.dribble + dt * 2.1 * f.motion.rateNow) % 1;
       animate(f, f.motion, p, ctx, dt);
       f.mesh.position.set(f.x, f.y, f.z); f.mesh.rotation.y = f.face;
       f.mesh.updateMatrixWorld(true);
@@ -157,8 +176,29 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     if (owner !== lastOwner) { offset.copy(lastBall).sub(ballPos); if (offset.length() > 2.2 || !ballStarted) offset.set(0, 0, 0); lastOwner = owner; }
     offset.multiplyScalar(Math.exp(-dt * 16));
     ballPos.add(offset); ballStarted = true;
-    ball.update(ballPos, dt > 0 ? (ballPos.x - lastBall.x) / dt : 0, dt > 0 ? (ballPos.z - lastBall.z) / dt : 0, owner !== null ? 'held' : b.mode, dt);
+    const pace = owner !== null ? 0 : Math.hypot(num(b.vx), num(b.vy), num(b.vz));
+    if (b.mode === 'shot') shotPace = pace;
+    ball.update(ballPos, dt > 0 ? (ballPos.x - lastBall.x) / dt : 0, dt > 0 ? (ballPos.z - lastBall.z) / dt : 0, owner !== null ? 'held' : b.mode, dt, pace);
     lastBall.copy(ballPos);
+  }
+
+  // Dust under players who come down after a jump. Not while a team jumps for joy.
+  function placeImpacts(state, dt) {
+    const quiet = state.phase === 'goal' || state.phase === 'end' || state.phase === 'menu';
+    for (let i = 0; i < 14; i++) {
+      const f = figures[i], hard = landings.step(i, f.x, f.shown ? f.y : 0, f.z);
+      if (hard && !quiet && f.shown && !f.sitting) impacts.dust(f.x, f.z, hard, quality === 'low');
+    }
+    impacts.update(dt);
+  }
+
+  // Everything that makes a hit heavy: stop, star, zoom. With reduced motion there is none of it.
+  function smash(kind, color) {
+    if (rig.calm) return;
+    const b = (last && last.ball) || lastBall;
+    freeze.hit(kind);
+    if (kind !== 'goal') impacts.hit(num(b.x), Math.max(0.2, num(b.y, 1)), num(b.z), clamp(0.6 + shotPace / 50, 0.7, 1.1), color, quality === 'low');
+    rig.kick(0.034);
   }
 
   // Changes the clothes of all players whose team or look changed.
@@ -185,16 +225,16 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   }
 
   // During the TV flight outside: the sun of the country with one large shadow picture.
-  // In the match, menu and editor: the same neutral light in every country, and it follows the play. The players have their own light, see polish.js.
-  const glow = { sun: new THREE.Color(), sky: new THREE.Color(), earth: new THREE.Color(), power: 1, fill: 1 };
+  // In the match, menu and editor: the pale light of the hall (HALL_LIGHT), and it follows the play. The players have their own light, see polish.js.
+  const glow = { sun: new THREE.Color(), sky: new THREE.Color(), earth: new THREE.Color(), power: 1, fill: 1, house: 1 }, bulbs = { power: 1, fill: 1 }; // bulbs: before the light show dims them
   function setLight(aerial, dt) {
-    const key = `${hallId} ${aerial}`, m = hall.mood, s = hall.flip ? -1 : 1, c = sun.shadow.camera;
+    const key = `${hallId} ${aerial}`, m = hall.mood, q = HALL_LIGHT[hallId], s = hall.flip ? -1 : 1, c = sun.shadow.camera;
     let k = 1 - Math.exp(-dt * 2.6);
     if (key !== lit) {
       if (!(hall.open && !aerial && lit === `${hallId} true`)) k = 1; // soft only when the camera dives into an open stadium
       lit = key;
-      glow.sun.set(aerial ? m.light : '#fff4dd'); glow.power = aerial ? m.power : 0.71;
-      glow.sky.set(aerial ? m.sky : '#ffffff'); glow.earth.set(aerial ? m.earth : '#c79f7a'); glow.fill = aerial ? m.fill : 0.78;
+      glow.sun.set(aerial ? m.light : q.sun); glow.power = aerial ? m.power : q.power; glow.house = aerial ? 1 : q.house;
+      glow.sky.set(aerial ? m.sky : q.sky); glow.earth.set(aerial ? m.earth : q.ground); glow.fill = aerial ? m.fill : q.fill;
       const r = aerial ? 105 : 15; Object.assign(c, { left: -r, right: r, top: r, bottom: -r, near: 2, far: aerial ? 420 : 50 }); c.updateProjectionMatrix();
       sun.shadow.normalBias = aerial ? 0.25 : 0.02;
       sun.shadow.mapSize.setScalar(aerial ? 2048 : 1024); sun.shadow.map?.dispose(); sun.shadow.map = null;
@@ -203,7 +243,8 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
       post.mood(m, aerial, hall.open); lightFigures(lightOf(HALLS[hallId]));
     }
     sun.color.lerp(glow.sun, k); fill.color.lerp(glow.sky, k); fill.groundColor.lerp(glow.earth, k);
-    sun.intensity += (glow.power - sun.intensity) * k; fill.intensity += (glow.fill - fill.intensity) * k;
+    bulbs.power += (glow.power - bulbs.power) * k; bulbs.fill += (glow.fill - bulbs.fill) * k; house.uHouse.value += (glow.house - house.uHouse.value) * k;
+    sun.intensity = bulbs.power * show.dim; fill.intensity = bulbs.fill * show.dim; stage.uDim.value = show.dim;
     figureLight.uOwn.value += ((aerial ? 0 : 1) - figureLight.uOwn.value) * k; post.blend(k);
   }
 
@@ -219,16 +260,20 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   const view = {
     render(state, dt) {
       dt = clamp(num(dt, 1 / 60), 0, 0.1);
-      const s = mode === 'team' ? placeEditor(dt) : (mode === 'match' || mode === 'intro') && state && Array.isArray(state.players) && state.players.length ? state : fallback; // the menu has its own line-up
+      const s = mode === 'team' ? placeEditor(dt) : (mode === 'match' || mode === 'intro' || mode === 'replay') && state && Array.isArray(state.players) && state.players.length ? state : fallback; // the menu has its own line-up
       last = s;
       placePlayers(s, dt);
       placeBall(s, dt);
+      placeImpacts(s, dt);
+      freeze.update(dt); // real seconds
       rig.update(s === fallback || s === editorView ? null : s, dt);
       markers.update(mode === 'match' && s !== fallback ? s : null, where, dt);
+      trophy.update(rig.cam, dt, rig.calm);
       const aerial = mode === 'intro' && rig.outside;
       time.value = (time.value + dt) % 3600;
+      show.update(dt, mode === 'intro' && !aerial ? rig.introT : -1, quality !== 'low', rig.calm || aerial);
       setLight(aerial, dt);
-      hall.update(dt, s.phase === 'goal' || s.phase === 'end' ? 0.8 : mode !== 'match' ? 0.3 : s.shot || s.phase === 'seven' ? 0.35 : 0.08, rig.cam.position.y, aerial);
+      hall.update(dt, crowdMood(s, mode, mood), rig.cam.position.y, aerial);
       confetti.update(dt);
       if (!aerial) { const lx = Math.round(rig.focus.x / 2) * 2; sun.target.position.set(lx, 0, 0); sun.position.set(lx - 9, 17, -9); }
       renderer.info.reset();
@@ -241,24 +286,35 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
 
     event(ev) {
       if (!ev) return;
-      const shot = last && last.shot, b = lastBall;
+      show.event(ev);
+      const b = (last && last.ball) || lastBall, shirt = T[ev.team === AWAY ? 1 : 0].colors.shirt, few = quality === 'low';
       switch (ev.type) {
+        case 'shot': ball.tint(shirt); if (ev.team !== AWAY) rig.kick(0.024); break; // no zoom while the child has to swipe for a save
+        case 'pass': ball.tint(null); break;
+        case 'bounce': if (ev.player === undefined) impacts.dust(num(b.x), num(b.z), clamp(Math.abs(num(b.vy)) / 5, 0.2, 1), few); break;
         case 'goal': {
           const home = ev.team !== AWAY, side = home ? 1 : -1;
-          hall.goals[home ? 1 : 0].hit(shot ? shot.y : b.y, shot ? shot.z : b.z);
+          // the ball still needs the time of the stop and the way from the line to the net
+          const wait = 0.7 / Math.max(5, Math.abs(num(b.vx))) + (rig.calm ? 0 : HOLD.goal + BACK / 2);
+          hall.goals[home ? 1 : 0].hit(num(b.y, 1), num(b.z), clamp(0.35 + shotPace / 32, 0.6, 1.1), wait);
+          smash('goal');
           const c = T[home ? 0 : 1].colors;
-          confetti.burst(side * 19.4, 0, home ? [c.shirt, '#ffffff', '#ffe11a', '#ff4f8b', '#35d0ff'] : [c.shirt, '#ffffff', c.keeper]);
-          hall.crowd.cheer(home ? 1 : 0.6); rig.shake(home ? 0.8 : 0.5);
+          confetti.burst(side * 19.4, 0, home ? [c.shirt, '#ffffff', '#ffe11a', '#ff4f8b', '#35d0ff'] : [c.shirt, '#ffffff', c.keeper], few);
+          hall.crowd.cheer(home ? 1 : 0.8, ev.team); rig.shake(home ? 0.8 : 0.5);
           break;
         }
-        case 'save': hall.crowd.cheer(0.8); rig.shake(0.55); break;
-        case 'post': rig.shake(0.7); hall.crowd.cheer(0.4); break;
-        case 'block': case 'steal': case 'intercept': hall.crowd.cheer(0.5); break;
+        case 'save': smash('save', shirt); hall.crowd.cheer(0.8, ev.team); rig.shake(0.55); break;
+        case 'post': smash('post', '#ffffff'); rig.shake(0.7); hall.crowd.cheer(0.4); break;
+        case 'block': smash('block', shirt); rig.shake(0.4); hall.crowd.cheer(0.5, ev.team); break;
+        case 'steal': case 'intercept': hall.crowd.cheer(0.5, ev.team); break;
         case 'suspension': case 'foul': rig.shake(0.3); break;
-        case 'end': confetti.burst(clamp(rig.focus.x, -17, 17) + 2, 0, ['#ffe11a', '#ff4f8b', '#35d0ff', '#ffffff', '#25e06b']); hall.crowd.cheer(1); break;
+        case 'end': confetti.burst(clamp(rig.focus.x, -17, 17) + 2, 0, ['#ffe11a', '#ff4f8b', '#35d0ff', '#ffffff', '#25e06b'], few); hall.crowd.cheer(1, !ev.score || ev.score[0] === ev.score[1] ? undefined : ev.score[0] > ev.score[1] ? HOME : AWAY); break;
         default:
       }
     },
+
+    /** 0..1: factor for the game time of this frame. Below 1 only for a moment after a hit. */
+    timeScale() { return freeze.scale(); },
 
     resize(width, height) {
       W = Math.max(1, Math.round(num(width, 844))); H = Math.max(1, Math.round(num(height, 390)));
@@ -292,11 +348,22 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
       return best;
     },
 
-    setMode(m) { mode = m === 'menu' || m === 'team' || m === 'intro' ? m : 'match'; rig.setMode(mode); },
+    setMode(m) {
+      const next = m === 'menu' || m === 'team' || m === 'intro' || m === 'replay' ? m : 'match';
+      if ((next === 'replay') !== (mode === 'replay')) { // a cut: nobody glides from the old place to the new one
+        for (const f of figures) { f.ready = false; f.motion = newMotion(); }
+        ballStarted = false;
+      }
+      mode = next; rig.setMode(mode);
+      trophy.set(0); // the cup belongs to the end card only
+    },
+    trophy(stars) { trophy.set(stars); }, // 1..3 = bronze, silver, gold cup on the right. 0 = hide
+    startReplay(clip) { confetti.clear(); rig.startReplay(clip); view.setMode('replay'); },
+    get calm() { return rig.calm; },
     intro() { return { t: rig.introT, open: hall.open, done: rig.introT >= (rig.calm ? INTRO.calm : INTRO.seconds) }; },
     showPlayer(index) { shownPlayer = Number.isInteger(index) && index >= 0 && index < 7 ? index : null; rig.closeUp(shownPlayer !== null); },
-    setHall(id) { if (id !== hallId && HALLS[id]) { hallId = id; hall.dispose(); hall = buildHall(scene, T, HALLS[id], id, mirror.uniforms); rig.setPlace(hall); } },
-    setTeams(list) { T = readTeams(list); dress(); hall.setTeams(T); },
+    setHall(id) { if (id !== hallId && HALLS[id]) { hallId = id; hall.dispose(); hall = buildHall(scene, T, HALLS[id], id, mirror.uniforms); rig.setPlace(hall); show.setHall(hall); } },
+    setTeams(list) { T = readTeams(list); dress(); hall.setTeams(T); show.setTeams(T); },
     setQuality(q) { const n = q === 'low' || q === 'medium' ? q : 'high'; if (n !== quality) { quality = n; applyQuality(); } },
     stats() { return { polished: figures.filter((f) => f.mesh.material.defines.POLISH !== undefined).length, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, joke: hall.joking() }; },
   };

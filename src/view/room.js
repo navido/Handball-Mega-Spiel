@@ -1,7 +1,7 @@
 // Walls and roof of a closed hall, seen from the inside. Each kind of roof has its own beams, pillars and lamps.
 import * as THREE from 'three';
 import { Builder, canvasTexture } from './geo.js';
-import { painted } from './paint.js';
+import { dimmed, walled } from './paint.js';
 import { MIRROR } from './post.js';
 import { beam, field, loft } from './shapes.js';
 
@@ -61,7 +61,7 @@ function pillars(b, color, w) {
 
 export function buildRoom(parent, look, glass) {
   const all = new THREE.Group(), roof = new THREE.Group(); parent.add(all); all.add(roof);
-  const lit = painted(new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const lit = walled(new THREE.MeshLambertMaterial({ vertexColors: true }));
   const add = (group, b, material, order = 0) => { const m = new THREE.Mesh(b.build(), material); m.frustumCulled = false; m.renderOrder = order; m.layers.enable(MIRROR); group.add(m); };
   const under = new Builder(); field(under, -48, -30, 40, 30, '#3a4a66');
   add(all, under, new THREE.MeshBasicMaterial({ vertexColors: true, depthTest: false, depthWrite: false }), -11);
@@ -72,7 +72,7 @@ export function buildRoom(parent, look, glass) {
   // pictures of the country on the three walls, above the band
   const mural = canvasTexture(1024, 256, (g, w, h) => { g.fillStyle = look.wall; g.fillRect(0, 0, w, h); look.mural(g, w, h); });
   mural.wrapS = THREE.RepeatWrapping;
-  const picture = new THREE.MeshBasicMaterial({ map: mural, color: '#d8d8d8' });
+  const picture = dimmed(new THREE.MeshBasicMaterial({ map: mural }), 0.66, 0.85); // calm, the court is the stage
   for (const [x, z, turn, width] of [[X - 0.3, 0, -PI / 2, 48], [10, -Z + 0.3, 0, 48], [10, Z - 0.3, PI, 48]]) {
     const geometry = new THREE.PlaneGeometry(width, 5.9), uv = geometry.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * width / 23.6);
@@ -82,6 +82,6 @@ export function buildRoom(parent, look, glass) {
   const beams = new Builder(), lamps = new Builder();
   if (!glass) beams.box(90, 0.3, 50, { color: { pagoda: '#6b4a50', ship: '#6b4028' }[look.roof] || '#3b4d70', at: [0, H, 0] });
   ROOFS[look.roof](beams, lamps);
-  add(roof, beams, lit); add(roof, lamps, new THREE.MeshBasicMaterial({ vertexColors: true }));
+  add(roof, beams, lit); add(roof, lamps, dimmed(new THREE.MeshBasicMaterial({ vertexColors: true })));
   return { all, roof };
 }

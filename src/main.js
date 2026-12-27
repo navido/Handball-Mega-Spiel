@@ -3,6 +3,7 @@ import { STEP } from './shared/constants.js';
 import { cleanTeam, dressTeams } from './shared/team.js';
 import { cleanProgress, countryOf, isOpen, needsHelp, nextCountry, recordResult } from './shared/world.js';
 import { detectLanguage, setLanguage } from './shared/i18n.js';
+import { createPlayer, createRecorder } from './shared/replay.js';
 import { createMatch } from './sim/index.js';
 import { createView } from './view/index.js';
 import { createUI } from './ui/index.js';
@@ -46,9 +47,10 @@ const audio = createAudio();
 audio.setOn(settings.sound);
 const view = createView(canvas, { teams, hall: country });
 
-let mode = 'menu'; // 'menu' | 'world' | 'team' | 'intro' | 'match' | 'pause' | 'halftime' | 'end'
+let mode = 'menu'; // 'menu' | 'world' | 'team' | 'intro' | 'match' | 'replay' | 'pause' | 'halftime' | 'end'
 let match = null;
 let rest = 0; // time that is not simulated yet
+let recorder = null, clip = null, player = null, back = 'match'; // goal replay: last goal, running replay, mode after it
 
 const newMatch = () => createMatch({
   seed: Number(params.get('seed')) || (Math.random() * 2 ** 31) | 0,
@@ -86,6 +88,7 @@ function finish() {
   ui.setProgress(progress);
   setMode('end');
   ui.showEnd(match.state, result);
+  view.trophy(result.stars || 0); // after setMode, which hides it
   goal = result.next || country;
 }
 let goal = country; // the country that the map shows first
@@ -112,12 +115,40 @@ function start() {
 }
 function kickoff() {
   rest = 0;
+  recorder = createRecorder(); clip = null;
   view.setMode('match');
   ui.showMatch();
   setMode('match');
 }
 
+// Goal replay. The match waits. It starts alone only after a special goal, see highlightOf(), otherwise with a button.
+// '?replay=0' leaves out the automatic ones, for tests.
+const autoReplay = params.get('replay') !== '0' && !view.calm;
+function startReplay(why = null) {
+  if (!clip || (mode !== 'match' && mode !== 'pause')) return;
+  back = mode;
+  player = createPlayer(clip);
+  view.startReplay(clip);
+  ui.showReplay({ ...clip, why });
+  setMode('replay');
+}
+function endReplay() {
+  if (mode !== 'replay') return;
+  player = null;
+  view.setMode('match');
+  view.render(match.state, STEP); // the pause shows a still picture
+  if (back === 'pause') { setMode('pause'); ui.showPause(); } else { ui.showMatch(); setMode('match'); }
+}
+function runReplay(dt) {
+  for (const ev of player.step(dt)) {
+    view.event(ev);
+    audio.event(ev.type === 'goal' ? { type: 'net' } : ev); // the fans cheer only once
+  }
+  if (player.done) endReplay();
+}
+
 function pause() {
+  if (mode === 'replay') { back = 'pause'; endReplay(); return; }
   if (mode !== 'match') return;
   setMode('pause');
   ui.showPause();
@@ -136,6 +167,8 @@ const ui = createUI(document.getElementById('ui'), {
     startIntro();
   },
   onSkip: endIntro,
+  onReplay: () => startReplay(),
+  onReplayDone: endReplay,
   onWorld() {
     audio.unlock();
     match = newMatch();
@@ -177,11 +210,14 @@ function advance(seconds) {
   while (rest >= STEP && mode === 'match') {
     rest -= STEP;
     match.step(STEP);
-    for (const ev of match.drainEvents()) {
+    const events = match.drainEvents(), goalClip = recorder.step(match.state, events);
+    for (const ev of events) {
+      if (ev.type === 'goal') clip = null; // the button must not show an older goal
       view.event(ev);
       ui.event(ev);
       audio.event(ev);
     }
+    if (goalClip) { clip = goalClip; if (clip.why && autoReplay && match.state.phase === 'goal') startReplay(clip.why); }
     if (match.state.phase === 'halftime') { setMode('halftime'); ui.showHalftime(match.state); }
     if (match.state.phase === 'end') finish();
   }
@@ -206,12 +242,14 @@ function frame(now) {
   last = now;
   watchSpeed(real);
   const dt = Math.min(0.05, real);
-  advance(dt);
+  if (mode === 'replay') runReplay(dt);
+  else advance(dt * view.timeScale());
   draw(mode === 'pause' ? 0 : dt);
   if (mode === 'match') { ui.update(match.state); audio.update(match.state); }
 }
 function draw(dt) {
-  view.render(match.state, dt);
+  view.render(mode === 'replay' ? player.state : match.state, dt);
+  if (mode === 'match') ui.offerReplay(!!clip, clip?.half === match.state.half && ['goal', 'kickoff'].includes(match.state.phase));
   if (mode !== 'intro') return;
   const intro = view.intro();
   ui.updateIntro(intro);
@@ -245,7 +283,8 @@ window.__game = {
   run(seconds) {
     if (mode === 'intro') { for (let t = 0; t < seconds && mode === 'intro'; t += 0.1) draw(0.1); return; }
     for (let t = 0; t < seconds && mode === 'match'; t += STEP) advance(STEP);
-    view.render(match.state, STEP);
+    if (mode === 'replay') { for (let t = 0; t < seconds && mode === 'replay'; t += STEP) runReplay(STEP); }
+    draw(STEP);
     if (mode === 'match') ui.update(match.state);
   },
 };

@@ -1,0 +1,89 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { COUNTRIES } from '../../src/shared/world.js';
+import { INTRO } from '../../src/shared/intro.js';
+import { DARKEST, HALL_LIGHT, house, stage } from '../../src/view/light.js';
+import { dimmed, housed, painted, walled } from '../../src/view/paint.js';
+import { FLASH, createFlashes, createShow, dimOf, lampColor, showLevel, sweepLevel } from '../../src/view/show.js';
+
+const TEAMS = [{ colors: { shirt: '#ff7a1a' } }, { colors: { shirt: '#1a6fd0' } }];
+const SEATS = Array.from({ length: 300 }, (_, i) => [-15 + (i % 40), 1 + Math.floor(i / 40), -16 - Math.floor(i / 40), 0, 0.5]);
+const dice = () => { let r = 11; return () => { r = (r * 16807) % 2147483647; return r / 2147483647; }; };
+
+test('the hall light of every country is pale and bright, and the stands are darker than the court', () => {
+  assert.deepEqual(Object.keys(HALL_LIGHT).sort(), COUNTRIES.map((c) => c.id).sort());
+  for (const [id, l] of Object.entries(HALL_LIGHT)) {
+    for (const k of ['sun', 'sky', 'ground']) assert.match(l[k], /^#[0-9a-f]{6}$/, `${id} ${k}`);
+    for (const k of ['sun', 'sky']) for (const i of [1, 3, 5]) assert.ok(parseInt(l[k].slice(i, i + 2), 16) >= 0xb0, `${id} ${k}`);
+    const court = l.fill + l.power * 0.8; // the lamp stands at an angle, see index.js
+    assert.ok(court > 1.25 && court < 1.5, `${id}: court ${court}`);
+    assert.ok(l.house >= 0.6 && l.house <= 0.85, `${id}: stands ${l.house}`);
+  }
+});
+
+test('the light show starts inside the hall and ends at full light before the match', () => {
+  for (const [open, night] of [[false, 0], [true, 0], [true, 1]]) {
+    let most = 0, old = null;
+    for (let t = -1; t <= INTRO.seconds + 1; t += 0.05) {
+      const v = showLevel(t, open, night), dim = dimOf(v);
+      assert.ok(dim >= DARKEST - 1e-9 && dim <= 1, `dim ${dim} at ${t}`);
+      if (t < INTRO.inside - 0.01 || t >= INTRO.seconds - 0.15) assert.equal(v, 0, `level at ${t}`);
+      // only the cut into a closed hall may be sudden
+      if (old !== null && (open || t > INTRO.inside + 0.1)) assert.ok(Math.abs(v - old) < 0.1, `jump at ${t}`);
+      old = v; most = Math.max(most, v);
+    }
+    assert.equal(most > 0.9, !open);
+    assert.ok(open ? most > 0.3 : true);
+  }
+  assert.equal(showLevel(-1), 0); assert.equal(showLevel(NaN), 0);
+});
+
+test('a goal lights the stands softly for about two seconds', () => {
+  assert.equal(sweepLevel(-1), 0); assert.equal(sweepLevel(0), 0); assert.equal(sweepLevel(1), 1); assert.equal(sweepLevel(2.5), 0);
+  for (const hex of ['#000000', '#ffffff', '#1a6fd0', '#ff7a1a']) { const c = lampColor(hex); assert.ok(Math.abs(Math.max(c.x, c.y, c.z) - 1) < 1e-9 && Math.min(c.x, c.y, c.z) >= 0, hex); }
+});
+
+test('camera flashes never flicker in one place and are few in the whole hall', () => {
+  const f = createFlashes(dice()), all = []; f.setSeats(SEATS);
+  for (let i = 0; i < 60 * 20; i++) {
+    const clock = i / 60, k = f.update(clock, 1 / 60, 500);
+    if (k >= 0) all.push([f.data[k * 4], f.data[k * 4 + 2], clock]);
+  }
+  assert.ok(all.length > 40, `${all.length} flashes`);
+  for (const [x, z, t] of all) {
+    assert.ok(all.filter((q) => q[2] >= t && q[2] < t + 1).length <= FLASH.rate + 2);
+    assert.ok(all.filter((q) => q[2] >= t && q[2] < t + 1 && Math.hypot(q[0] - x, q[1] - z) < 1.5).length <= 3);
+  }
+  assert.equal(f.update(30, 1, 0), -1);
+  const empty = createFlashes(); empty.setSeats([]); assert.equal(empty.update(1, 1, 9), -1);
+});
+
+test('the show draws nothing while nothing happens, and nothing with reduced motion', () => {
+  const scene = new THREE.Scene(), show = createShow(scene), drawn = () => scene.children.filter((m) => m.visible).length;
+  show.setHall({ open: false, mood: {}, seats: SEATS, heightAt: (d) => (d < 0 ? 0 : 1 + d * 0.6) }); show.setTeams(TEAMS);
+  const triangles = scene.children.reduce((n, m) => n + m.geometry.index.count / 3 * (m.geometry.instanceCount < 1e6 ? m.geometry.instanceCount : 1), 0);
+  assert.ok(scene.children.length <= 4 && triangles < 3000, `${scene.children.length} calls, ${triangles} triangles`);
+  for (const m of scene.children) assert.ok(m.geometry.attributes.position.array.every(Number.isFinite));
+  show.update(0.05, -1, true, false); assert.equal(drawn(), 0); assert.equal(show.dim, 1);
+  show.event({ type: 'goal', team: 0 }); show.update(0.3, -1, true, false); assert.equal(drawn(), 2);
+  for (let i = 0; i < 40; i++) show.update(0.1, -1, true, false);
+  assert.equal(drawn(), 0);
+  show.event({ type: 'goal', team: 1 }); show.update(0.1, INTRO.inside + 0.5, true, true); assert.equal(drawn(), 0); assert.equal(show.dim, 1);
+  // a tap in the dark: the light comes back quickly, but not at once
+  show.update(0.1, INTRO.inside + 0.5, true, false); assert.ok(show.dim < 0.5);
+  show.update(0.1, -1, true, false); assert.ok(show.dim < 0.6);
+  for (let i = 0; i < 8; i++) show.update(0.1, -1, true, false);
+  assert.equal(show.dim, 1);
+});
+
+test('stands, walls and lamps share the light of the hall, buildings outside do not', () => {
+  const compile = (paint, kind) => {
+    const s = { uniforms: {}, vertexShader: THREE.ShaderLib[kind].vertexShader, fragmentShader: THREE.ShaderLib[kind].fragmentShader };
+    paint(kind === 'basic' ? new THREE.MeshBasicMaterial() : new THREE.MeshLambertMaterial()).onBeforeCompile(s);
+    return s;
+  };
+  for (const paint of [housed, walled]) { const s = compile(paint, 'lambert'); assert.equal(s.uniforms.uHouse, house.uHouse); assert.match(s.fragmentShader, /outgoingLight[^;]*uHouse/); }
+  const lamp = compile(dimmed, 'basic'); assert.equal(lamp.uniforms.uDim, stage.uDim); assert.match(lamp.fragmentShader, /1\.00 \* uDim/);
+  assert.doesNotMatch(compile(painted, 'lambert').fragmentShader, /uHouse/);
+});

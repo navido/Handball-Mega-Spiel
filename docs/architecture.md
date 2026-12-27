@@ -111,6 +111,19 @@ The phase 'goal' is longer by that time. The scorer looks to -x, the others step
 
 Fouls, seven-metre throws and the end of a half also send 'whistle'.
 
+## Goal replay: `src/shared/replay.js`
+
+Pure JavaScript. The match waits during a replay and goes on where it was.
+
+    createRecorder().step(state, events) -> clip | null   // main calls it after every step. A clip comes once per goal, 0.9 s after it
+    createPlayer(clip) -> { state, step(dt) -> events, done }   // state has the fields that the view needs
+    highlightOf(goal, seen) -> 'late' | 'far' | 'corner' | null  // why a goal is shown without being asked
+
+- A replay starts alone only after a special goal of the child: at most two per match, never twice in a row. A decisive goal in the last 15 seconds always counts.
+- A goal of the opponent never starts alone. With reduced motion nothing starts alone.
+- After every goal a button shows it, until the next attack. The pause card keeps the button for the last goal.
+- A tap ends the replay. For tests: `?replay=0` leaves out the automatic ones.
+
 ## View: `src/view/index.js`
 
     createView(canvas, { teams, hall: countryId }) -> view
@@ -119,11 +132,15 @@ Fouls, seven-metre throws and the end of a half also send 'whistle'.
     view.resize(width, height)
     view.project(x, y, z) -> { sx, sy }  // CSS pixels in the canvas
     view.pick(sx, sy, { team, exclude }) -> id | null   // generous: nearest player within about 60 px
-    view.setMode('menu' | 'team' | 'intro' | 'match') // intro = TV flight from outside into the stadium, menu = slow camera flight through the hall, team = preview for the editor
+    view.setMode('menu' | 'team' | 'intro' | 'match' | 'replay') // intro = TV flight from outside into the stadium, menu = slow camera flight through the hall, team = preview for the editor
     view.showPlayer(index | null)        // team mode: one player of HOME close up, or three players
     view.setHall(countryId)              // builds the stadium of another country
     view.setTeams(teams)                 // new clothes, looks, boards and crowd without a restart
     view.intro() -> { t, open, done }    // seconds of the flight, open air or not, flight is over
+    view.startReplay(clip)               // mode 'replay' with its own low camera, see Goal replay
+    view.timeScale() -> 0..1             // factor for the game time of this frame. Below 1 only for a moment after a save, post, block or goal.
+                                         // Counts real seconds, always 1 with reduced motion
+    view.trophy(stars)                   // 1..3 = bronze, silver or gold cup beside the end card, 0 = hide. setMode hides it too
     view.setQuality('low' | 'medium' | 'high') // medium: no reflections on the floor. low: also no finished picture (post.js)
     view.stats() -> { calls, triangles, polished, joke }  // joke = the boards show the "six seven" joke now
                                          // polished = number of players with gloss, 0 in 'low'
@@ -132,20 +149,30 @@ Fouls, seven-metre throws and the end of a half also send 'whistle'.
 
 | File in `src/view` | What it holds |
 |---|---|
-| `hall.js`, `halls.js` | the inside: court, boards, benches, goals, crowd, walking fans; `HALLS` = colours and wall pictures of every country |
+| `hall.js`, `halls.js` | the inside: court, boards, benches, goals; `HALLS` = colours and wall pictures of every country |
 | `stands.js` | the steps, seats and decoration of the stands, one kind per country |
 | `room.js` | walls, roof and lamps of closed halls |
 | `places.js`, `outside.js`, `shapes.js` | the building from outside and the land around it. `open` = no roof, the land stays visible in the match |
 | `moods.js` | sun, sky, mist, weather and colours of every country |
-| `fans.js` | paths of the walking fans, places of the stairs (`AISLES`). No three.js |
+| `crowd.js` | the audience: fans, flags, scarves, banners and the walking fans. All of it moves in the vertex shader |
+| `fans.js` | paths of the walking fans, places of the stairs (`AISLES`), who sits in which block (`blockOf`), who holds what (`dressSeats`), the wave (`wavePlace`), what the crowd feels (`crowdMood`). No three.js |
+| `show.js` | light show of the entrance, camera flashes, goal colours on the stands. Draws nothing while nothing happens |
 | `flight.js` | path of the camera in the TV intro |
 | `paint.js`, `weather.js`, `post.js` | shaders: painted materials and sky, particles and light beams, finished picture (ink lines, mist, blur, glow), reflections on the floor |
 
 The other files: `index.js` is the view itself, `figure.js` and `anim.js` build and move the players, `bench.js` says who sits, `camera.js` moves the camera,
-`polish.js` is the material of the players, `light.js` their light, `noise.js` the noise picture for fabric and hair, `boards.js` says where the boards stand,
+`anim-move.js` holds steps, lean, braking and landing, `anim-throw.js` the throws, `anim-mood.js` celebrations, bench and idle, `anim-style.js` the style of every player, `anim-pose.js` the joint limits,
+`impact.js` holds the numbers of a hit (stop, zoom, net, trail, sparks) without three.js, `trophy.js` the cup of the end screen,
+`polish.js` is the material of the players, `light.js` the light of the hall, of the players and of the stands, `noise.js` the noise picture for fabric and hair, `boards.js` says where the boards stand,
 `effects.js` holds the ball, the shadows and the confetti, `markers.js` the marks on the court, `joke.js` the joke on the boards, `geo.js` the tools for geometry.
 
 - The ground and the floor of the court have no depth. They are drawn first, in the order sky -20, ground -15, shadows -14, floor -10. `post.js` works out their distance from the height 0.
+- See-through effects use `veil()` in `effects.js`. It leaves the alpha channel alone, so the marks of the players stay.
+- `hall.crowd.cheer(level, team)`: the fans of `team` are happy, the others slump at big moments. Without a team everybody cheers.
+- `house.uHouse` in `light.js` is the brightness of the stands and the crowd, 1 = as bright as the court. `stage.uDim` dims things that get no light from the scene.
+- Flags and banners stay behind the front edge of the stands.
+- The throws in `anim-throw.js` depend only on `animT`. `WINDUP` there must be equal to the times in `tuning.js`; a test checks it.
+- The zoom after a hit is at most 4 % and comes on top of the camera layout, which always counts with the fixed field of view.
 - Objects on the layer `MIRROR` are reflected by the floor.
 - `main.js` lowers the quality in two steps when the device is too slow.
 - Budget for one frame in a match: at most 110 draw calls and 250,000 triangles in 'high'. A test checks it.
@@ -179,8 +206,8 @@ The other files: `index.js` is the view itself, `figure.js` and `anim.js` build 
 - `Builder.tint()` paints shade into the vertex colours of the figures: below the chin, under the arms. This costs nothing per frame.
 - The floor reflects only players who are in the picture and not on the bench.
 - In the TV flight outside, `post.js` changes the whole picture, players too.
-- The light of the hall is the same in every country. Only the TV flight outside uses the sun of `moods.js`.
-- The ball and the goals use `glossy()`, buildings use `painted()`, the land uses `ground()`. They have no mark.
+- `HALL_LIGHT` in `light.js` gives every country a pale hall light of its own. Only the TV flight outside uses the sun of `moods.js`.
+- The ball and the goals use `glossy()`, buildings use `painted()`, walls inside `walled()`, stands `housed()`, boards and lamps `dimmed()`, the land uses `ground()`. They have no mark.
 
 ### TV intro
 
@@ -211,8 +238,9 @@ What a gesture means depends on the state:
 
 ## UI: `src/ui/index.js`
 
-    createUI(root, { teams, team, progress, settings, onWorld, onTeamOpen, onTeam(saved team), onTeamFocus(index | null), onTeamDone, onStart({country, difficulty}), onSkip, onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings(settings), project }) -> ui
+    createUI(root, { teams, team, progress, settings, onWorld, onTeamOpen, onTeam(saved team), onTeamFocus(index | null), onTeamDone, onStart({country, difficulty}), onSkip, onReplay, onReplayDone, onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings(settings), project }) -> ui
     ui.showMenu() / ui.showWorld(countryId) / ui.showTeam() / ui.showIntro(countryId) / ui.showMatch() / ui.showPause() / ui.showHalftime(state) / ui.showEnd(state, result of recordResult)
+    ui.offerReplay(any, now) / ui.showReplay({ team, player, why })
     ui.updateIntro(view.intro()) // every frame of the intro
     ui.setTeams(teams)        // after onTeam and in another country
     ui.setProgress(progress)
@@ -229,4 +257,5 @@ The team editor is `src/ui/team.js`. It covers the left 60 % of the screen; the 
 
     createAudio() -> { unlock(), setOn(bool), event(ev), update(state), intro(view.intro() | null), pause(bool) }
 
-Web Audio only, no files.
+Web Audio only. Recorded sounds are in `src/audio/samples/` (only CC0, see `CREDITS.md` there). `build.mjs` puts them into the bundle as base64, so there is no request.
+Every recording has a synthetic sound behind it, which plays when the file is missing. `mix.js` holds the pure decisions: excitement, crowd layers, drums, stereo side.

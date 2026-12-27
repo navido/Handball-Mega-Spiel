@@ -33,6 +33,13 @@ export function chooseHint(state, learned, waited = 0) {
 
 export function resultOf([us, them]) { return us > them ? 'win' : us === them ? 'draw' : 'loss'; }
 
+// The score on the cards counts up. q = 0..1, part of the time that is over. At 1 it is exactly the score.
+export function countUp(score, q) {
+  if (!(q < 1)) return [...score];
+  const k = 1 - (1 - Math.max(0, q)) ** 2; // fast at first, slow at the end
+  return score.map((n) => Math.min(n, Math.floor(n * k)));
+}
+
 export function clockText(seconds) {
   const s = Math.max(0, Math.ceil(seconds - 1e-6));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;

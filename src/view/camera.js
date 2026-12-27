@@ -5,9 +5,11 @@ import { AWAY, GOAL, HOME, offCourt } from '../shared/constants.js';
 import { clamp, num, smooth } from './geo.js';
 import { INTRO } from '../shared/intro.js';
 import { flight } from './flight.js';
+import { createZoom } from './impact.js';
 
 const TOP_PX = 54, BOTTOM_PX = 14, SIDE_PX = 22; // free for HUD and rings
 const FOV = 38;
+const mix = (a, b, k) => a + (b - a) * k;
 const FREE = 0.4; // right part of the picture that the team editor leaves free (.hms-panel in ui/css.js)
 
 export function createRig() {
@@ -17,7 +19,8 @@ export function createRig() {
   const cur = new Float64Array(5), goal = new Float64Array(5), vel = new Float64Array(5);
   let first = true, mode = 'match', situation = '', before = '', soft = 0, menuT = 0, shake = 0, shakeT = 0;
   const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const focus = new THREE.Vector3();
+  const focus = new THREE.Vector3(), zoom = createZoom();
+  let zoomed = 1;
 
   let sp = 0, cp = 1, aT = 0, aB = 0, aL = 0, aR = 0;
   const start = (pitch) => { goal[3] = pitch; sp = Math.sin(pitch); cp = Math.cos(pitch); aT = aB = aL = aR = -1e9; };
@@ -118,6 +121,33 @@ export function createRig() {
     focus.set(num(p.x), 0, 0);
   }
 
+  // Goal replay: low and close beside the thrower, then along with the ball to the goal. For a goal of AWAY from behind the own net.
+  // It always looks towards +x, because only there are stands. info: { team, from: [x, z] of the throw, z of the goal, pictures }
+  let replayInfo = null, replaySide = 1;
+  function startReplay(clip) {
+    replayInfo = clip;
+    if (!clip) return;
+    // the side with more free space, so that nobody stands in front of the camera
+    const [x, z] = clip.from, at = clip.pictures[clip.pictures.length >> 1].players;
+    const room = (s) => { let d = 9 - Math.abs(z + s * 2.4); for (const p of at) if (!offCourt(p) && p.id !== clip.player) d = Math.min(d, Math.hypot(p.x - (x - 2.6), p.z - (z + s * 1.6))); return d; };
+    replaySide = room(1) >= room(-1) ? 1 : -1;
+  }
+  function replay(state) {
+    readBall(state);
+    const b = state.ball, home = replayInfo.team === HOME;
+    let ax, ay, az;
+    if (home) {
+      goal[0] = Math.min(bx - 4.4, 15.2); goal[1] = 1.55; goal[2] = clamp(bz + replaySide * 2.3, -8.5, 8.5);
+      ax = Math.min(20, bx + 3); ay = 1.15; az = mix(bz, replayInfo.z, 0.45);
+    } else {
+      goal[0] = -23.6; goal[1] = 2.5; goal[2] = replaySide * 1.5;
+      ax = Math.max(-19, bx); ay = Math.max(0.8, num(b.y, 1) * 0.6 + 0.4); az = bz * 0.8;
+    }
+    const dx = ax - goal[0], dy = ay - goal[1], dz = az - goal[2];
+    goal[3] = Math.atan2(-dy, Math.hypot(dx, dz)); goal[4] = Math.atan2(dz, dx);
+    focus.set(bx, 0, bz);
+  }
+
   function choose(state) {
     if (starOf(state)) return 'star';
     // keep the side after a goal or whistle until the next attack starts
@@ -142,7 +172,9 @@ export function createRig() {
       mode = m; situation = '';
     },
     closeUp(on) { close = on; },
+    startReplay,
     shake(v) { if (!calm) shake = Math.max(shake, v); },
+    kick(v) { if (!calm) zoom.kick(v); }, // short zoom, see impact.js
     resize(w, h) {
       W = w; H = h;
       const t = Math.tan(FOV * Math.PI / 360);
@@ -151,11 +183,12 @@ export function createRig() {
       first = true;
     },
     update(state, dt) {
-      const s = mode === 'team' || mode === 'intro' ? mode : mode === 'menu' || !state ? 'menu' : choose(state);
+      const s = mode === 'team' || mode === 'intro' || (mode === 'replay' && replayInfo && state) ? mode : mode === 'menu' || !state ? 'menu' : choose(state);
       if (s !== situation) { before = situation; situation = s; soft = s === 'star' ? 0 : 1; }
       if (s === 'menu') menu(dt);
       else if (s === 'team') team();
       else if (s === 'intro') intro(dt);
+      else if (s === 'replay') replay(state);
       else if (s === 'star') star(starOf(state));
       else if (s === 'defence') defence(state);
       else if (s === 'attack') attack(state);
@@ -169,9 +202,13 @@ export function createRig() {
           vel[i] = (vel[i] - w * q) * e; cur[i] = goal[i] + (d + q) * e;
         }
       }
-      shakeT += dt; shake = Math.max(0, shake - dt * 1.6);
-      const j = shake * shake * 0.22;
-      cam.position.set(cur[0], cur[1] + Math.sin(shakeT * 47) * j, cur[2] + Math.sin(shakeT * 39 + 1) * j);
+      // hard at first, then it rings out softly
+      shakeT += dt; shake *= Math.exp(-dt * 3.4); if (shake < 0.02) shake = 0;
+      const j = shake * shake * 0.24;
+      cam.position.set(cur[0], cur[1] + (Math.sin(shakeT * 47) * 0.7 + Math.sin(shakeT * 71 + 2) * 0.3) * j, cur[2] + (Math.sin(shakeT * 39 + 1) * 0.7 + Math.sin(shakeT * 63) * 0.3) * j);
+      // the layout above always counts with FOV, the zoom only comes on top
+      const near = 1 + zoom.update(dt);
+      if (near !== zoomed) { zoomed = near; cam.fov = Math.atan(Math.tan(FOV * Math.PI / 360) / near) * 360 / Math.PI; cam.updateProjectionMatrix(); }
       cam.rotation.order = 'YXZ';
       cam.rotation.set(-cur[3], -Math.PI / 2 - cur[4], 0);
       cam.updateMatrixWorld();

@@ -2,7 +2,7 @@
 //   node build.mjs           build
 //   node build.mjs --serve   build and serve on http://localhost:8080 (also for a phone in the same network)
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,8 +12,13 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 const out = join(root, 'dist');
 
 const { version: release } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+const sounds = join(root, 'src/audio/samples');
+const samples = Object.fromEntries(readdirSync(sounds).filter((f) => f.endsWith('.mp3')).sort().map((f) => [f.slice(0, -4), readFileSync(join(sounds, f)).toString('base64')]));
 const result = await build({
-  define: { __VERSION__: JSON.stringify(release.replace(/\.0$/, '')) }, // 2.1.0 is shown as 2.1
+  define: {
+    __VERSION__: JSON.stringify(release.replace(/\.0$/, '')), // 2.1.0 is shown as 2.1
+    __SAMPLES__: JSON.stringify(samples), // src/audio/samples.js
+  },
   entryPoints: [join(root, 'src/main.js')],
   bundle: true, minify: true, write: false, format: 'iife', target: ['safari14'], legalComments: 'none',
 });
