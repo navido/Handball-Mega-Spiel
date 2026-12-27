@@ -264,6 +264,18 @@ A film studio for the trailer. It bundles the real view and patches it only in t
 
 `shots.js` holds the ten shots as small scenes in time, `lens.js` the camera and the three looks, `studio.js` takes the pictures.
 
+The film (30 s, 1080 x 1920, 30 pictures a second) uses the same page:
+
+    npm run build && node dev/trailer/record.mjs game           // three seconds of the real game for the phone in the film
+    node dev/trailer/render.mjs studio.html game out all        // 900 pictures. 'hero:0-45,goal' = parts, for several runs at once
+    node dev/trailer/sound.mjs sound.wav
+    dev/trailer/finish.sh out sound.wav trailer.mp4
+
+- `cuts.js`: the eleven cuts. Each has a clock (slow motion, freeze), a camera, and `props(view)`, which adds the words and moves them.
+- `text.js`: words as solid letters in the scene. They get light, throw shadows, are mirrored by the floor, and players hide them. `glyphs.json` holds the outlines of Bowlby One (`glyphs-license.txt`).
+- `film.js`: plays a cut in fixed steps with fixed chance and averages the moments of one open shutter. Stickers have no motion blur.
+- `sound.mjs`: the mix, with a time in the film for every hit. Move a cut in `cuts.js` and its sounds must move too.
+
 ## Audio: `src/audio/index.js`
 
     createAudio() -> { unlock(), setOn(bool), event(ev), update(state), intro(view.intro() | null), pause(bool) }

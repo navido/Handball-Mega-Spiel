@@ -2,11 +2,11 @@
 // Units and angles as in docs/architecture.md: face 0 looks to +z, PI/2 to +x. print = dark, middle and paper colour of the look "sticker".
 const E = Math.PI / 2, JUMP = 0.62;
 const AWAY = [0, 60, 0.01]; // a lamp that is not needed
-const ease = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
-const hop = (t, high, long = JUMP) => (t <= 0 || t >= long ? 0 : high * 4 * (t / long) * (1 - t / long));
+export const ease = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
+export const hop = (t, high, long = JUMP) => (t <= 0 || t >= long ? 0 : high * 4 * (t / long) * (1 - t / long));
 
 // players: { id: { x, z, face, anim, ... } }. Everybody else is not in the picture.
-function scene(players, ball, more = {}) {
+export function scene(players, ball, more = {}) {
   const list = Array(14).fill(null);
   for (const [id, p] of Object.entries(players)) list[id] = { id: +id, team: id < 7 ? 0 : 1, role: ['GK', 'LW', 'LB', 'CB', 'RB', 'RW', 'PV'][id % 7], x: 0, z: 0, y: 0, face: id < 7 ? E : -E, speed: 0, anim: 'idle', animT: 0, out: 0, bench: false, side: 0, ...p };
   return { phase: 'play', phaseT: 1, half: 2, clock: 5, score: [6, 6], possession: 0, slowmo: 1, controlled: null, players: list, passOptions: [], aim: null, shot: null, seven: null, stats: [{}, {}],

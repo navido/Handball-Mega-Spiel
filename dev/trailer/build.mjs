@@ -28,7 +28,7 @@ const PATCH = {
     ['aerial ? 2048 : 1024', '4096'], ['sun.position.set(lx - 9, 17, -9);', 'sun.position.set(lx + CINE.sun[0], CINE.sun[1], CINE.sun[2]);'],
     ['const r = aerial ? 105 : 15;', 'const r = aerial ? 105 : 9;'],
     ['const lx = Math.round(rig.focus.x / 2) * 2; sun.target.position.set(lx, 0, 0);', 'const lx = rig.focus.x; sun.target.position.set(lx, 0, 0);'],
-    ['return view;\n}', 'view.scene = scene; view.renderer = renderer; view.lights = { sun, fill }; view.getHall = () => hall; return view;\n}'],
+    ['return view;\n}', 'view.scene = scene; view.renderer = renderer; view.lights = { sun, fill }; view.getHall = () => hall; view.figures = figures; return view;\n}'],
   ],
   'show.js': [
     ['const wish = off ? 0 :', 'const wish = globalThis.CINE.beams !== null ? globalThis.CINE.beams :'], ['level = off ? 0 : Math.max(wish, level - dt / FADE);', 'level = wish;'],
@@ -46,7 +46,7 @@ const PATCH = {
   'post.js': [
     ['  const goal = { density', '  const lens = globalThis.CINE.lens(THREE, shader, mix, () => full); let fin = null;\n  const goal = { density'],
     ['pass(mix, null);', 'fin = fin || new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, depthBuffer: false }); pass(mix, fin); lens.set(fin.texture, w, h); pass(lens.material, null);'],
-    ['full.samples = 4', 'full.samples = 8'],
+    ['full.samples = 4', 'full.samples = globalThis.CINE.msaa'],
     // no ink lines and no printed dots inside: the trailer has its own looks
     ['float lens = mix(', 'ink *= step(.5, aerial); float lens = mix('], ['dots * .13', 'dots * 0.'],
   ],
@@ -58,5 +58,5 @@ const plugin = { name: 'studio', setup(b) {
     return { contents: text, loader: 'js' };
   });
 } };
-const r = await build({ entryPoints: [join(here, 'studio.js')], bundle: true, write: false, format: 'iife', target: ['chrome120'], plugins: [plugin], define: { __VERSION__: '"film"', __SAMPLES__: '{}' } });
+const r = await build({ entryPoints: [join(here, 'film.js')], bundle: true, write: false, format: 'iife', target: ['chrome120'], plugins: [plugin], define: { __VERSION__: '"film"', __SAMPLES__: '{}' } });
 writeFileSync(process.argv[2], `<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#000}canvas{display:block}</style><canvas id="c"></canvas><script>${r.outputFiles[0].text.replaceAll('</script', '<\\/script')}</script>`);

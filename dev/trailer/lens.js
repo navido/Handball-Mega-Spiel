@@ -10,7 +10,7 @@ const lensUniforms = {
 };
 
 export const CINE = globalThis.CINE = {
-  shot: null, dim: 1, lift: u(1), beams: null, sun: [-9, 17, -9],
+  shot: null, samples: 200, msaa: 8, jitter: null, dim: 1, lift: u(1), beams: null, sun: [-9, 17, -9],
   spots: Array.from({ length: 6 }, () => [0, 0, 2.6]),
   rim: { uRimA: u(new THREE.Vector3()), uRimB: u(new THREE.Vector3()), uRimAC: u(new THREE.Color(0)), uRimBC: u(new THREE.Color(0)), uKey: u(1) },
   rimWorld: [new THREE.Vector3(1, 0.6, 1), new THREE.Vector3(1, 0.4, -1)],
@@ -20,11 +20,11 @@ export const CINE = globalThis.CINE = {
     cam.position.set(...s.cam);
     UP.set(0, 1, 0); LOOK.lookAt(cam.position, V.set(...s.look), UP); cam.quaternion.setFromRotationMatrix(LOOK);
     if (s.roll) cam.rotateZ(s.roll);
-    cam.fov = s.fov; cam.near = s.near || 0.08; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    cam.fov = s.fov; cam.near = s.near || 0.08; if (this.jitter) cam.setViewOffset(...this.jitter); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     focus.set(...(s.light || s.look));
     const inv = M3.setFromMatrix4(cam.matrixWorldInverse);
     this.rim.uRimA.value.copy(this.rimWorld[0]).applyMatrix3(inv).normalize();
-    this.rim.uRimB.value.copy(this.rimWorld[1]).applyMatrix3(inv).normalize();
+    this.rim.uRimB.value.copy(this.rimWorld[1]).applyMatrix3(inv).normalize(); this.last = cam;
     FOCUS.set(...(s.focus || s.look)).applyMatrix4(cam.matrixWorldInverse); lensUniforms.uFocus.value = Math.max(0.1, -FOCUS.z);
     lensUniforms.uAperture.value = s.aperture ?? 0.03;
   },
@@ -45,8 +45,8 @@ export const CINE = globalThis.CINE = {
       vec3 blurred(vec2 uv, out float own) {
         float z = dist(uv); own = coc(z); vec3 sum = lin(texture2D(map, uv).rgb); float all = 1.;
         float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy + uSeed * 91., vec2(.06711056, .00583715)))) * 6.283, R = size.y * .035;
-        for (int i = 1; i < 200; i++) {
-          float r = sqrt(float(i) / 200.) * R, a = float(i) * 2.39996 + turn; vec2 q = uv + vec2(cos(a), sin(a)) * r * px;
+        for (int i = 1; i < ${this.samples}; i++) {
+          float r = sqrt(float(i) / ${this.samples}.) * R, a = float(i) * 2.39996 + turn; vec2 q = uv + vec2(cos(a), sin(a)) * r * px;
           float zq = dist(q), c = coc(zq); if (zq > z + .02) c = min(c, own * 1.5);
           float w = smoothstep(r - 1.5, r + 1.5, c) / max(c * c, 1.) * max(own * own, 1.); w = min(w, 4.);
           vec3 col = lin(texture2D(map, q).rgb); col *= 1. + 5. * pow(max(col.r, max(col.g, col.b)), 6.) * smoothstep(4., 14., c);

@@ -11,7 +11,7 @@ const W = 1080, H = 1920, DT = 1 / 60;
 const DAY = structuredClone(HALL_LIGHT), SKY = structuredClone(MOODS);
 const DARK = { top: '#040820', low: '#12305c', cloud: '#1a2f5c', clouds: 0.3, night: 1 }; // the sky over an open stadium in the look "night"
 
-function light(shot, look) {
+export function light(shot, look) {
   const night = look === 'night', o = { ...(shot.light || {}), ...(night ? shot.night || {} : {}) };
   CINE.dim = o.dim ?? (night ? 0.2 : 1); CINE.beams = o.beams ?? (night ? 0.8 : 0);
   CINE.lift.value = night ? 1.5 : 1;
@@ -24,6 +24,8 @@ function light(shot, look) {
   Object.assign(MOODS[shot.hall], SKY[shot.hall], night ? DARK : {});
   Object.assign(HALL_LIGHT[shot.hall], DAY[shot.hall], night ? { house: 0.6 } : {}, o.hall || {});
 }
+
+export const setup = (hall, night) => { Object.assign(MOODS[hall], SKY[hall], night ? DARK : {}); Object.assign(HALL_LIGHT[hall], DAY[hall], night ? { house: 0.6 } : {}); };
 
 let view = null, canvas = document.getElementById('c');
 window.studio = {
