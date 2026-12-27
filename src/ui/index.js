@@ -10,10 +10,11 @@ import { turnOf, chooseHint, resultOf, clockText, countUp, messageFor } from './
 import { createHints } from './hints.js';
 import { createWorld, worldHtml } from './world.js';
 import { createRank, rankHtml } from './rank.js';
+import { starRow, starText } from './stars.js';
 import { createTeamEditor, teamHtml } from './team.js';
 import { introStage } from '../shared/intro.js';
 import { VERSION } from '../shared/version.js';
-import { cleanProgress, METALS } from '../shared/world.js';
+import { cleanProgress, isLegendOpen, METALS, STARS } from '../shared/world.js';
 import { crestSvg } from '../shared/crest.js';
 import { inkOn } from '../shared/color.js';
 
@@ -35,11 +36,10 @@ export function createUI(root, options) {
     `<button type="button" class="${cls}" data-act="${act}" ${labelOnly ? `data-l="${key}"` : ''}>${ICONS[icon]}${labelOnly ? '' : `<span data-t="${key}"></span>`}</button>`;
   // Team names are typed by children: applyTeams() fills them in as text, never as HTML.
   const crest = (i) => `<span class="cr" data-crest="${i}"></span>`;
-  const stars = (n) => [1, 2, 3].map((i) => ICONS.star.replace('<svg', `<svg class="${i <= n ? 'on' : ''}"`)).join('');
   const result = `<div class="hms-res" role="img"><div class="tm" data-kit="0">${crest(0)}<span data-short="0"></span></div><b data-r="score"></b><div class="tm" data-kit="1"><span data-short="1"></span>${crest(1)}</div></div>`;
 
-  const difficulty = `<div class="hms-seg hms-diff" role="radiogroup" data-l="menu.difficulty">${['easy', 'normal', 'hard'].map((d, i) =>
-    `<button type="button" role="radio" data-act="difficulty" data-v="${d}"><span class="st">${stars(i + 1)}</span><span data-t="difficulty.${d}"></span></button>`).join('')}</div>`;
+  const difficulty = `<div class="hms-seg hms-diff" role="radiogroup" data-l="menu.difficulty">${Object.entries(STARS).map(([d, n]) =>
+    `<button type="button" role="radio" data-act="difficulty" data-v="${d}"><span class="st">${starRow(n)}</span><span data-t="difficulty.${d}"></span></button>`).join('')}</div>`;
 
   const ui = doc.createElement('div');
   ui.className = 'hms guard';
@@ -158,6 +158,8 @@ ${teamHtml}
         b.tabIndex = b.dataset.v === value ? 0 : -1;
       }
     }
+    for (const b of ui.querySelectorAll('[data-v="legend"]')) b.hidden = !isLegendOpen(progress);
+    world.setDifficulty(settings.difficulty);
   }
 
   function show(name) {
@@ -221,8 +223,8 @@ ${teamHtml}
     again.hidden = menu.hidden = !!trip.cup; // a new World Cup: the ceremony comes first
     again.className = trip.next ? 'side' : 'go';
     ref('end', 'stars').hidden = !n; // a defeat shows no empty stars
-    ref('end', 'stars').innerHTML = stars(n);
-    ref('end', 'stars').setAttribute('aria-label', t('end.stars', { n }));
+    ref('end', 'stars').innerHTML = starRow(n);
+    ref('end', 'stars').setAttribute('aria-label', starText(n));
     ref('end', 'title').textContent = t(`end.${r}`);
     screens.end.setAttribute('aria-label', t(`end.${r}`));
     ref('end', 'text').textContent = trip.finished ? t('end.finished') : trip.cup ? t('end.cup', { cup: t('cup.name', { metal: t(`metal.${METALS[trip.cup - 1]}`) }) }) : trip.next ? t('end.opened', { land: t(`country.${trip.next}`) }) : t(`end.${r}Sub`);
@@ -283,7 +285,7 @@ ${teamHtml}
     const b = e.target.closest?.('[role=radio]');
     if (!step || !b) return;
     e.preventDefault();
-    const all = [...b.parentNode.children], next = all[(all.indexOf(b) + step + all.length) % all.length];
+    const all = [...b.parentNode.children].filter((n) => !n.hidden), next = all[(all.indexOf(b) + step + all.length) % all.length];
     next.focus(); next.click();
   });
   ui.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -359,7 +361,7 @@ ${teamHtml}
       if (m) showMessage(m);
     },
     hint(kind, ok = true) { hints.done(kind, ok); },
-    setProgress(next) { progress = next; world.set(next); rank.set(next); editor.setProgress(next); },
+    setProgress(next) { progress = next; applySettings(); world.set(next); rank.set(next); editor.setProgress(next); },
     setTeams(next) { teams = next; applyTeams(); },
     setLanguage(lang) { setLanguage(lang); settings.language = getLanguage(); applyTexts(); },
   };

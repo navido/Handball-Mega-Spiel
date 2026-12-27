@@ -1,7 +1,7 @@
 // Owns the loop and connects sim, view, ui, input and audio. See docs/architecture.md.
 import { HALF_SECONDS, STEP } from './shared/constants.js';
 import { cleanTeam, dressTeams } from './shared/team.js';
-import { cleanProgress, countryOf, isOpen, needsHelp, nextCountry, recordResult, worldCup } from './shared/world.js';
+import { cleanProgress, countryOf, isOpen, needsHelp, nextCountry, playable, recordResult, worldCup } from './shared/world.js';
 import { detectLanguage, setLanguage } from './shared/i18n.js';
 import { createPlayer, createRecorder } from './shared/replay.js';
 import { createMatch } from './sim/index.js';
@@ -42,6 +42,7 @@ let progress = loadProgress();
 let country = nextCountry(progress); // where the next or current match takes place
 let teams = dressTeams(myTeam, countryOf(country).team);
 const settings = loadSettings();
+settings.difficulty = playable(progress, settings.difficulty);
 setLanguage(settings.language);
 const audio = createAudio();
 audio.setOn(settings.sound);

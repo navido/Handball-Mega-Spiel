@@ -295,7 +295,7 @@ test('a win opens the next country and a prize, a defeat takes nothing away', as
   await page.getByRole('button', { name: 'Anpfiff!' }).tap();
   expect(await page.evaluate(() => [__game.country, __game.teams[1].name, __game.state.players[7].name])).toEqual(['australia', 'Kängurukrallen', 'Jack']);
   await endWith(page, [1, 9]);
-  await expect(page.locator('.hms-stars')).toBeHidden();
+  await expect(page.locator('[data-screen=end] .hms-stars')).toBeHidden();
   await page.reload();
   await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
   expect(await page.evaluate(() => [__game.country, __game.progress])).toEqual(['australia', { stars: { germany: 2 }, losses: { australia: 1 } }]);
@@ -305,6 +305,34 @@ test('a win opens the next country and a prize, a defeat takes nothing away', as
   await expect(page.locator('.hms-note')).toHaveText('Gewinne in Dänemark!');
   await pick(page, 'symbol', 'anchor');
   expect(await page.evaluate(() => __game.teams[0].crest.symbol)).toBe('anchor');
+});
+
+test('the mode "legend" is hidden until the first win in the last country', async ({ page }) => {
+  await page.addInitScript((lands) => {
+    if (localStorage.getItem('handball-mega-spiel-world-1')) return;
+    localStorage.setItem('handball-mega-spiel-world-1', JSON.stringify({ stars: Object.fromEntries(lands.map((l) => [l, 1])) }));
+    localStorage.setItem('handball-mega-spiel-1', JSON.stringify({ difficulty: 'legend' })); // saved, but not open yet
+  }, ALL.slice(0, 8));
+  await open(page, '?seed=5&half=4');
+  await openWorld(page);
+  const legend = page.locator('[data-act=difficulty][data-v=legend]');
+  await expect(legend).toBeHidden();
+  await expect(page.getByRole('radio', { name: 'Schwer' })).toBeChecked();
+  await page.getByRole('button', { name: 'Anpfiff!' }).tap();
+  await page.evaluate(() => __game.manual(true));
+  await endWith(page, [9, 1]);
+  await page.reload();
+  await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
+  await openWorld(page);
+  await expect(legend).toBeVisible();
+  await legend.tap();
+  await expect(legend).toBeChecked();
+  await expect(page.locator('.hms-place .how')).toHaveText('Der Gegner lernt von dir! Wechsle die Ecken!');
+  await page.getByRole('button', { name: 'Anpfiff!' }).tap();
+  await page.evaluate(() => __game.manual(true));
+  await endWith(page, [9, 1]);
+  await expect(page.getByRole('img', { name: '3 Sterne, als Legende' })).toBeVisible();
+  expect(await page.evaluate(() => __game.progress.stars.denmark)).toBe(4);
 });
 
 test('every hall opens without an error', async ({ page }) => {

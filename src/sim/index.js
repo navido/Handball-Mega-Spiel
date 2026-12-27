@@ -4,7 +4,7 @@
 //   tuning.js    all balance numbers          ball.js    passes, shots, loose balls
 //   geometry.js  distances, 6 m area          ai.js      positions and decisions
 //   movement.js  running, jumping, facing     rules.js   phases, fouls, seven metres
-//   defence.js   defence of HOME
+//   defence.js   defence of HOME            legend.js  the opponent that learns
 //
 // `m` is the match with everything that is not public; `m.state` is public.
 import { AWAY, COURT, HALF_SECONDS, HOME, ROLES } from '../shared/constants.js';
@@ -15,6 +15,7 @@ import { fieldPlayers, goTo, movePlayers, nearest } from './movement.js';
 import { aimPoint, canCatch, commandSave, goalChance, moveBall, moveWindup, startShot, throwPass } from './ball.js';
 import { awayTackles, chaseLoose, moveAttack, moveDefence, moveKeeper, passList, thinkAway, thinkHome } from './ai.js';
 import { moveHomeDefence } from './defence.js';
+import { newLessons, planOf } from './legend.js';
 import {
   commandDefend, endHalf, lineUp, onFoul, onGoal, onSteal, resume, shotFoul, updateGoal, updateKickoff,
   updateSeven, updateSuspensions, updateTackle,
@@ -68,6 +69,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     queued: null, // command during a pass, done after the catch
     saveWish: null, // save command shortly before the shot
     lastTouch: HOME, holdT: 0, looseT: 0, idleT: 0, dribble: 0, freeThrow: 0, safeT: 0, heat: 0,
+    lessons: newLessons(), // what AWAY has learned about the child, see legend.js
     teamFouls: [[], []], readyT: 0, sevenWait: 1, scorer: HOME, star: null,
     emit: (type, data) => events.push({ type, ...data }),
     goTo: (p, x, z, v) => goTo(m, p, x, z, v),
@@ -80,7 +82,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
       m.attack = {
         t: 0, until: rng.range(3, 6), next: rng.range(0.8, 1.6), thinkIn: 0, crossIn: rng.range(3, 6),
         gapIn: 0, gapFor: null, gap: null, lastPasser: null, autoPasses: 0,
-        star: rng.pick(['LW', 'CB', 'RW', 'PV']),
+        star: rng.pick(['LW', 'CB', 'RW', 'PV']), plan: planOf(m, team), pressed: false,
       };
       m.idleT = 0;
       m.tackle = null;

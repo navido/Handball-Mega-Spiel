@@ -2,15 +2,16 @@
 import { t } from '../shared/i18n.js';
 import { crestSvg } from '../shared/crest.js';
 import { inkOn } from '../shared/color.js';
-import { cleanProgress, COUNTRIES, countryOf, isOpen, MAX_STARS, placeOf, totalStars } from '../shared/world.js';
-import { ICONS, rewardIcon } from './icons.js';
+import { cleanProgress, COUNTRIES, countryOf, isLegendOpen, isOpen, legendWins, MAX_STARS, placeOf, totalStars } from '../shared/world.js';
+import { ICONS, rewardIcon, symbolIcon } from './icons.js';
+import { starRow, starText } from './stars.js';
 import { H, PLACES, W } from '../shared/map.js';
 
 export const worldHtml = (difficulty) => `<div class="hms-screen hms-world" data-screen="world" role="dialog" data-l="world.title" hidden>
 <div class="hms-map">  <div role="radiogroup" data-l="world.title">${COUNTRIES.map((c, i) => `<button type="button" role="radio" data-land="${c.id}" style="left:${PLACES[c.id][0] / W * 100}%;top:${PLACES[c.id][1] / H * 100}%">${crestSvg(c.team.crest)}<em>${ICONS.lock}</em><i>${i + 1}</i><span></span></button>`).join('')}</div>
   <button type="button" class="round hms-back" data-act="quit" data-l="common.menu">${ICONS.home}</button>
   <button type="button" class="hms-rankpill" data-act="rank">${ICONS.podium}<b></b></button>
-  <div class="hms-total">${ICONS.star}<b></b></div></div>
+  <div class="hms-total">${ICONS.star}<b></b><span class="leg" hidden>${symbolIcon('crown')}<b></b></span></div></div>
 <div class="hms-place">
   <div class="who"><span class="cr"></span><div><h2></h2><b></b></div></div>
   <p class="how"></p><p class="gift"></p>
@@ -20,7 +21,7 @@ export const worldHtml = (difficulty) => `<div class="hms-screen hms-world" data
 
 export function createWorld(node, onChoose) {
   const card = node.querySelector('.hms-place');
-  let progress = cleanProgress(null), chosen = COUNTRIES[0].id;
+  let progress = cleanProgress(null), chosen = COUNTRIES[0].id, difficulty = 'easy';
   const $ = (sel) => node.querySelector(sel);
   const markers = Object.fromEntries([...node.querySelectorAll('[data-land]')].map((b) => [b.dataset.land, b]));
 
@@ -30,10 +31,12 @@ export function createWorld(node, onChoose) {
       const id = b.dataset.land, n = progress.stars[id] || 0, free = isOpen(progress, id);
       b.className = free ? (n ? 'won' : 'open') : 'shut';
       b.setAttribute('aria-checked', String(id === chosen)); b.tabIndex = id === chosen ? 0 : -1;
-      b.setAttribute('aria-label', `${t(`country.${id}`)}, ${free ? t('end.stars', { n }) : t('world.locked')}`);
-      b.lastElementChild.innerHTML = free ? [1, 2, 3].map((i) => ICONS.star.replace('<svg', `<svg class="${i <= n ? 'on' : ''}"`)).join('') : '';
+      b.setAttribute('aria-label', `${t(`country.${id}`)}, ${free ? starText(n) : t('world.locked')}`);
+      b.lastElementChild.innerHTML = free ? starRow(n) : '';
     }
-    $('.hms-total b').textContent = `${totalStars(progress)}/${MAX_STARS}`;
+    const [sum, crowns] = node.querySelectorAll('.hms-total b');
+    sum.textContent = `${totalStars(progress)}/${MAX_STARS}`; crowns.textContent = `${legendWins(progress)}/${COUNTRIES.length}`;
+    crowns.parentNode.hidden = !isLegendOpen(progress);
     $('.hms-rankpill b').textContent = t('rank.place', { n: placeOf(progress) });
     $('.hms-rankpill').setAttribute('aria-label', `${t('rank.title')}: ${t('rank.place', { n: placeOf(progress) })}`);
     const color = c.team.colors.shirt;
@@ -42,7 +45,7 @@ export function createWorld(node, onChoose) {
     $('h2').textContent = t(`country.${chosen}`);
     $('.who .cr').innerHTML = crestSvg(c.team.crest);
     $('.who b').textContent = c.team.name;
-    $('.how').textContent = open ? t(`style.${c.style}`) : t('world.first', { land: t(`country.${COUNTRIES[COUNTRIES.indexOf(c) - 1].id}`) });
+    $('.how').textContent = open ? t(difficulty === 'legend' ? 'legend.how' : `style.${c.style}`) : t('world.first', { land: t(`country.${COUNTRIES[COUNTRIES.indexOf(c) - 1].id}`) });
     $('.gift').innerHTML = `${won ? ICONS.check : ''}<span></span>${[...c.rewards.symbols, ...c.rewards.patterns].map(rewardIcon).join('')}`;
     $('.gift span').textContent = t(won ? 'world.have' : 'world.prize');
     $('.go').disabled = !open;
@@ -57,6 +60,7 @@ export function createWorld(node, onChoose) {
   return {
     render,
     get chosen() { return chosen; },
+    setDifficulty(next) { if (next !== difficulty) { difficulty = next; render(); } },
     set(next, id) { progress = next; if (id) chosen = id; render(); },
     // Where the markers stand: view.mapSpots(). Only touches the DOM when a marker has moved.
     move(spots) {
