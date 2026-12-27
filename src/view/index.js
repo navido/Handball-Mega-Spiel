@@ -12,7 +12,7 @@ import { crowdMood, newMood } from './fans.js';
 import { HALLS } from './halls.js';
 import { createRig } from './camera.js';
 import { INTRO } from '../shared/intro.js';
-import { HALL_LIGHT, house, lightOf, stage } from './light.js';
+import { FLOOR_LIGHT, HALL_LIGHT, flood, house, lightOf, stage } from './light.js';
 import { createShow } from './show.js';
 import { time } from './paint.js';
 import { figureLight, lightFigures, polishFigure, setPolish } from './polish.js';
@@ -96,7 +96,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   let shotPace = 0; // speed of the last shot, metres per second
   const rig = createRig(), trophy = createTrophy(scene);
   rig.setPlace(hall);
-  const show = createShow(scene); show.setHall(hall); show.setTeams(T);
+  const show = createShow(scene); show.setHall(hall); show.setTeams(T); post.film(hall.filmed);
   const mood = newMood(); // what the crowd feels, filled every frame
   const fallback = menuState(), editor = editorState();
   const editorPlayers = new Array(14).fill(null), editorView = { ...editor, players: editorPlayers };
@@ -245,6 +245,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     sun.color.lerp(glow.sun, k); fill.color.lerp(glow.sky, k); fill.groundColor.lerp(glow.earth, k);
     bulbs.power += (glow.power - bulbs.power) * k; bulbs.fill += (glow.fill - bulbs.fill) * k; house.uHouse.value += (glow.house - house.uHouse.value) * k;
     sun.intensity = bulbs.power * show.dim; fill.intensity = bulbs.fill * show.dim; stage.uDim.value = show.dim;
+    flood.uFlood.value += ((aerial ? FLOOR_LIGHT[hallId].flood : 0) - flood.uFlood.value) * k; mirror.uniforms.uGloss.value = quality === 'high' && !aerial ? 1 : 0; // no reflection of an old picture
     figureLight.uOwn.value += ((aerial ? 0 : 1) - figureLight.uOwn.value) * k; post.blend(k);
   }
 
@@ -273,7 +274,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
       time.value = (time.value + dt) % 3600;
       show.update(dt, mode === 'intro' && !aerial ? rig.introT : -1, quality !== 'low', rig.calm || aerial);
       setLight(aerial, dt);
-      hall.update(dt, crowdMood(s, mode, mood), rig.cam.position.y, aerial);
+      hall.update(dt, crowdMood(s, mode, mood), rig.cam.position.y, aerial, mode === 'match' && s !== fallback && Array.isArray(s.score) ? s.score : null, quality === 'low' ? null : post.picture());
       confetti.update(dt);
       if (!aerial) { const lx = Math.round(rig.focus.x / 2) * 2; sun.target.position.set(lx, 0, 0); sun.position.set(lx - 9, 17, -9); }
       renderer.info.reset();
@@ -362,7 +363,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     get calm() { return rig.calm; },
     intro() { return { t: rig.introT, open: hall.open, done: rig.introT >= (rig.calm ? INTRO.calm : INTRO.seconds) }; },
     showPlayer(index) { shownPlayer = Number.isInteger(index) && index >= 0 && index < 7 ? index : null; rig.closeUp(shownPlayer !== null); },
-    setHall(id) { if (id !== hallId && HALLS[id]) { hallId = id; hall.dispose(); hall = buildHall(scene, T, HALLS[id], id, mirror.uniforms); rig.setPlace(hall); show.setHall(hall); } },
+    setHall(id) { if (id !== hallId && HALLS[id]) { hallId = id; hall.dispose(); hall = buildHall(scene, T, HALLS[id], id, mirror.uniforms); rig.setPlace(hall); show.setHall(hall); post.film(hall.filmed); } },
     setTeams(list) { T = readTeams(list); dress(); hall.setTeams(T); show.setTeams(T); },
     setQuality(q) { const n = q === 'low' || q === 'medium' ? q : 'high'; if (n !== quality) { quality = n; applyQuality(); } },
     stats() { return { polished: figures.filter((f) => f.mesh.material.defines.POLISH !== undefined).length, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, joke: hall.joking() }; },

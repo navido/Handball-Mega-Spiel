@@ -207,6 +207,8 @@ The other files: `index.js` is the view itself, `figure.js` and `anim.js` build 
 - The floor reflects only players who are in the picture and not on the bench.
 - In the TV flight outside, `post.js` changes the whole picture, players too.
 - `HALL_LIGHT` in `light.js` gives every country a pale hall light of its own. Only the TV flight outside uses the sun of `moods.js`.
+- `FLOOR_LIGHT` in `light.js` gives the floor the mood of the country, in the flight and in the match: warm in the middle, coloured at the edge, with streaks of the lamps. It never changes the players.
+- `wall.js` draws the two video walls of the arena (USA): a live picture, the score, and the crest of the scorers after a goal. `post.js` makes the live picture only in a hall with walls. On `'low'` the walls show the team colours.
 - The ball and the goals use `glossy()`, buildings use `painted()`, walls inside `walled()`, stands `housed()`, boards and lamps `dimmed()`, the land uses `ground()`. They have no mark.
 
 ### TV intro

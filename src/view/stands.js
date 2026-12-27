@@ -71,7 +71,7 @@ export function buildSeats(kind, b, glow, look, shirts) {
       rows.forEach(([d, w, h], i) => { if (i === 4) { step(d, w, h, '#232c50', { corner: false }); return; } if (i > 4) step(d, w, h, '#33407a', { corner: false, y0: 4.2 }); else step(d, w, h, '#33407a', { corner: false }); });
       rows.forEach(([d, , h], i) => { if (i === 4) return; along(d + 0.75, 0.98, (x, z, f, s) => { if (!s || free(x)) b.box(s ? 0.72 : 0.12, 0.62, s ? 0.12 : 0.72, { color: seat[Math.floor(((s ? x : z) + 40) / 8.2) % 3], at: [x, h + 0.35, z] }); }); sit(d + 0.42, h, i > 4 ? 0.8 : 0.72, { corner: false }); });
       step(3.72, 0.1, 2.5, '#101838', { corner: false }); step(3.7, 0.08, 2.95, (i) => ['#ff3f6c', '#ffd23f', '#3fd0ff'][i % 3], { y0: 2.4, corner: false, len: 3.4, to: glow }); step(4.3, 0.08, 4.75, '#3fd0ff', { y0: 4.45, corner: false, to: glow });
-      for (const s of [-1, 1]) { const x = FX + 3, z = s * (HALF + 3); b.box(1, 7.4, 1, { color: '#232c50', at: [x + 0.8, 3.7, z + s * 0.8] }); b.box(0.5, 3.5, 5.8, { color: '#161d3c', at: [x, 5.4, z], rot: [0, -s * PI / 4, 0] }); [['#ff3f6c', -1.8], ['#ffd23f', 0], ['#3fd0ff', 1.8]].forEach(([c, q]) => glow.box(0.1, 2.9, 1.7, { color: c, at: [x - 0.21 - s * q * 0.707 * s, 5.4, z - s * 0.21 + s * q * 0.707], rot: [0, -s * PI / 4, 0] })); }
+      for (const s of [-1, 1]) { const x = FX + 3, z = s * (HALF + 3); b.box(1, 7.4, 1, { color: '#232c50', at: [x + 0.8, 3.7, z + s * 0.8] }); b.box(0.5, 4, 6.8, { color: '#0d1430', at: [x, 5.6, z], rot: [0, -s * PI / 4, 0] }); } // the frames of the video walls, see wall.js
     },
 
     // Wooden galleries: cushions below, a balcony with red rails and lanterns above.

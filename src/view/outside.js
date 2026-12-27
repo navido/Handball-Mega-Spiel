@@ -42,7 +42,7 @@ export function buildOutside(parent, teams, look, id) {
   const solid = (group, b) => { const m = add(group, b, lit()); if (m) m.castShadow = m.receiveShadow = true; };
   const behind = { depthTest: false, depthWrite: false }; // painted before everything else, like the floor of the court
   const sky = new THREE.Mesh(new THREE.SphereGeometry(850, 24, 12), skyMaterial(mood)); sky.renderOrder = -20; sky.frustumCulled = false; sky.layers.enable(MIRROR); root.add(sky);
-  add(root, p.ground, ground(flat({ ...behind, color: linear(mood.night ? '#8f98d8' : '#ffffff') })), -15);
+  add(root, p.ground, ground(flat({ ...behind, color: linear(mood.land || (mood.night ? '#8f98d8' : '#ffffff')) })), -15);
   // long shadows of the building and the trees on the painted ground
   const shade = new THREE.Mesh(new THREE.PlaneGeometry(280, 280), new THREE.ShadowMaterial({ color: linear(mood.shade), opacity: 0.55, ...behind }));
   shade.rotation.x = -Math.PI / 2; shade.renderOrder = -14; shade.receiveShadow = true; shade.material.transparent = false; shade.material.blending = THREE.CustomBlending; shell.add(shade);

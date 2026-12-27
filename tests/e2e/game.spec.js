@@ -505,13 +505,14 @@ test('a frame stays inside the budget and a slow device gets no gloss, also in t
   const r = await page.evaluate(() => {
     const { view, state } = __game, look = () => { view.render(state, 0.05); return view.stats(); };
     const high = look();
-    view.setHall('france'); const heavy = look(); view.setHall('germany'); // France has the most triangles
+    view.setHall('france'); const heavy = look(); // the most triangles
+    view.setHall('usa'); look(); const walls = look(); view.setHall('germany'); // with the live picture
     view.setQuality('low'); const low = look();
     view.setHall('norway'); const next = look();
     view.setQuality('high'); const again = look();
-    return { high, heavy, low, next, again };
+    return { high, heavy, walls, low, next, again };
   });
-  for (const { calls, triangles } of [r.high, r.heavy]) {
+  for (const { calls, triangles } of [r.high, r.heavy, r.walls]) {
     expect(calls).toBeLessThanOrEqual(110);
     expect(triangles).toBeLessThanOrEqual(250000);
   }
