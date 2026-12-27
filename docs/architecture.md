@@ -255,6 +255,15 @@ The team editor is `src/ui/team.js`. It covers the left 60 % of the screen; the 
 
 `settings` = `{ sound: bool, language: 'de'|'en', difficulty }`. `main.js` stores them. Texts live in `src/shared/i18n.js`: `t(key, vars)`, `setLanguage(lang)`, `getLanguage()`.
 
+## Trailer: `dev/trailer/`
+
+A film studio for the trailer. It bundles the real view and patches it only in that bundle: free camera, back light, focus, finer shapes. `src/` stays as it is. When `src/view` changes, a patch that no longer fits stops the build with a message.
+
+    node dev/trailer/build.mjs studio.html
+    node dev/trailer/shoot.mjs studio.html out hero,jump night,day,sticker 1 8   // shots, looks, size, moments per open shutter
+
+`shots.js` holds the ten shots as small scenes in time, `lens.js` the camera and the three looks, `studio.js` takes the pictures.
+
 ## Audio: `src/audio/index.js`
 
     createAudio() -> { unlock(), setOn(bool), event(ev), update(state), intro(view.intro() | null), pause(bool) }
