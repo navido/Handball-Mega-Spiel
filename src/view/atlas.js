@@ -151,6 +151,7 @@ export function createAtlas(renderer) {
       const e = 1 - (1 - landing) ** 3, home = uBase.value[chosen];
       place(rest.x + (home.x - rest.x) * 0.55 * (1 - e), rest.z + (home.z - rest.z) * 0.55 * (1 - e), rest.d * (0.62 + 0.38 * e));
       cam.rotation.x = -PITCH + 0.16 * (1 - smooth(0, 1, e)); cam.updateMatrixWorld();
+      for (const m of clouds) { const [x] = pixel(m.position); m.visible = m.userData.dark.visible = x > -140 && x < W - panelOf(W) + 140; } // nobody sees the others, and every one is a draw call
       spots.forEach((s, i) => { ahead.copy(uBase.value[i]); ahead.z += 0.44; [s.x, s.y] = pixel(ahead); });
     },
   };

@@ -371,7 +371,7 @@ test('the 3D map: every marker can be tapped, and the hall looks the same afterw
     await expect(page.locator(`[data-land=${id}]`)).toBeChecked();
   }
   const calls = await page.evaluate(() => { __game.view.render(__game.state, 0.1); return __game.view.stats().calls; });
-  expect(calls).toBeLessThan(80);
+  expect(calls, `draw calls: ${calls}`).toBeLessThan(80);
   await page.evaluate(() => { __game.view.setMode('match'); __game.view.render(__game.state, 0.1); });
   const after = await picture();
   expect(before.reduce((n, v, i) => n + Math.abs(v - after[i]), 0) / before.length).toBeLessThan(6);
