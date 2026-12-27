@@ -8,10 +8,10 @@ import { t } from '../shared/i18n.js';
 import { createJoke } from './joke.js';
 import { buildRoom } from './room.js';
 import { buildOutside } from './outside.js';
-import { loft } from './shapes.js';
 import { glossy } from './paint.js';
+import { STAND_OF, buildSeats } from './stands.js';
 import { MIRROR } from './post.js';
-import { AISLES, standFan, streetFan } from './fans.js';
+import { standFan, streetFan } from './fans.js';
 
 const L = COURT.halfLength, W = COURT.halfWidth, G = GOAL.halfWidth;
 
@@ -90,28 +90,6 @@ function buildFloor(scene, look, mirror) {
   scene.add(mesh);
 }
 
-const ROWS = 6;
-// Rows of the stands: { x, y, z, face } for every seat
-function seats() {
-  const out = [];
-  let r = 7;
-  const rnd = () => { r = (r * 16807) % 2147483647; return r / 2147483647; };
-  for (let row = 0; row < ROWS; row++) {
-    const y = 0.75 + row * 0.62;
-    for (let i = 0; i < 30; i++) if (rnd() < 0.9) out.push([L + 5.6 + row * 1.05, y, -14.5 + i + rnd() * 0.25, -Math.PI / 2, rnd()]);
-    for (const s of [-1, 1]) for (let i = 0; i < 38; i++) {
-      if (rnd() < 0.86) out.push([-14.5 + i * 1 + rnd() * 0.25, y, s * (W + 5.6 + row * 1.05), s < 0 ? 0 : Math.PI, rnd()]);
-    }
-  }
-  for (let i = out.length - 1; i >= 0; i--) if (Math.abs(out[i][2]) > W + 5 && AISLES.some((x) => Math.abs(out[i][0] - x) < 0.75)) out.splice(i, 1); // stairs
-  // the two far corners between the stands
-  for (let row = 0; row < ROWS; row++) for (const s of [-1, 1]) {
-    const o = row * 1.05 + 0.6, n = Math.max(1, Math.round(o * 1.4));
-    for (let i = 0; i < n; i++) if (rnd() < 0.86) { const a = (i + 0.5) / n * Math.PI / 2; out.push([L + 5 + Math.cos(a) * o, 0.75 + row * 0.62, s * (W + 5.1 + Math.sin(a) * o), -Math.PI / 2 - s * a, rnd()]); }
-  }
-  return out;
-}
-
 // Boards with invented slogans and both teams.
 function makeBoards(teams, look) {
   const signs = [['FAIR PLAY', '#ffffff', '#1d3c78'], [teams[0].name, teams[0].colors.shirt, null, teams[0].crest],
@@ -149,20 +127,9 @@ function makeJokeBoards(picture) {
   return tex;
 }
 
-function buildStands(scene, teams, look) {
+function buildStands(scene, teams, look, kind) {
   const b = new Builder();
-  const step = look.steps;
-  for (let row = 0; row < ROWS; row++) {
-    const h = 0.75 + row * 0.62, o = row * 1.05, c = step[row % 2];
-    b.box(1.05, h, 32, { color: c, at: [L + 5.7 + o, h / 2, 0] });
-    for (const s of [-1, 1]) b.box(41, h, 1.05, { color: c, at: [4.5, h / 2, s * (W + 5.7 + o)] });
-  }
-  for (let row = 0; row < ROWS; row++) for (const s of [-1, 1]) {
-    const h = 0.75 + row * 0.62, r = 0.18 + row * 1.05, c = step[row % 2];
-    loft(b, [[0, r + 1.05, r + 1.05, c], [h, r + 1.05, r + 1.05, c], [h, r, r]], { seg: 6, at: [L + 5, 0, s * (W + 5.1)], from: s > 0 ? 0 : -Math.PI / 2, to: s > 0 ? Math.PI / 2 : 0 });
-  }
-  // stairs for the walking fans
-  for (const x of AISLES) for (const s of [-1, 1]) for (let row = 0; row < ROWS; row++) b.box(1.3, 0.04, 1.02, { color: '#f0e2c0', at: [x, 0.77 + row * 0.62, s * (W + 5.7 + row * 1.05)] });
+  const glow = new Builder(), { seats, heightAt } = buildSeats(kind, b, glow, look, teams.map((t) => t.colors.shirt));
   // benches, one per team on the side of the suspended players; the back has the team colour
   const backs = teams.map((t, i) => {
     const x = i ? 7 : -7;
@@ -174,6 +141,7 @@ function buildStands(scene, teams, look) {
   });
   const mesh = new THREE.Mesh(b.build(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   mesh.frustumCulled = false; scene.add(mesh);
+  if (glow.i.length) { const m = new THREE.Mesh(glow.build(), new THREE.MeshBasicMaterial({ vertexColors: true })); m.frustumCulled = false; scene.add(m); }
 
   const pos = [], uv = [], idx = [];
   const quad = (a, e, rep, off) => { // from the left to the right end, seen from the court
@@ -204,12 +172,11 @@ function buildStands(scene, teams, look) {
     backs.forEach((m, i) => m.material.color.copy(linear(list[i].colors.shirt)));
   };
   setTeams(teams);
-  return { setTeams, update, endJoke, joking: () => !!funny };
+  return { seats, heightAt, setTeams, update, endJoke, joking: () => !!funny };
 }
 
-function buildCrowd(scene, teams) {
+function buildCrowd(scene, teams, list) {
   const uniforms = { uTime: { value: 0 }, uCheer: { value: 0 } };
-  const list = seats();
   const reserves = [];
   teams.forEach((_, i) => { for (let q = 0; q < 5; q++) reserves.push([(i ? 7 : -7) - 2.3 + q * 1.15, 0.28, W + 2.6, Math.PI, 0.5, i]); });
   const all = list.concat(reserves);
@@ -264,7 +231,7 @@ function buildCrowd(scene, teams) {
 }
 
 // Fans who walk: along the path into the stadium for the flight, and in the stands during the match.
-function buildWalkers(parent, group, teams, roof) {
+function buildWalkers(parent, group, teams, roof, heightAt) {
   const STREET = 110, STAND = 34, uniforms = { uTime: { value: 0 } };
   const b = new Builder();
   b.add(new THREE.CylinderGeometry(0.17, 0.27, 0.68, 7, 1), { at: [0, 0.98, 0] });
@@ -302,7 +269,7 @@ function buildWalkers(parent, group, teams, roof) {
       const c = crowds[aerial ? 0 : 1];
       crowds.forEach((q, k) => { q.bodies.visible = q.heads.visible = k === (aerial ? 0 : 1); });
       for (let i = 0; i < c.n; i++) {
-        c.where(i, t, aerial ? roof : at, aerial ? at : undefined);
+        c.where(i, t, aerial ? roof : heightAt, at);
         M.compose(P.set(at.x, at.y, at.z), Q.setFromAxisAngle(Y, at.face), S.setScalar(Math.max(0.001, at.size))); c.bodies.setMatrixAt(i, M); c.heads.setMatrixAt(i, M);
       }
       c.bodies.instanceMatrix.needsUpdate = c.heads.instanceMatrix.needsUpdate = true;
@@ -363,13 +330,13 @@ function buildGoal(scene, side, color, netTexture) {
 }
 
 // look: one of HALLS in halls.js
-export function buildHall(parent, teams, look, id, mirror) {
+export function buildHall(parent, teams, look, id, mirror, style = {}) {
   const scene = new THREE.Group(); parent.add(scene);
   buildFloor(scene, look, mirror);
-  const stands = buildStands(scene, teams, look), outside = buildOutside(scene, teams, look, id);
+  const stands = buildStands(scene, teams, look, style.stands === 'classic' ? 'classic' : STAND_OF[style.stands] || style.stands || STAND_OF[id]), outside = buildOutside(scene, teams, look, id);
   const room = outside.open ? null : buildRoom(scene, look, outside.glass); // walls and roof
-  const crowd = buildCrowd(scene, teams);
-  const walkers = buildWalkers(scene, outside.shell, teams, id === 'usa');
+  const crowd = buildCrowd(scene, teams, stands.seats);
+  const walkers = buildWalkers(scene, outside.shell, teams, id === 'usa', stands.heightAt);
   const netTexture = canvasTexture(128, 128, (g, w) => {
     g.clearRect(0, 0, w, w); g.strokeStyle = '#ffffff'; g.lineWidth = 4;
     for (let i = 0; i < 4; i++) { const q = (i + 0.5) * w / 4; g.beginPath(); g.moveTo(q, 0); g.lineTo(q, w); g.moveTo(0, q); g.lineTo(w, q); g.stroke(); }

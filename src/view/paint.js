@@ -67,3 +67,11 @@ export function skyMaterial(mood) {
       }`,
   });
 }
+
+// Players in their old look: plain material, and a mark in the alpha channel that tells post.js to leave them alone.
+export function plain(material) {
+  material.onBeforeCompile = (s) => { s.uniforms.uMark = plain.mark; s.fragmentShader = 'uniform float uMark;\n' + s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a = 1. - uMark;'); };
+  material.customProgramCacheKey = () => 'plain';
+  return material;
+}
+plain.mark = { value: 0 }; // 1 only while the scene is drawn for post.js
