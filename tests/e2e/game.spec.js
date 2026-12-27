@@ -7,7 +7,7 @@ const test = base.extend({
     const problems = [];
     page.on('pageerror', e => problems.push(e.stack || e.message));
     page.on('console', m => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
-    page.on('request', r => { if (!/^(http:\/\/localhost:8099|data:|blob:)/.test(r.url())) problems.push('request: ' + r.url()); });
+    page.on('request', r => { if (!/^(http:\/\/localhost:\d+|data:|blob:)/.test(r.url())) problems.push('request: ' + r.url()); });
     await use(page);
     expect(problems).toEqual([]);
   },
