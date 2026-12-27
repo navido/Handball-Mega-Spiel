@@ -1,37 +1,56 @@
 # Handball Mega Spiel
 
-Ein Handball-Actionspiel 4 gegen 4 plus Torwart für Kinder von 7 bis 10 Jahren. Es läuft im Browser auf dem iPhone, im Querformat und offline.
+[![Pages](https://github.com/navido/Handball-Mega-Spiel/actions/workflows/pages.yml/badge.svg)](https://github.com/navido/Handball-Mega-Spiel/actions/workflows/pages.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-## Spielen
+A 3D handball game for children aged 7 to 10. It runs in the browser, is made for the iPhone in landscape, and works offline.
 
-| Situation | Finger |
+This is an open source hobby project that I build for my nephews. It has no ads, no purchases, no accounts and no tracking.
+
+**[Play the game](https://navido.github.io/Handball-Mega-Spiel/)**
+
+![A match in the game](docs/screenshot.jpg)
+
+## Features
+
+- **Full matches:** 4 against 4 plus keepers, against the computer, with three difficulty levels.
+- **World trip:** nine countries from Germany to Denmark. Each win opens the next country and unlocks a crest symbol or shirt pattern.
+- **Nine stadiums:** each country has its own stands, light and weather. A TV camera flies in before the match.
+- **Own team:** choose the name, crest, kit and players. Everything stays on the device.
+- **Two languages:** German and English.
+
+## Controls
+
+| Situation | Touch |
 |---|---|
-| Dein Team hat den Ball | Mitspieler antippen: Pass. Rechts ziehen: zielen. Loslassen: Wurf. Nach unten ziehen: abbrechen |
-| Der Gegner hat den Ball | Gegner antippen: blocken oder Ball erobern |
-| Dein Team hat den Ball oder der Gegner | Links ziehen: selbst laufen. Ohne Daumen laufen alle allein |
-| Der Gegner wirft | In die Richtung des Balls wischen: Parade |
+| Run | Drag on the left. Without your thumb, the players run on their own |
+| Pass | Tap a team-mate |
+| Shoot | Drag on the right to aim, let go to shoot, pull down to cancel |
+| Defend | Tap an opponent to block or win the ball |
+| Save | Swipe in the direction of the ball |
 
-## Weltreise
+## Development
 
-Neun Länder von Deutschland bis Dänemark. Ein Sieg öffnet das nächste Land und schenkt ein Wappenbild oder Muster für das eigene Team. Leicht bringt 1 Stern, Mittel 2, Schwer 3.
+You need [Node.js](https://nodejs.org) 22.
 
-Jedes Land hat ein eigenes Stadion mit eigenen Tribünen, eigenem Licht und Wetter. Vier sind unter freiem Himmel. Vor dem Spiel fliegt eine TV-Kamera um das Stadion und hinein. Antippen überspringt den Flug.
+```sh
+npm ci
+npm run dev   # build and serve at http://localhost:8080
+npm test      # run all tests
+```
 
-## Eigenes Team
+The build creates `dist/index.html` and `dist/single.html`, which is the same game as a single file.
 
-Im Menü führt „Mein Team“ zu Name, Wappen, Trikot und Figuren. Der Würfel macht einen Vorschlag, der Pfeil nimmt ihn zurück. Alles bleibt nur auf dem Gerät.
+- [Goal and stages](docs/goal.md)
+- [Architecture](docs/architecture.md)
 
-## Entwickeln
+## Credits
 
-    npm ci
-    npm run dev        # baut und startet http://localhost:8080
-    npm test           # alle Tests
+- Written with [Claude](https://claude.com/claude-code).
+- [three.js](https://threejs.org) r128, MIT License.
+- Parts of the figures and the sound come from Kick Manager, MIT License.
+- The world map comes from [Natural Earth](https://www.naturalearthdata.com), public domain.
 
-`dist/index.html` ist das fertige Spiel. `dist/single.html` ist dasselbe Spiel als einzelne Datei.
+## License
 
-- [Ziel und Etappen](docs/ziel.md)
-- [Aufbau des Codes](docs/architecture.md)
-
-## Fremde Software
-
-[three.js](https://threejs.org) r128, MIT License. Teile von Figuren und Ton stammen aus Kick Manager (MIT License). Die Weltkarte stammt aus [Natural Earth](https://www.naturalearthdata.com) (gemeinfrei).
+[MIT](LICENSE)
