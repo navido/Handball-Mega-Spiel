@@ -14,7 +14,7 @@ export const rankHtml = `<div class="hms-screen hms-final" data-screen="final" r
 </div>
 <div class="hms-screen hms-rank" data-screen="rank" role="dialog" data-l="rank.title" hidden>
   <div class="list"><header><h2 data-t="rank.title"></h2><span data-t="rank.wins"></span></header><ol></ol></div>
-  <div class="cup"><h3 class="ink" data-t="cup.title"></h3><div class="room"></div><p></p>
+  <div class="cup"><h3 class="ink" data-t="cup.title"></h3><button type="button" class="room" data-act="final" data-l="cup.show">${ICONS.play}</button><p></p>
     <button type="button" class="go" data-act="world">${ICONS.globe}<span data-t="end.map"></span></button></div>
 </div>`;
 
@@ -36,6 +36,7 @@ export function createRank(final, table) {
       if (way) { li.classList.add('move'); li.style.setProperty('--way', way); }
       return li;
     }));
+    table.querySelector('.room').disabled = !level; // a tap on the cup shows the ceremony again
     const p = table.querySelector('p');
     p.innerHTML = goal ? `<b></b><span></span><i class="bar"><i style="width:${goal.done / goal.of * 100}%"></i></i><small>${goal.done}/${goal.of}</small>` : '<b></b>';
     p.firstChild.textContent = goal ? t('cup.next', { metal: metal(goal.level) }) : t('cup.done');

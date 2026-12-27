@@ -199,3 +199,10 @@ export function createTrophy(scene) {
     },
   };
 }
+
+// The World Cup as a thing in a scene, for the ceremony (podium.js). Its middle is at 0, it is 1.36 metres high.
+export function createWorldCup(level) {
+  const m = new THREE.Mesh(worldCupGeometry(), cupMaterial()), [dark, metal, light] = COLORS[trophyLevel(level) || 'gold'].map(linear), u = m.material.uniforms;
+  u.uDark.value.copy(dark); u.uMetal.value.copy(metal); u.uLight.value.copy(light); m.frustumCulled = false;
+  return m;
+}

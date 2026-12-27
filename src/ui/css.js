@@ -101,10 +101,14 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms-opt .pics.two button{flex:0 0 calc(12.5% - 3.5px);min-height:42px}
 .hms-note{position:absolute;left:80%;transform:translateX(-50%);top:calc(64px + var(--st));background:#fff;color:var(--navy);border-radius:12px;padding:8px 12px;font-weight:900;text-align:center;width:max-content;max-width:36%}
 
-/* World Cup: the 3D cup is on the left of the ceremony and on the right of the ranking (placeWorldCup in view/trophy.js) */
-.hms-final{pointer-events:auto;background:linear-gradient(90deg,rgba(16,26,66,.25),rgba(16,26,66,.62) 60%)}
-.hms-final .txt{position:absolute;left:46%;right:var(--sr);top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6em;text-align:center}
-.hms-final h2{font-size:min(3em,6.2vw);line-height:1;font-weight:900;color:var(--sun);animation:hms-land .4s .2s backwards ease-out}
+/* World Cup: the podium is on the left of the ceremony (view/podium.js), the 3D cup on the right of the ranking (placeWorldCup in view/trophy.js).
+   The texts wait for the podium, see shared/ceremony.js. The button is there early, so nobody has to wait. */
+.hms-final{pointer-events:auto;background:linear-gradient(90deg,rgba(16,26,66,0) 50%,rgba(16,26,66,.5) 78%)}
+.hms-final .txt{position:absolute;left:56%;right:var(--sr);top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6em;text-align:center}
+.hms-final h2{font-size:min(2.6em,5.4vw);line-height:1;font-weight:900;color:var(--sun);animation:hms-prize .4s 3.2s backwards ease-out}
+.hms-final .us{animation:hms-prize .4s 3.5s backwards ease-out}
+.hms-final .hms-stars,.hms-final p{animation:hms-prize .4s 5.2s backwards ease-out}
+.hms-final .go{animation:hms-prize .4s 1.2s backwards ease-out}
 .hms-final .us{display:flex;align-items:center;gap:.4em;font-size:1.5em;max-width:100%}
 .hms-final .us b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:.15em}
 .hms-final p{font-size:1.25em;font-weight:800}
@@ -128,7 +132,10 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms-rank li.move{animation:hms-climb .8s .35s backwards cubic-bezier(.5,0,.2,1)}
 .hms-rank .cup{position:absolute;left:66%;right:0;top:calc(8px + var(--st));bottom:calc(12px + var(--sb));padding:0 var(--sr) 0 12px;display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center}
 .hms-rank .cup h3{font-size:21px;font-weight:900;line-height:1.1}
-.hms-rank .cup .room{flex:1}
+.hms-rank .cup .room{flex:1;width:100%;min-height:44px;background:none;box-shadow:none;display:flex;align-items:flex-end;justify-content:flex-end;padding:0}
+.hms-rank .cup .room svg{width:34px;height:34px;padding:7px;border-radius:50%;background:var(--panel);color:var(--sun)}
+.hms-rank .cup .room:disabled{opacity:1}
+.hms-rank .cup .room:disabled svg{display:none}
 .hms-rank .cup p{display:grid;grid-template-columns:1fr auto;gap:3px 8px;align-items:center;width:100%;background:var(--panel);border-radius:14px;padding:7px 12px;font-size:14px;line-height:1.15}
 .hms-rank .cup p b,.hms-rank .cup p span{grid-column:1/-1}
 .hms-rank .cup p b{color:var(--sun);font-size:16px;font-weight:900}
@@ -308,6 +315,7 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 @keyframes hms-panel{from{transform:translateX(100%)}}
 @keyframes hms-fromLeft{from{transform:translateX(-60%);opacity:0}}
 @keyframes hms-fromRight{from{transform:translateX(60%);opacity:0}}
+@keyframes hms-prize{0%{transform:scale(1.35);opacity:0}60%{transform:scale(.95);opacity:1}}
 @keyframes hms-land{0%{transform:scale(1.350);opacity:.4}60%{transform:scale(.95);opacity:1}}
 @keyframes hms-climb{from{transform:translateY(calc(var(--way)*(100% + 2px)))}}
 @keyframes hms-wave{0%{transform:scale(1);opacity:.9}70%,100%{transform:scale(1.550);opacity:0}}

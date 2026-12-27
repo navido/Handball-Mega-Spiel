@@ -4,6 +4,8 @@ import { cleanTeam, dressTeams } from './shared/team.js';
 import { cleanProgress, countryOf, isOpen, needsHelp, nextCountry, recordResult, worldCup } from './shared/world.js';
 import { detectLanguage, setLanguage } from './shared/i18n.js';
 import { createPlayer, createRecorder } from './shared/replay.js';
+import { TEAMS } from './shared/teams.js';
+import { AGAIN, CUP } from './shared/ceremony.js';
 import { createMatch } from './sim/index.js';
 import { createView } from './view/index.js';
 import { createUI } from './ui/index.js';
@@ -96,25 +98,27 @@ let landed = nextCountry(progress); // where the plane stands. It flies once whe
 let goal = country; // the country that the map shows first
 
 // The World Cup: first the ceremony, once for every new metal, and always in the ranking.
-let party = 0; // seconds until the next confetti
+let party = 0; // time of the ceremony when the next confetti flies
 function showFinal() {
+  audio.unlock();
   match = newMatch();
-  view.setMode('menu'); ui.showFinal(); setMode('final');
-  view.trophy(worldCup(progress), 'stage'); // after setMode, which hides it
-  party = 0;
-  audio.event({ type: 'champion' });
+  view.setPodium([teams[0], TEAMS.denmark, TEAMS.france].map((team, i) => (i ? dressTeams(myTeam, team)[1] : team)), worldCup(progress));
+  view.setMode('podium'); ui.showFinal(); setMode('final');
+  party = view.calm ? 0 : CUP.lands;
+  if (!view.calm) audio.event({ type: 'ceremony' });
 }
 function showRank() {
   audio.unlock();
-  if (mode !== 'final') { match = newMatch(); view.setMode('menu'); }
+  match = newMatch(); view.setMode('menu');
   ui.showRank(); setMode('rank');
   view.trophy(worldCup(progress), 'table');
 }
-function celebrate(dt) {
-  party -= dt;
-  if (party > 0) return;
-  party = 4.4;
-  view.event({ type: 'champion' });
+function celebrate() {
+  const t = view.podiumT;
+  if (t < party) return;
+  if (party <= CUP.lands) audio.event({ type: 'champion' }); // the cup is there
+  party = view.calm ? Infinity : t + AGAIN; // reduced motion: a still picture
+  if (!view.calm) view.event({ type: 'champion' });
 }
 
 // The flight around the stadium. A tap ends it. '?intro=0' leaves it out, for tests.
@@ -278,7 +282,7 @@ function frame(now) {
   if (mode === 'match') { ui.update(match.state); audio.update(match.state); }
 }
 function draw(dt) {
-  if (mode === 'final') celebrate(dt);
+  if (mode === 'final') celebrate();
   view.render(mode === 'replay' ? player.state : match.state, dt);
   if (mode === 'match') ui.offerReplay(!!clip, clip?.half === match.state.half && ['goal', 'kickoff'].includes(match.state.phase));
   if (mode === 'world') ui.moveMap(view.mapSpots());

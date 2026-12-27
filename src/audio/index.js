@@ -1,6 +1,7 @@
 // Sound with the Web Audio API, no network. Recordings from samples/ (CC0) for crowd, ball, net and whistle, the rest is synthetic.
 // Every recording has a synthetic sound behind it for the time before it is decoded, or when that fails.
 // Synthetic kit adapted from kick-manager/z_sound.js (same owner, MIT). Without AudioContext every call is a silent no-op.
+import { CUP, RISE, STEPS } from '../shared/ceremony.js';
 import { introStage } from '../shared/intro.js';
 import { LOOP_START, LOOPS, SAMPLES } from './samples.js';
 import { BEAT, drumming, excitement, layers, panOf, PHRASES, RHYTHM } from './mix.js';
@@ -262,6 +263,7 @@ export function createAudio() {
     miss: () => sfx.sigh(),
     goal: (e) => { sfx.net(); if (e.team === 0) { sfx.cheer(1); sfx.fanfare(); } else sfx.theirs(); },
     net: () => sfx.net(), // only from the goal replay
+    ceremony: () => { for (const s of STEPS) { sfx.drum(s.at); sfx.drum(s.at + 0.22); sfx.drum(s.at + RISE); } for (let i = 0; i < 12; i++) sfx.drum(CUP.at + i * 0.13); }, // a step comes up, then the cup comes down
     champion: () => { sfx.win(); sfx.cheer(1); }, // the ceremony of the World Cup
     halftime: () => every('whistle', 400) && sfx.whistle(2, true),
     end: (e) => {
