@@ -1,7 +1,7 @@
 // Owns the loop and connects sim, view, ui, input and audio. See docs/architecture.md.
 import { HALF_SECONDS, STEP } from './shared/constants.js';
 import { cleanTeam, dressTeams } from './shared/team.js';
-import { cleanProgress, countryOf, isOpen, needsHelp, nextCountry, recordResult } from './shared/world.js';
+import { cleanProgress, countryOf, isOpen, needsHelp, nextCountry, recordResult, worldCup } from './shared/world.js';
 import { detectLanguage, setLanguage } from './shared/i18n.js';
 import { createPlayer, createRecorder } from './shared/replay.js';
 import { createMatch } from './sim/index.js';
@@ -47,7 +47,7 @@ const audio = createAudio();
 audio.setOn(settings.sound);
 const view = createView(canvas, { teams, hall: country });
 
-let mode = 'menu'; // 'menu' | 'world' | 'team' | 'intro' | 'match' | 'replay' | 'pause' | 'halftime' | 'end'
+let mode = 'menu'; // 'menu' | 'world' | 'team' | 'intro' | 'match' | 'replay' | 'pause' | 'halftime' | 'end' | 'final' | 'rank'
 let match = null;
 let rest = 0; // time that is not simulated yet
 let recorder = null, clip = null, player = null, back = 'match'; // goal replay: last goal, running replay, mode after it
@@ -91,7 +91,31 @@ function finish() {
   view.trophy(result.stars || 0); // after setMode, which hides it
   goal = result.next || country;
 }
+const showMap = (chosen, more) => { view.setMap({ progress, chosen, color: teams[0].colors.shirt, ...more }); ui.moveMap(view.mapSpots()); };
+let landed = nextCountry(progress); // where the plane stands. It flies once when a new country has opened
 let goal = country; // the country that the map shows first
+
+// The World Cup: first the ceremony, once for every new metal, and always in the ranking.
+let party = 0; // seconds until the next confetti
+function showFinal() {
+  match = newMatch();
+  view.setMode('menu'); ui.showFinal(); setMode('final');
+  view.trophy(worldCup(progress), 'stage'); // after setMode, which hides it
+  party = 0;
+  audio.event({ type: 'champion' });
+}
+function showRank() {
+  audio.unlock();
+  if (mode !== 'final') { match = newMatch(); view.setMode('menu'); }
+  ui.showRank(); setMode('rank');
+  view.trophy(worldCup(progress), 'table');
+}
+function celebrate(dt) {
+  party -= dt;
+  if (party > 0) return;
+  party = 4.4;
+  view.event({ type: 'champion' });
+}
 
 // The flight around the stadium. A tap ends it. '?intro=0' leaves it out, for tests.
 function startIntro() {
@@ -172,8 +196,14 @@ const ui = createUI(document.getElementById('ui'), {
   onWorld() {
     audio.unlock();
     match = newMatch();
-    view.setMode('menu'); ui.showWorld(goal); setMode('world');
+    view.setMode('map');
+    const next = nextCountry(progress);
+    showMap(goal, { open: true, fly: landed !== next }); landed = next;
+    ui.showWorld(goal); setMode('world');
   },
+  onChoose: id => showMap(id),
+  onRank: showRank,
+  onFinal: showFinal,
   onTeamOpen() { audio.unlock(); view.setMode('team'); ui.showTeam(); setMode('team'); },
   onTeam(team) {
     myTeam = team;
@@ -248,8 +278,10 @@ function frame(now) {
   if (mode === 'match') { ui.update(match.state); audio.update(match.state); }
 }
 function draw(dt) {
+  if (mode === 'final') celebrate(dt);
   view.render(mode === 'replay' ? player.state : match.state, dt);
   if (mode === 'match') ui.offerReplay(!!clip, clip?.half === match.state.half && ['goal', 'kickoff'].includes(match.state.phase));
+  if (mode === 'world') ui.moveMap(view.mapSpots());
   if (mode !== 'intro') return;
   const intro = view.intro();
   ui.updateIntro(intro);

@@ -20,6 +20,7 @@ import { MIRROR, createMirror, createPost } from './post.js';
 import { createMarkers } from './markers.js';
 import { FIRST, createReferees, refereeShirt } from './referee.js';
 import { createTrophy } from './trophy.js';
+import { createAtlas } from './atlas.js';
 import { BALL_SIZE, createBall, createConfetti, createImpacts, createShadows } from './effects.js';
 import { BACK, HOLD, createFreeze, createLandings } from './impact.js';
 
@@ -104,6 +105,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   const shadows = createShadows(scene, PEOPLE), referees = createReferees(), ball = createBall(scene), markers = createMarkers(scene), confetti = createConfetti(scene);
   const impacts = createImpacts(scene), freeze = createFreeze(), landings = createLandings(14);
   let shotPace = 0; // speed of the last shot, metres per second
+  let atlas = null; // the world map, built when it opens for the first time
   const rig = createRig(), trophy = createTrophy(scene);
   rig.setPlace(hall);
   const show = createShow(scene); show.setHall(hall); show.setTeams(T); post.film(hall.filmed);
@@ -301,6 +303,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   const view = {
     render(state, dt) {
       dt = clamp(num(dt, 1 / 60), 0, 0.1);
+      if (mode === 'map' && atlas) { atlas.update(dt, rig.calm); renderer.info.reset(); renderer.render(atlas.scene, atlas.cam); return; }
       const s = mode === 'team' ? placeEditor(dt) : (mode === 'match' || mode === 'intro' || mode === 'replay') && state && Array.isArray(state.players) && state.players.length ? state : fallback; // the menu has its own line-up
       last = s;
       placePlayers(s, dt);
@@ -351,6 +354,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
         case 'steal': case 'intercept': hall.crowd.cheer(0.5, ev.team); break;
         case 'suspension': case 'foul': rig.shake(0.3); break;
         case 'end': confetti.burst(clamp(rig.focus.x, -17, 17) + 2, 0, ['#ffe11a', '#ff4f8b', '#35d0ff', '#ffffff', '#25e06b'], few); hall.crowd.cheer(1, !ev.score || ev.score[0] === ev.score[1] ? undefined : ev.score[0] > ev.score[1] ? HOME : AWAY); break;
+        case 'champion': confetti.burst(clamp(rig.focus.x, -17, 17) + 2, 0, ['#ffe11a', T[HOME].colors.shirt, '#35d0ff', '#ffffff', '#ff4f8b'], few); hall.crowd.cheer(1, HOME); break; // the ceremony of the World Cup
         default:
       }
     },
@@ -361,7 +365,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     resize(width, height) {
       W = Math.max(1, Math.round(num(width, 844))); H = Math.max(1, Math.round(num(height, 390)));
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, { high: 2, medium: 1.5, low: 1.25 }[quality]));
-      renderer.setSize(W, H, true); renderer.getDrawingBufferSize(size); mirror.resize(size.x, size.y); rig.resize(W, H);
+      renderer.setSize(W, H, true); renderer.getDrawingBufferSize(size); mirror.resize(size.x, size.y); rig.resize(W, H); atlas?.resize(W, H);
     },
 
     project(x, y, z) {
@@ -391,15 +395,21 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     },
 
     setMode(m) {
-      const next = m === 'menu' || m === 'team' || m === 'intro' || m === 'replay' ? m : 'match';
+      const next = m === 'menu' || m === 'team' || m === 'intro' || m === 'replay' || m === 'map' ? m : 'match';
       if ((next === 'replay') !== (mode === 'replay')) { // a cut: nobody glides from the old place to the new one
         for (const f of figures) { f.ready = false; f.motion = newMotion(); }
         ballStarted = false; referees.reset();
       }
-      mode = next; rig.setMode(mode);
-      trophy.set(0); // the cup belongs to the end card only
+      mode = next; rig.setMode(mode === 'map' ? 'menu' : mode);
+      trophy.set(0); // a cup belongs to one screen only
     },
-    trophy(stars) { trophy.set(stars); }, // 1..3 = bronze, silver, gold cup on the right. 0 = hide
+    trophy(stars, where = 'card') { trophy.set(stars, where); }, // 1..3 = bronze, silver, gold. 0 = hide, see trophy.js
+    // The world map, for the mode 'map'. { progress, chosen: countryId, color, open, fly }, see atlas.js
+    setMap(info) {
+      if (!atlas) { atlas = createAtlas(); atlas.resize(W, H); }
+      atlas.set({ ...info, calm: rig.calm }); atlas.update(0, rig.calm);
+    },
+    mapSpots() { return atlas ? atlas.spots : []; }, // [{ id, x, y }] in CSS pixels: where the markers of the ui stand
     startReplay(clip) { confetti.clear(); rig.startReplay(clip); view.setMode('replay'); },
     get calm() { return rig.calm; },
     intro() { return { t: rig.introT, open: hall.open, done: rig.introT >= (rig.calm ? INTRO.calm : INTRO.seconds) }; },

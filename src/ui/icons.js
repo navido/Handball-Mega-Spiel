@@ -22,6 +22,8 @@ export const ICONS = {
   check: line('<path stroke-width="3.500" d="m4.500 12.500 5 5 10-11"/>'),
   lock: solid('<path fill="none" stroke-width="2.600" d="M8 11V7.500a4 4 0 0 1 8 0V11"/><rect x="5" y="11" width="14" height="10" rx="2"/>'),
   globe: line('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-6 5-6 13 0 18M12 3c6 5 6 13 0 18"/>'),
+  cup: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${SYMBOLS.cup}" fill="currentColor" fill-rule="evenodd"/></svg>`,
+  podium: solid('<path d="M9 9h6v11H9zM3 13h6v7H3zM15 15h6v5h-6z"/><path stroke-width=".8" d="m12 1.500 1 2.100 2.300.3-1.700 1.600.4 2.300-2-1.100-2 1.100.4-2.300-1.700-1.600 2.300-.3z"/>'),
   phone: '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="19" y="8" width="26" height="48" rx="5"/><path d="M29 49h6"/></svg>',
   hand: '<svg viewBox="0 0 64 72" aria-hidden="true" focusable="false"><path d="M25 9a7 7 0 0 1 14 0v19.500l13 3.300a8 8 0 0 1 6 9L55.500 55A13 13 0 0 1 43 66H34a13 13 0 0 1-9.500-4L10.300 46.300a6 6 0 0 1 8.200-8.700L25 43z" fill="#fff" stroke="#101a42" stroke-width="4" stroke-linejoin="round"/><path d="M39 29v9M47.500 31.500V40" stroke="#101a42" stroke-width="3" stroke-linecap="round" opacity=".35"/></svg>',
 };

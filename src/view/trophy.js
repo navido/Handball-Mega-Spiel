@@ -1,10 +1,12 @@
-// The cup beside the end card. It hangs in front of the camera on the right side, so it is in the picture in every hall.
+// The cups: the small one beside the end card, and the World Cup for the ceremony and the ranking: a golden hand that holds a handball.
+// A cup hangs in front of the camera, so it is in the picture in every hall.
 // Its material brings its own light and carries the mark of the players (post.js): no ink, no blur, no mist on the metal.
 import * as THREE from 'three';
 import { Builder, canvasTexture, linear } from './geo.js';
 import { mark } from './paint.js';
+import { METALS } from '../shared/world.js';
 
-export const METALS = ['bronze', 'silver', 'gold'];
+export { METALS };
 // stars 1..3 -> metal, everything else -> null (no cup)
 export const trophyLevel = (stars) => METALS[Math.round(stars) - 1] || null;
 
@@ -13,6 +15,7 @@ const COLORS = {
   bronze: ['#43180a', '#c0652c', '#ffc79a'],
   silver: ['#3d4a60', '#b4c0d0', '#ffffff'],
   gold: ['#6e3203', '#f2ab14', '#fff3ae'],
+  shadow: ['#0a1030', '#24316b', '#5668b4'], // the World Cup before the child has won it
 };
 const DEPTH = 2.2; // metres in front of the camera: nearer than every player
 const TALL = 1.13; // height of the model
@@ -25,6 +28,62 @@ export function placeTrophy(aspect, half, out) {
   out.x = half * aspect - 0.52 * half * u;
   out.size = half * u / TALL;
   return out;
+}
+
+// Where the World Cup stands. where: 'stage' = large on the left of the ceremony, 'table' = in the right 34 % beside the ranking (css.js).
+const WORLD_TALL = 1.36, WORLD_WIDE = 0.76;
+export function placeWorldCup(where, aspect, half, out) {
+  const wide = half * aspect; // half width of the picture
+  const [x, y, high, room] = where === 'stage' ? [-0.52, 0, 1.72, 0.8] : [0.66, 0.27, 0.98, 0.52]; // room = part of the half width
+  out.x = x * wide; out.y = y * half;
+  out.size = Math.min(high * half / WORLD_TALL, room * wide / WORLD_WIDE);
+  return out;
+}
+
+// The 12 + 20 panels of a handball: directions from the centre to the middle of every panel, and how far away the panel is.
+const PHI = (1 + Math.sqrt(5)) / 2;
+export const PANELS = (() => {
+  const list = [], add = (x, y, z, far, five) => { const l = Math.hypot(x, y, z); list.push({ n: [x / l, y / l, z / l], far, five }); };
+  for (const a of [1, -1]) for (const b of [PHI, -PHI]) { add(0, a, b, 1.027, true); add(a, b, 0, 1.027, true); add(b, 0, a, 1.027, true); }
+  for (const a of [1, -1]) for (const b of [1, -1]) { for (const c of [1, -1]) add(a, b, c, 1, false); add(0, a / PHI, b * PHI, 1, false); add(a / PHI, b * PHI, 0, 1, false); add(b * PHI, 0, a / PHI, 1, false); }
+  return list;
+})();
+// -> { five: panel with five corners, seam: 0 in the panel .. 1 in the seam } for a direction of length 1
+export function panelAt(x, y, z) {
+  let best = -9, next = -9, five = false;
+  for (const p of PANELS) { const v = (x * p.n[0] + y * p.n[1] + z * p.n[2]) / p.far; if (v > best) { next = best; best = v; five = p.five; } else if (v > next) next = v; }
+  return { five, seam: 1 - Math.min(1, (best - next) / 0.03) };
+}
+
+// A golden hand rises from the base and holds the ball from behind, as before a throw. Four fingers and a thumb.
+function worldCupGeometry() {
+  const b = new Builder({ gloss: true }), R = 0.31, Y = 0.33;
+  const g = new THREE.SphereGeometry(1, 144, 100), p = g.attributes.position, kinds = [];
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = panelAt(x, y, z), r = R * (1 - 0.045 * k.seam * k.seam);
+    kinds[i] = k; p.setXYZ(i, x * r, y * r, z * r);
+  }
+  g.computeVertexNormals();
+  b.add(g, { at: [0, Y, 0] });
+  const blue = linear('#1d4fb8'), seam = linear('#3a1c05');
+  kinds.forEach((k, i) => { b.gloss[i] = k.seam > 0.55 ? 0.1 : k.five ? 0.12 : 1; const c = k.seam > 0.55 ? seam : blue; b.c[i * 3] = c.r; b.c[i * 3 + 1] = c.g; b.c[i * 3 + 2] = c.b; });
+  b.shiny = 1;
+  // a: direction around the ball, up: how far the finger reaches over the ball (angle from below), r: thickness
+  const finger = (a, up, r) => {
+    const pts = [new THREE.Vector3(Math.sin(a) * 0.05, -0.16, Math.cos(a) * 0.05)];
+    for (let i = 0; i <= 5; i++) { const t = 0.42 + (up - 0.42) * i / 5, d = R + r * 0.75; pts.push(new THREE.Vector3(Math.sin(a) * Math.sin(t) * d, Y - Math.cos(t) * d, Math.cos(a) * Math.sin(t) * d)); }
+    b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 32, r, 12)); b.ball(r * 1.04, { at: pts[6].toArray() }, 14, 10);
+    b.ball(r * 1.12, { at: pts[3].toArray() }, 12, 8); // joint
+  };
+  for (const [a, up, r] of [[2.05, 1.85, 0.046], [2.72, 2.1, 0.05], [3.4, 2.12, 0.05], [4.08, 1.88, 0.044], [0.35, 1.3, 0.056]]) finger(a, up, r);
+  b.ball(0.135, { at: [0, -0.08, 0], scale: [1.05, 0.75, 1] }, 20, 12); // palm
+  b.tube([[-0.06, 0.1, 0.09], [-0.17, 0.085, 0.075], [-0.25, 0.09, 0.08], [-0.4, 0.12, 0.11], [-0.44, 0.2, 0.2], [-0.47, 0.21, 0.21]], { seg: 32 }); // forearm
+  b.tube([[-0.548, 0.235, 0.235], [-0.552, 0.262, 0.262], [-0.572, 0.262, 0.262], [-0.576, 0.24, 0.24]], { seg: 40 }); // ring between the two steps
+  b.shiny = 0;
+  b.tube([[-0.19, 0.08, 0.07], [-0.195, 0.1, 0.09], [-0.27, 0.105, 0.095], [-0.275, 0.085, 0.075]], { seg: 24, color: '#e0313d' }); // sweatband
+  b.tube([[-0.469, 0.001, 0.001], [-0.471, 0.215, 0.215], [-0.48, 0.225, 0.225], [-0.56, 0.235, 0.235]], { seg: 40, color: '#1c2a63' });
+  b.tube([[-0.574, 0.2, 0.2], [-0.576, 0.265, 0.265], [-0.59, 0.28, 0.28], [-0.69, 0.29, 0.29], [-0.7, 0.28, 0.28]], { seg: 40, color: '#1c2a63' });
+  return b.build();
 }
 
 function cupGeometry() {
@@ -73,14 +132,15 @@ const cupMaterial = () => new THREE.ShaderMaterial({
 // See-through parts leave the alpha channel as it is, because it holds the mark.
 const keepMark = (m) => Object.assign(m, { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
 
-const M = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), SPOT = { x: 0, size: 1 };
+const M = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), SPOT = { x: 0, y: 0, size: 1 };
 
 export function createTrophy(scene) {
-  let group = null, cup, halo, sparks, level = null, t = 0;
+  let group = null, cup, halo, sparks, level = null, place = 'card', t = 0;
+  const shapes = {}; // the small cup and the World Cup, built when they are needed
 
   function build() {
     group = new THREE.Group();
-    cup = new THREE.Mesh(cupGeometry(), cupMaterial()); cup.rotation.x = 0.17; // a look into the cup
+    cup = new THREE.Mesh(undefined, cupMaterial()); cup.rotation.x = 0.17; // a look into the cup
     const glow = canvasTexture(64, 64, (g) => {
       const r = g.createRadialGradient(32, 32, 2, 32, 32, 32);
       r.addColorStop(0, 'rgba(255,255,255,.8)'); r.addColorStop(0.45, 'rgba(255,255,255,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)');
@@ -101,14 +161,18 @@ export function createTrophy(scene) {
   }
 
   return {
-    // 0 = hide. Built at the first win, so it costs nothing before.
-    set(stars) {
-      const next = trophyLevel(stars);
+    // where: 'card' = small cup beside the end card, 0 = hide. 'stage' and 'table' = World Cup, 0 = only its dark shape.
+    // Built at the first win, so it costs nothing before.
+    set(stars, where = 'card') {
+      const world = where !== 'card', next = trophyLevel(stars) || (world ? 'shadow' : null);
       if (next && !group) build();
       if (next) {
         const [dark, metal, light] = COLORS[next].map(linear), u = cup.material.uniforms;
         u.uDark.value.copy(dark); u.uMetal.value.copy(metal); u.uLight.value.copy(light); halo.material.color.copy(light);
+        cup.geometry = world ? shapes.world ||= worldCupGeometry() : shapes.card ||= cupGeometry();
+        halo.visible = sparks.visible = next !== 'shadow';
         if (!level) t = 0;
+        place = where;
       }
       level = next;
       if (group) group.visible = !!next;
@@ -118,10 +182,10 @@ export function createTrophy(scene) {
       if (!level) return;
       t += dt;
       const half = Math.tan(cam.fov * Math.PI / 360) * DEPTH;
-      placeTrophy(cam.aspect, half, SPOT);
+      if (place === 'card') { placeTrophy(cam.aspect, half, SPOT); SPOT.y = 0; } else placeWorldCup(place, cam.aspect, half, SPOT);
       cam.matrixWorld.extractBasis(X, Y, Z);
       group.quaternion.copy(cam.quaternion);
-      group.position.copy(cam.position).addScaledVector(X, SPOT.x).addScaledVector(Z, -DEPTH);
+      group.position.copy(cam.position).addScaledVector(X, SPOT.x).addScaledVector(Y, SPOT.y).addScaledVector(Z, -DEPTH);
       const q = calm ? 1 : Math.min(1, t / 0.7), pop = 1 - (1 - q) * (1 - q) * (1 - q);
       group.scale.setScalar(SPOT.size * Math.max(0.001, pop));
       cup.rotation.y = calm ? 0.35 : 0.35 + (t + 2 * pop) * 0.75;
