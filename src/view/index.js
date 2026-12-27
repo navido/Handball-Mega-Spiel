@@ -311,6 +311,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     if (W) view.resize(W, H);
   }
 
+  let edge = [0, 0]; // free space for the notch on the left and the home bar at the bottom
   const view = {
     render(state, dt) {
       dt = clamp(num(dt, 1 / 60), 0, 0.1);
@@ -380,10 +381,11 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     /** 0..1: factor for the game time of this frame. Below 1 only for a moment after a hit. */
     timeScale() { return freeze.scale(); },
 
-    resize(width, height) {
+    resize(width, height, left = edge[0], bottom = edge[1]) {
+      edge = [left, bottom];
       W = Math.max(1, Math.round(num(width, 844))); H = Math.max(1, Math.round(num(height, 390)));
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, { high: 2, medium: 1.5, low: 1.25 }[quality]));
-      renderer.setSize(W, H, true); renderer.getDrawingBufferSize(size); mirror.resize(size.x, size.y); rig.resize(W, H); atlas?.resize(W, H); podium?.resize(W, H);
+      renderer.setSize(W, H, true); renderer.getDrawingBufferSize(size); mirror.resize(size.x, size.y); rig.resize(W, H); atlas?.resize(W, H, ...edge); podium?.resize(W, H);
     },
 
     project(x, y, z) {
@@ -425,7 +427,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     trophy(stars, where = 'card') { trophy.set(stars, where); }, // 1..3 = bronze, silver, gold. 0 = hide, see trophy.js
     // The world map, for the mode 'map'. { progress, chosen: countryId, color, open, fly }, see atlas.js
     setMap(info) {
-      if (!atlas) { atlas = createAtlas(renderer); atlas.resize(W, H); }
+      if (!atlas) { atlas = createAtlas(renderer); atlas.resize(W, H, ...edge); }
       atlas.set({ ...info, calm: rig.calm }); atlas.update(0, rig.calm);
     },
     // The ceremony, for the mode 'podium'. teams: first (the child), second, third. level: metal of the cup, 1 = bronze. See podium.js

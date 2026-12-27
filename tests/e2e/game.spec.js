@@ -351,6 +351,29 @@ test('every hall opens without an error', async ({ page }) => {
   });
 });
 
+test('the 3D map: no marker below the notch, and a chosen landmark stands still', async ({ page }) => {
+  await page.addInitScript((lands) => localStorage.setItem('handball-mega-spiel-world-1', JSON.stringify({ stars: Object.fromEntries(lands.map((l) => [l, 1])) })), ['germany', 'australia', 'usa', 'japan', 'brazil', 'egypt', 'norway', 'france']);
+  const phone = await page.context().newCDPSession(page);
+  await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 59, right: 59, bottom: 21 } });
+  await page.goto('/?intro=0&welcome=0');
+  await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
+  const { spots, total, loud } = await page.evaluate(() => {
+    const { view } = __game, canvas = document.querySelector('canvas'), k = canvas.width / innerWidth;
+    __game.manual(true); document.querySelector('[data-screen=menu] [data-act=world]').click(); document.querySelector('[data-land=france]').click();
+    for (let i = 0; i < 40; i++) view.render(null, 0.1);
+    const s = view.mapSpots().find((q) => q.id === 'france'), g = document.createElement('canvas').getContext('2d'), w = g.canvas.width = 60 * k | 0, h = g.canvas.height = 70 * k | 0;
+    const tower = () => { view.render(null, 1 / 30); g.drawImage(canvas, (s.x - 35) * k, (s.y - 100) * k, w, h, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; };
+    let last = tower(), loud = 0;
+    for (let n = 0; n < 6; n++) { const now = tower(); for (let i = 0; i < now.length; i += 4) if (Math.abs(now[i] - last[i]) + Math.abs(now[i + 1] - last[i + 1]) + Math.abs(now[i + 2] - last[i + 2]) > 90) loud++; last = now; }
+    return { spots: view.mapSpots().map((q) => [q.id, q.x, q.y]), total: document.querySelector('.hms-total').getBoundingClientRect().toJSON(), loud: loud / 6 / (w * h) };
+  });
+  for (const [id, x, y] of spots) {
+    expect(x - 24, id).toBeGreaterThan(59);
+    if (x - 29 < total.right) expect(y + 33, `${id}: its stars and the total`).toBeLessThan(total.top);
+  }
+  expect(loud).toBeLessThan(0.004); // the sea and the clouds behind it still move
+});
+
 test('the 3D map: every marker can be tapped, and the hall looks the same afterwards', async ({ page }) => {
   await page.setViewportSize({ width: 667, height: 375 });
   await page.addInitScript(() => localStorage.setItem('handball-mega-spiel-world-1', '{"stars":{"germany":1,"australia":2}}'));
