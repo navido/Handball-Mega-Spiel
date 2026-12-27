@@ -48,16 +48,29 @@ Progress is `{ stars: { id: 1..4 }, losses: { id: n } }`. `main.js` stores it on
 - The first win in Denmark opens the mode "legend". `playable()` must clean a saved choice, because it can still be locked.
 - The World Cup is as good as the weakest win over all countries: bronze, silver, gold, diamond (`METALS`).
 - The ranking needs no data from outside. Every new country moves the child up by one place, from 10 to 1. `id: null` is the child.
+- Nothing is ever taken away. After two defeats in a country the opponent gets a little weaker until the next win.
 
 `src/shared/map.js` is the map: `PLACES`, `COAST`, `ROUTE` and `along(leg, t)`, in points of a 1000 x 640 picture. `src/shared/land.js` holds the coast lines.
 `src/shared/ceremony.js` holds the times and places of the ceremony. The CSS delays in `.hms-final` follow them by hand.
-- Nothing is ever taken away. After two defeats in a country the opponent gets a little weaker until the next win.
+
+## Training: `src/shared/school.js`
+
+`LESSONS` is the order: move, pass, shoot, defend, save, seven, match. The last one is a short real match (`PRACTICE`), always easy. The others are drills of the sim.
+All lessons are open from the start and can be repeated. The menu has a button for them. New players are asked once, on the first "play" (`isNew()` in `main.js`).
+Saved form: `{ stars: { lessonId: 1..3 }, asked: bool }`. `main.js` stores it on the device only. The training never changes the progress of the world trip.
+
+    cleanSchool(anything), nextLesson(school), schoolStars(school)
+    drillStars(state.drill) -> 1..3       // few mistakes = more stars. In 'move' the time counts
+    createTasks() -> { list: [{ id, need, done }], event(ev), stars }   // the tasks of the practice match
+    recordLesson(school, id, stars) -> { school, stars, next, finished }
+
+For tests: `?welcome=0` leaves out the question to new players.
 
 ## Sim: `src/sim/index.js`
 
 Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands give the same match.
 
-    createMatch({ seed, difficulty: 'easy'|'normal'|'hard'|'legend', teams: [home, away], halfSeconds: 60, level: 0..1, style, help: bool }) -> match
+    createMatch({ seed, difficulty: 'easy'|'normal'|'hard'|'legend', teams: [home, away], halfSeconds: 60, level: 0..1, style, help: bool, drill: null | lessonId }) -> match
                            // level, style and help shape the opponent, see tune() in tuning.js
     match.state            // read-only for others, same object every step
     match.step(dt)         // main calls it with STEP (1/60); main already applied state.slowmo
@@ -88,6 +101,7 @@ Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands
     shot: null | { team, y, z, t, eta }  // where (goal plane) and when the current shot arrives. t = seconds since release, eta = seconds left
     seven: null | { team, shooter, ready }  // seven-metre throw; ready = shooter may throw
     stats: [{ shots, goals, saves, steals }, {…}]
+    drill: null | { id, done, need, misses, t, target: null | { x, z } }  // a lesson of the training. target = the star to run to
 
 ### Commands
 
@@ -108,6 +122,13 @@ Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands
 - A defender in the way slows the ball carrier. With a free way AWAY waits `clearWait` seconds (tuning.js) before the shot, so the child can react.
 - AWAY defends with `moveDefence()` in `src/sim/ai.js`.
 
+### Drills: `src/sim/drills.js`
+
+`DRILLS` says for every lesson who plays, where they stand, which commands count and how often the child has to do it.
+One try: everybody runs to the places (phase 'kickoff'), then 'play' or 'seven', then a result, then the next try. After the last one comes 'end'.
+The clock stands still. There are no fouls, no passive play and no automatic passes or shots of HOME, so a drill waits for the child as long as needed.
+A tackle from the front always wins the ball, and a correct swipe always saves. The normal match does not change.
+
 ### Events
 
     { type, team?, player?, ... }
@@ -116,6 +137,7 @@ Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands
     'stop' {team, player} = a tackle without a steal or a foul: the attacker has to stop for a moment,
     'passive' {team} = the warning for passive play, once per attack,
     'tactic' {team: 1, plan: 'press' | 'memory'} = only in "legend": a second defender comes, or the keeper has learned from a shot,
+    'drill' {id, good, done} = a try of the training was right or wrong,
     'halftime', 'end' {score}, 'bounce' {player? = dribble}
 
 When a goal makes the score 7:6 or 6:7 (`isSixSeven` in `src/shared/constants.js`), the scorer gets the anim 'sixseven' for `TIME.sixSeven`.
@@ -303,10 +325,13 @@ What a gesture means depends on the state:
 
 ## UI: `src/ui/index.js`
 
-    createUI(root, { teams, team, progress, settings, onWorld, onTeamOpen, onTeam(saved team), onTeamFocus(index | null), onTeamDone, onStart({country, difficulty}), onChoose(countryId), onRank, onFinal, onSkip, onReplay, onReplayDone, onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings(settings), project }) -> ui
+    createUI(root, { teams, team, progress, settings, onWorld, onTeamOpen, onTeam(saved team), onTeamFocus(index | null), onTeamDone, onStart({country, difficulty}), onChoose(countryId), onRank, onFinal, onSkip, onReplay, onReplayDone, onSchool, onLesson(id), onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings(settings), project }) -> ui
     ui.showMenu() / ui.showWorld(countryId) / ui.showTeam() / ui.showIntro(countryId) / ui.showMatch() / ui.showPause() / ui.showHalftime(state) / ui.showEnd(state, result of recordResult)
     ui.showRank() / ui.showFinal() // world ranking, ceremony of the World Cup (rank.js)
     ui.moveMap(view.mapSpots())   // every frame of the map
+    ui.showWelcome() / ui.showSchool() / ui.showLesson(state, { ...result of recordLesson, id, tasks })
+    ui.startLesson(id | null) // before showMatch(): shows the task instead of the score, and the finger for the gestures of this lesson
+    ui.setSchool(school) / ui.setTasks(tasks.list)
     ui.offerReplay(any, now) / ui.showReplay({ team, player, why })
     ui.updateIntro(view.intro()) // every frame of the intro
     ui.setTeams(teams)        // after onTeam and in another country
@@ -316,7 +341,7 @@ What a gesture means depends on the state:
     ui.hint(kind, ok)         // input reports a gesture, so the finger hints know what the child has learned
     ui.setLanguage('de'|'en')
 
-The team editor is `src/ui/team.js`. It covers the left 60 % of the screen; the preview is the view on the right.
+The training is `src/ui/school.js`. The team editor is `src/ui/team.js`. It covers the left 60 % of the screen; the preview is the view on the right.
 
 `settings` = `{ sound: bool, language: 'de'|'en', difficulty }`. `main.js` stores them. Texts live in `src/shared/i18n.js`: `t(key, vars)`, `setLanguage(lang)`, `getLanguage()`.
 

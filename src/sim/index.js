@@ -4,7 +4,8 @@
 //   tuning.js    all balance numbers          ball.js    passes, shots, loose balls
 //   geometry.js  distances, 6 m area          ai.js      positions and decisions
 //   movement.js  running, jumping, facing     rules.js   phases, fouls, seven metres
-//   defence.js   defence of HOME            legend.js  the opponent that learns
+//   defence.js   defence of HOME              legend.js   the opponent that learns
+//   drills.js    the tasks of the training
 //
 // `m` is the match with everything that is not public; `m.state` is public.
 import { AWAY, COURT, HALF_SECONDS, HOME, ROLES } from '../shared/constants.js';
@@ -16,6 +17,7 @@ import { aimPoint, canCatch, commandSave, goalChance, moveBall, moveWindup, star
 import { awayTackles, chaseLoose, moveAttack, moveDefence, moveKeeper, passList, thinkAway, thinkHome } from './ai.js';
 import { moveHomeDefence } from './defence.js';
 import { newLessons, planOf } from './legend.js';
+import { DRILLS, drillAllows, holdDrill, onDrillEvent, startDrill, updateDrill, updateWalk } from './drills.js';
 import {
   commandDefend, endHalf, lineUp, onFoul, onGoal, onSteal, resume, shotFoul, updateGoal, updateKickoff,
   updateSeven, updateSuspensions, updateTackle,
@@ -24,7 +26,7 @@ import {
 const SHOT_RANGE = 14; // no shots from further away
 const number = (v, fallback) => (Number.isFinite(v) ? v : fallback);
 
-export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style = 'balanced', help = false, teams = [], halfSeconds = HALF_SECONDS } = {}) {
+export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style = 'balanced', help = false, teams = [], halfSeconds = HALF_SECONDS, drill = null } = {}) {
   const rng = createRng(seed);
   let events = [];
 
@@ -45,11 +47,13 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     ball: { x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, owner: null, mode: 'held', target: null },
     passOptions: [], shot: null, seven: null, aim: null,
     stats: [0, 1].map(() => ({ shots: 0, goals: 0, saves: 0, steals: 0 })),
+    drill: DRILLS[drill] ? { id: drill, done: 0, need: DRILLS[drill].need, misses: 0, t: 0, target: null } : null,
   };
 
   const m = {
     state, rng, diff: tune({ difficulty, level, style, help }), halfSeconds,
     time: 0,
+    drill: state.drill && { def: DRILLS[drill], info: state.drill, tries: 0, wait: null }, // wait: seconds until the next try, null = this one runs
     place: [], // place on the court of each player in this half, null = bench
     body: players.map((p) => ({
       vx: 0, vz: 0, tx: 0, tz: 0, vmax: 0, steered: false, face: 0, faceT: 0, jump: null, dive: null, landing: false,
@@ -71,7 +75,10 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     lastTouch: HOME, holdT: 0, looseT: 0, idleT: 0, dribble: 0, freeThrow: 0, safeT: 0, heat: 0,
     lessons: newLessons(), // what AWAY has learned about the child, see legend.js
     teamFouls: [[], []], readyT: 0, sevenWait: 1, scorer: HOME, star: null,
-    emit: (type, data) => events.push({ type, ...data }),
+    emit(type, data) {
+      events.push({ type, ...data });
+      if (m.drill) onDrillEvent(m, type, data?.team);
+    },
     goTo: (p, x, z, v) => goTo(m, p, x, z, v),
     setPhase(phase) {
       state.phase = phase;
@@ -139,7 +146,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     else {
       const mine = fieldPlayers(m, HOME);
       const active = ball.mode === 'loose' ? null : mine.find((p) => p.id === m.out[HOME]);
-      const near = nearest(mine, carrier === null ? ball : players[carrier]);
+      const near = nearest(mine, carrier === null ? ball : players[carrier]) || players[0]; // a drill with nobody but the keeper
       const old = players[state.controlled];
       const point = carrier === null ? ball : players[carrier];
       // Stay with the same defender unless another one is clearly closer.
@@ -191,11 +198,12 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     m.time += dt;
     state.phaseT += dt;
     const running = state.phase === 'play' || state.phase === 'seven';
-    if (running) state.clock = Math.max(0, state.clock - dt);
+    if (running && !m.drill) state.clock = Math.max(0, state.clock - dt);
     updateSuspensions(m, dt, running);
 
+    if (m.drill) holdDrill(m);
     if (state.phase === 'play') updatePlay(dt);
-    else if (state.phase === 'kickoff') updateKickoff(m);
+    else if (state.phase === 'kickoff') { if (m.drill) updateWalk(m); else updateKickoff(m); }
     else if (state.phase === 'seven') { updateSeven(m, dt); moveKeeper(m, HOME); moveKeeper(m, AWAY); }
     else if (state.phase === 'goal') updateGoal(m);
 
@@ -206,12 +214,14 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
       // A half never ends during a throw, a shot or a seven-metre throw.
       if (state.clock <= 0 && state.phase === 'play' && !state.shot && !m.windup) endHalf(m);
     }
+    if (m.drill) updateDrill(m, dt);
     updatePublic();
     updateAim(dt);
   }
 
   function command(cmd) {
     if (!cmd || typeof cmd !== 'object') return false;
+    if (m.drill && !drillAllows(m, cmd)) return false;
     const { ball, phase } = state;
     if (cmd.type === 'resume') {
       if (phase !== 'halftime') return false;
@@ -282,6 +292,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
   }
 
   lineUp(m, HOME);
+  if (m.drill) startDrill(m);
   updatePublic();
 
   return {

@@ -45,6 +45,10 @@ export function clockText(seconds) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+// The tip of a drill. After the first success some lessons teach one thing more.
+const MORE = ['shoot', 'defend', 'seven'];
+export const tipOf = (id, done) => `${done > 0 && MORE.includes(id) ? 'more' : 'tip'}.${id}`;
+
 // Event -> short message { key, sub, vars, kind, prio, ms } or null.
 export function messageFor(ev, teams) {
   const us = ev.team === 0;
@@ -65,6 +69,10 @@ export function messageFor(ev, teams) {
     case 'foul': return m('msg.foul', 'small', 3, 900);
     case 'passive': return us ? m('msg.passive', 'small', 6, 1800, 'msg.passiveUs') : null;
     case 'tactic': return ev.plan === 'press' ? m('legend.press', 'small', 6, 1500, 'legend.pressSub') : ev.plan === 'memory' ? m('legend.known', 'small', 6, 1700, 'legend.knownSub') : null; // mode "legend"
+    // The training: a mistake gets a tip. It replaces the normal message of the same moment.
+    case 'drill':
+      if (!ev.good) return m('school.again', 'calm', 10, 1700, tipOf(ev.id, ev.done));
+      return ev.id === 'move' || ev.id === 'pass' ? m('school.good', 'small', 2, 700) : null;
     case 'kickoff': return m('msg.kickoff', 'small', 2, 1000);
     default: return null;
   }

@@ -346,7 +346,7 @@ function moveLoose(m, dt) {
   if (s.phase !== 'play') return;
   if (!m.restart) {
     if (Math.abs(b.x) > COURT.halfLength + 0.15) m.restart = { to: b.x > 0 ? 7 : 0, t: 0.55 };
-    else if (Math.abs(b.z) > COURT.halfWidth + 0.15) m.restart = { to: nearest(fieldPlayers(m, 1 - m.lastTouch), b).id, t: 0.35 };
+    else if (Math.abs(b.z) > COURT.halfWidth + 0.15) m.restart = { to: (nearest(fieldPlayers(m, 1 - m.lastTouch), b) || s.players[(1 - m.lastTouch) * 7]).id, t: 0.35 };
   }
   if (m.restart) {
     m.restart.t -= dt;

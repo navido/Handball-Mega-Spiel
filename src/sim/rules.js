@@ -25,7 +25,7 @@ const seat = (p) => -dirOf(p.team) * (4 + (p.id % 7) * 0.9);
 // Who plays in this half and in which place.
 function substitute(m) {
   for (const p of m.state.players) {
-    m.place[p.id] = LINEUP[m.state.half][p.role] || null;
+    m.place[p.id] = (m.drill ? m.drill.def[p.team === HOME ? 'home' : 'away'] : LINEUP[m.state.half])[p.role] || null;
     p.bench = !m.place[p.id];
     if (!p.bench) continue;
     // A suspension ends with the change.
@@ -48,6 +48,7 @@ export function lineUp(m, team) {
     p.face = (dirOf(p.team) * Math.PI) / 2;
     setAnim(p, 'idle');
   }
+  if (m.drill) return; // startDrill() goes on
   const c = starter(m, team);
   c.x = 0; c.z = 0;
   Object.assign(s.ball, { x: 0.3, y: 1.15, z: 0.25, vx: 0, vy: 0, vz: 0 });
@@ -287,8 +288,9 @@ export function updateTackle(m, dt) {
   // From the front it is clean, from behind it is often a foul. Every contact has an effect:
   // the ball is won, a foul, or the attacker is stopped for a moment.
   const front = d.x < p.x + 0.3;
-  const steal = diff.steal * fresh * (front ? 1.15 : 0.6) * 0.62 ** m.heat;
-  const foul = clamp((front ? 0.05 : 0.4) + 0.25 * m.heat, 0, 0.75);
+  // In the training it is no luck: from the front the child wins the ball, from behind not.
+  const steal = m.drill ? Number(front) : diff.steal * fresh * (front ? 1.15 : 0.6) * 0.62 ** m.heat;
+  const foul = m.drill ? 0 : clamp((front ? 0.05 : 0.4) + 0.25 * m.heat, 0, 0.75);
   m.heat += 1;
   const r = rng.next();
   if (r < steal) onSteal(m, d);
@@ -342,7 +344,7 @@ export function updateSeven(m, dt) {
 
 // A defender next to the shooter sometimes fouls at the last moment.
 export function shotFoul(m, p) {
-  if (m.state.phase !== 'play' || isBusy(p)) return false;
+  if (m.drill || m.state.phase !== 'play' || isBusy(p)) return false;
   const d = nearest(fieldPlayers(m, 1 - p.team), p);
   if (!d || dist(d, p) > 1.7 || goalDist(p.x, p.z, dirOf(p.team) * COURT.halfLength) > 9.5) return false;
   if (!m.rng.chance(0.09)) return false;

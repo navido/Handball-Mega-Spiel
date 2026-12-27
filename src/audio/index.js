@@ -265,6 +265,7 @@ export function createAudio() {
     net: () => sfx.net(), // only from the goal replay
     ceremony: () => { for (const s of STEPS) { sfx.drum(s.at); sfx.drum(s.at + 0.22); sfx.drum(s.at + RISE); } for (let i = 0; i < 12; i++) sfx.drum(CUP.at + i * 0.13); }, // a step comes up, then the cup comes down
     champion: () => { sfx.win(); sfx.cheer(1); }, // the ceremony of the World Cup
+    drill: (e) => e.good && (e.id === 'move' || e.id === 'pass') && sfx.nice(), // the other lessons have their own sounds
     halftime: () => every('whistle', 400) && sfx.whistle(2, true),
     end: (e) => {
       if (every('whistle', 400)) sfx.whistle(3, true);

@@ -11,6 +11,7 @@ import { createHints } from './hints.js';
 import { createWorld, worldHtml } from './world.js';
 import { createRank, rankHtml } from './rank.js';
 import { starRow, starText } from './stars.js';
+import { createSchool, schoolHtml } from './school.js';
 import { createTeamEditor, teamHtml } from './team.js';
 import { introStage } from '../shared/intro.js';
 import { VERSION } from '../shared/version.js';
@@ -19,7 +20,7 @@ import { crestSvg } from '../shared/crest.js';
 import { inkOn } from '../shared/color.js';
 
 export function createUI(root, options) {
-  const { onTeamOpen, onTeam, onTeamFocus, onTeamDone, onStart, onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings, onWorld, onSkip, onReplay, onReplayDone, onRank, onFinal, onChoose, project } = options;
+  const { onTeamOpen, onTeam, onTeamFocus, onTeamDone, onStart, onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings, onWorld, onSkip, onReplay, onReplayDone, onRank, onFinal, onChoose, onSchool, onLesson, project } = options;
   let teams = options.teams, progress = options.progress || cleanProgress(null);
   const doc = root.ownerDocument, win = doc.defaultView;
   const settings = { sound: true, difficulty: 'easy', language: getLanguage(), ...options.settings };
@@ -53,6 +54,7 @@ export function createUI(root, options) {
     <div class="ck"><b data-r="clock">0:00</b><small data-r="half"></small></div>
     <div class="sc" data-r="s1">0</div><div class="tm" data-kit="1" data-short="1"></div></div>
   ${btn('pause', 'hms-pause', 'pause', 'hud.pause', true)}
+  <div class="hms-task" role="img" hidden></div><div class="hms-tasks" hidden></div>
   <div class="hms-out h" data-kit="0"></div><div class="hms-out a" data-kit="1"></div>
   <div class="hms-msg" hidden><b class="ink"></b><span class="ink"></span></div>
   <button type="button" class="hms-watch" data-act="replay" hidden>${ICONS.again}<span data-t="replay.watch"></span></button>
@@ -65,7 +67,7 @@ export function createUI(root, options) {
 <div class="hms-screen hms-menu" data-screen="menu" hidden>
   <h1 class="hms-title ink"><span data-t="title.a"></span><span data-t="title.b"></span></h1>
   <div class="hms-versus ink">${crest(0)}<span data-name="0"></span><i>–</i>${crest(1)}<span data-name="1"></span></div>
-  <div class="hms-row">${btn('world', 'go', 'play', 'menu.play')}<button type="button" class="hms-mine" data-act="team">${crest(0)}<span data-t="menu.team"></span></button></div>
+  <div class="hms-row">${btn('world', 'go', 'play', 'menu.play')}<button type="button" class="hms-mine" data-act="team">${crest(0)}<span data-t="menu.team"></span></button>${btn('school', 'hms-mine', 'school', 'menu.school')}</div>
   <small class="hms-version ink">v${VERSION}</small>
   <div class="hms-corner"><button type="button" class="round" data-act="sound"></button>
     <div class="hms-seg" role="radiogroup" data-l="language.label">${['de', 'en'].map((l) =>
@@ -73,6 +75,7 @@ export function createUI(root, options) {
 </div>
 ${worldHtml(difficulty)}
 ${rankHtml}
+${schoolHtml(result)}
 ${teamHtml}
 <div class="hms-screen hms-intro" data-screen="intro" hidden>
   <div class="hms-wipe"><i data-kit="0"></i><i data-kit="1"></i></div>
@@ -111,6 +114,7 @@ ${teamHtml}
     onChange: (team) => onTeam?.(team),
   });
   const world = createWorld(screens.world, (id) => onChoose?.(id)), rank = createRank(screens.final, screens.rank);
+  const school = createSchool(ui, { task: $('.hms-task'), tasks: $('.hms-hud .hms-tasks') });
   const hints = createHints($('.hms-hint'), { project, win });
   let screen = null, shown = {}, lastState = null, message = null, messageTimer = 0, guardTimer = 0;
 
@@ -136,7 +140,7 @@ ${teamHtml}
     for (const n of ui.querySelectorAll('[data-t]')) n.textContent = t(n.dataset.t);
     for (const n of ui.querySelectorAll('[data-l]')) n.setAttribute('aria-label', t(n.dataset.l));
     applySettings();
-    editor.render(); world.render(); rank.render();
+    editor.render(); world.render(); rank.render(); school.render();
     shown = {};
     message = null; hud.msg.hidden = true;
     hints.refresh();
@@ -171,7 +175,7 @@ ${teamHtml}
     // A child who still swipes when a card appears must not press a button by accident.
     clearTimeout(guardTimer);
     ui.classList.toggle('guard', name !== 'match');
-    guardTimer = setTimeout(() => ui.classList.remove('guard'), name === 'menu' || name === 'team' || name === 'world' || name === 'rank' ? 150 : 500);
+    guardTimer = setTimeout(() => ui.classList.remove('guard'), name === 'menu' || name === 'team' || name === 'world' || name === 'rank' || name === 'school' ? 150 : 500);
     if (name !== 'match') [...screens[name].querySelectorAll('.go,.hms-skip')].find((b) => !b.hidden && !b.disabled)?.focus({ preventScroll: true });
     else if (ui.contains(doc.activeElement)) doc.activeElement.blur();
   }
@@ -258,6 +262,8 @@ ${teamHtml}
     world: () => onWorld?.(),
     rank: () => onRank?.(),
     final: () => onFinal?.(),
+    school: () => onSchool?.(),
+    lesson: (v) => onLesson?.(v || school.next),
     skip: () => onSkip?.(),
     replay: () => onReplay?.(),
     replayDone: () => onReplayDone?.(),
@@ -298,6 +304,19 @@ ${teamHtml}
   const api = {
     showMenu() { lastState = null; show('menu'); },
     showTeam() { editor.open(); show('team'); },
+    showWelcome() { show('welcome'); },
+    showSchool() { lastState = null; show('school'); },
+    // Before showMatch(): the match is a lesson, or null = a normal match.
+    startLesson(id) {
+      const lesson = school.start(id);
+      hud.bar.hidden = !!lesson && lesson.hints !== null;
+      screens.match.classList.toggle('drill', hud.bar.hidden);
+      hints.coach(lesson?.hints ?? null);
+    },
+    // result: recordLesson() with { id, tasks }
+    showLesson(state, result) { lastState = state; school.show(result); fillScore('lesson', state.score, true); show('lesson'); },
+    setTasks(list) { school.tasks(list); },
+    setSchool(next) { school.set(next); },
     showMatch() { show('match'); if (upright.matches) onUpright(); },
     showIntro(id) {
       ref('intro', 'hall').textContent = t(`hall.${id}`); ref('intro', 'land').textContent = t(`country.${id}`);
@@ -341,6 +360,7 @@ ${teamHtml}
       changed('half', state.half, (n) => { hud.half.textContent = t('hud.halfShort', { n }); });
       changed('label', scoreText(state.score) + state.half, () => hud.bar.setAttribute('aria-label',
         `${t('hud.score', { home: teams[0].name, a: state.score[0], away: teams[1].name, b: state.score[1] })}. ${t('hud.half', { n: state.half })}`));
+      school.update(state);
       updateOut(state, 0); updateOut(state, 1);
       if (screen !== 'match') return;
       const turn = turnOf(state);
@@ -356,6 +376,7 @@ ${teamHtml}
 
     event(ev) {
       hints.event(ev);
+      if (ev.type === 'drill' && !ev.good && school.running?.hints) hints.coach(school.running.hints); // show it again
       if (screen !== 'match') return;
       const m = messageFor(ev, teams);
       if (m) showMessage(m);

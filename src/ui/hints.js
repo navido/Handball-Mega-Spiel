@@ -10,6 +10,8 @@ export function createHints(box, { project, win }) {
   let memory = {};
   try { memory = JSON.parse(win.localStorage.getItem(KEY)) || {}; } catch { /* private mode: teach again */ }
   const learned = () => Object.fromEntries(HINTS.map((k) => [k, (memory[k] || 0) >= TRIES[k]]));
+  // In a lesson the finger shows only its own gestures: { gesture: how often the child still sees it }
+  let coach = null;
   let known = learned(), kind = null, since = 0, quietUntil = 0, again = null, target = null, last = '';
 
   function learn(k, points) {
@@ -31,7 +33,12 @@ export function createHints(box, { project, win }) {
       const n = Math.hypot(side, up) || 1; // the finger shows the way to the ball
       return [...start, (side / n) * len, (-up / n) * len];
     }
-    if (kind === 'move') return [w * 0.16, h * 0.68, h * 0.1, -h * 0.16]; // left thumb
+    if (kind === 'move') { // left thumb
+      const to = state.drill?.target, p = state.players[state.controlled];
+      if (!to || !p) return [w * 0.16, h * 0.68, h * 0.1, -h * 0.16];
+      const n = Math.hypot(to.x - p.x, to.z - p.z) || 1; // the way to the star
+      return [w * 0.16, h * 0.68, ((to.z - p.z) / n) * h * 0.2, (-(to.x - p.x) / n) * h * 0.2];
+    }
     if (kind === 'shoot') {
       // right thumb: drag towards the free corner, up and to the side
       const shooter = state.players[state.phase === 'seven' ? state.seven.shooter : state.controlled] || state.ball;
@@ -47,11 +54,14 @@ export function createHints(box, { project, win }) {
 
   return {
     hide,
+    // kinds: the gestures of a lesson. null = a normal match
+    coach(kinds) { coach = kinds && Object.fromEntries(kinds.map((k) => [k, 2])); again = null; hide(); },
     refresh() { last = ''; if (kind) label.textContent = t(`hint.${kind}`); },
     update(state, choose) {
       if (state.aim) return hide(); // the child is aiming: leave the view free
       const now = Date.now();
-      const missing = again && now < again.until ? { ...known, [again.kind]: false } : known;
+      const base = coach ? Object.fromEntries(HINTS.map((k) => [k, !(coach[k] > 0)])) : known;
+      const missing = again && now < again.until && (!coach || again.kind in coach) ? { ...base, [again.kind]: false } : base;
       const next = now < quietUntil ? null : choose(state, missing, kind ? (now - since) / 1000 : 0);
       if (next !== kind) {
         // 'shoot' follows 'pass' after some seconds of waiting; keep it instead of flickering back
@@ -81,6 +91,7 @@ export function createHints(box, { project, win }) {
       if (!HINTS.includes(k)) return;
       if (!ok) { again = { kind: k, until: Date.now() + 2500 }; return; }
       if (again?.kind === k) again = null;
+      if (coach?.[k]) coach[k]--;
       learn(k, 1);
       if (kind === k) { hide(); quietUntil = Date.now() + 700; }
     },

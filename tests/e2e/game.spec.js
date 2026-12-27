@@ -16,7 +16,7 @@ const test = base.extend({
 
 // Most tests need neither the intro nor the full picture, which is slow without a GPU.
 async function open(page, query = '?seed=5&half=20', extra = '&intro=0&quality=low&replay=0') {
-  await page.goto('/' + query + extra);
+  await page.goto('/' + query + extra + (query.includes('welcome') ? '' : '&welcome=0'));
   await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
 }
 async function openWorld(page) {
@@ -625,4 +625,115 @@ test('a button shows the last goal again and the match goes on where it was', as
   await page.waitForTimeout(600); // a new screen ignores taps for half a second
   await page.locator('.hms-replay .hms-skip').tap();
   expect(await page.evaluate(() => __game.mode)).toBe('pause');
+});
+
+/** Plays the running lesson to its end, like a child who knows what to do. */
+async function playLesson(page) {
+  await page.evaluate(() => {
+    const g = __game, c = g.command;
+    g.manual(true);
+    for (let i = 0; i < 1500 && g.mode !== 'end'; i++) {
+      const s = g.state, id = s.drill?.id, p = s.players[s.ball.owner], to = s.drill?.target;
+      if (g.mode === 'halftime') document.querySelector('[data-act=halftime]').click();
+      if (p && to) c({ type: 'move', x: to.x - p.x, z: to.z - p.z });
+      if (id === 'pass' && s.passOptions.length) c({ type: 'pass', to: [...s.passOptions].sort((a, b) => b.open - a.open)[0].id });
+      if (s.shot) c({ type: 'save', z: Math.sign(s.shot.z) * 0.8, h: 0.5 }); else c({ type: 'defend', target: null });
+      if (i % 5 === 0 && s.ball.x > 9) c({ type: 'shoot', z: 0.95, h: 0.9 });
+      g.run(0.3);
+    }
+    if (g.mode !== 'end') throw new Error(`lesson never ends: ${JSON.stringify(g.state.drill)}`);
+  });
+}
+const inside = async (page, selector) => {
+  const b = await page.locator(selector).boundingBox(), { width, height } = page.viewportSize();
+  expect(b.x, selector).toBeGreaterThanOrEqual(0); expect(b.y, selector).toBeGreaterThanOrEqual(0);
+  expect(b.x + b.width, selector).toBeLessThanOrEqual(width); expect(b.y + b.height, selector).toBeLessThanOrEqual(height);
+};
+
+test('a new player is asked once, and the way to the world trip stays free', async ({ page }) => {
+  await open(page, '?seed=5&welcome=1');
+  await page.getByRole('button', { name: 'Spielen', exact: true }).tap();
+  await expect(page.getByText('Neu hier?')).toBeVisible();
+  await page.waitForTimeout(600); // a new card ignores taps for half a second
+  await page.getByRole('button', { name: 'Gleich spielen' }).tap();
+  await expect.poll(() => page.evaluate(() => __game.mode)).toBe('world');
+  await page.reload();
+  await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
+  await openWorld(page);
+});
+
+test('a player who already has stars of the world trip is not asked', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('handball-mega-spiel-world-1', '{"stars":{"germany":1}}'));
+  await open(page, '?seed=5&welcome=1');
+  await openWorld(page);
+});
+
+test('a child does the whole training, finds the stars again and repeats a lesson', async ({ page }, info) => {
+  await page.setViewportSize({ width: 667, height: 375 }); // the smallest iPhone
+  await open(page, '?seed=5&half=30&welcome=1');
+  await page.getByRole('button', { name: 'Spielen', exact: true }).tap();
+  await page.waitForTimeout(600);
+  await page.getByRole('button', { name: 'Zeig es mir!' }).tap();
+  await expect.poll(() => page.evaluate(() => __game.mode)).toBe('school');
+  await inside(page, '.hms-school .list .go');
+  await page.waitForTimeout(300);
+  await page.getByRole('button', { name: 'Los!' }).tap();
+  for (const id of ['move', 'pass', 'shoot', 'defend', 'save', 'seven', 'match']) {
+    await expect.poll(() => page.evaluate(() => __game.mode)).toBe('match');
+    expect(await page.evaluate(() => __game.state.drill?.id ?? 'match')).toBe(id);
+    if (id === 'match') { await expect(page.locator('.hms-bar')).toBeVisible(); await expect(page.locator('.hms-hud .hms-tasks')).toBeVisible(); } else await expect(page.locator('.hms-bar')).toBeHidden();
+    await playLesson(page);
+    await page.evaluate(() => { for (const a of document.getAnimations()) if (a.effect.getTiming().iterations === 1) a.finish(); }); // the card has arrived
+    await inside(page, '[data-screen=lesson] .hms-card');
+    expect(await page.evaluate((k) => __game.school.stars[k], id)).toBeGreaterThan(0);
+    if (id !== 'match') await page.evaluate(() => document.querySelector('[data-screen=lesson] [data-r=next]').click());
+  }
+  await expect(page.getByText('Du bist ein Handball-Profi!')).toBeVisible();
+  await page.evaluate(() => __game.view.render(__game.state, 0.1));
+  await page.screenshot({ path: info.outputPath('pro.png') });
+  expect(await page.evaluate(() => __game.progress)).toEqual({ stars: {}, losses: {} }); // the training never changes the trip
+  await page.reload();
+  await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
+  await page.getByRole('button', { name: 'Training' }).tap();
+  await page.waitForTimeout(300);
+  await page.getByRole('button', { name: /^Halten, [123] von 3/ }).tap();
+  await expect.poll(() => page.evaluate(() => __game.state.drill?.id)).toBe('save');
+  // the next normal match has nothing left from the lesson
+  await page.evaluate(() => document.querySelector('[data-screen=pause] [data-act=quit]').click());
+  await start(page);
+  expect(await page.evaluate(() => __game.state.drill)).toBe(null);
+  await expect(page.locator('.hms-task')).toBeHidden();
+  await expect(page.locator('.hms-bar')).toBeVisible();
+});
+
+test('the thumb runs to the star, and the texts of a lesson do not cover each other', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 });
+  await open(page);
+  await page.addStyleTag({ content: '.hms{letter-spacing:.07em}' }); // every device has another font, some are wide
+  const lesson = async (id) => {
+    await page.evaluate((k) => {
+      __game.manual(true);
+      document.querySelector('[data-screen=menu] [data-act=school]').click();
+      document.querySelector(`.hms-school [data-v=${k}]`).click();
+    }, id);
+    await until(page, "s.phase==='play' || (s.seven && s.seven.ready)", 15);
+    const [turn, task, pause] = await Promise.all(['.hms-turn', '.hms-task', '.hms-pause'].map((s) => page.locator(s).boundingBox()));
+    expect(turn.x + turn.width, id).toBeLessThan(task.x);
+    expect(task.x + task.width, id).toBeLessThan(pause.x);
+  };
+  for (const id of ['pass', 'shoot', 'defend', 'save', 'seven', 'move']) {
+    await lesson(id);
+    if (id !== 'move') await page.evaluate(() => document.querySelector('[data-screen=pause] [data-act=quit]').click());
+  }
+  await expect(page.locator('.hms-hint')).toBeVisible();
+  const h = await hand(page);
+  await h.down([[120, 260]]);
+  await h.move([[105, 240]]);
+  await h.move([[88, 222]]); // up and to the left, where the first star is
+  await until(page, 's.drill.done===1', 4);
+  await h.up();
+  await page.evaluate(() => __game.run(1));
+  const x = await page.evaluate(() => __game.state.players[3].x);
+  await page.evaluate(() => __game.run(2));
+  expect(await page.evaluate(() => __game.state.players[3].x)).toBeCloseTo(x, 1); // stands still without the thumb
 });
