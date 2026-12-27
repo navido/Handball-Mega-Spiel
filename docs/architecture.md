@@ -113,7 +113,7 @@ Fouls, seven-metre throws and the end of a half also send 'whistle'.
 
 ## View: `src/view/index.js`
 
-    createView(canvas, { teams }) -> view
+    createView(canvas, { teams, hall: countryId }) -> view
     view.render(state, dt)               // draws one frame. dt = real seconds. Handles all smoothing
     view.event(ev)                       // confetti, net movement, shake
     view.resize(width, height)
@@ -121,7 +121,7 @@ Fouls, seven-metre throws and the end of a half also send 'whistle'.
     view.pick(sx, sy, { team, exclude }) -> id | null   // generous: nearest player within about 60 px
     view.setMode('menu' | 'team' | 'intro' | 'match') // intro = TV flight from outside into the stadium, menu = slow camera flight through the hall, team = preview for the editor
     view.showPlayer(index | null)        // team mode: one player of HOME close up, or three players
-    view.setHall(countryId)              // builds another hall, also createView(canvas, { teams, hall })
+    view.setHall(countryId)              // builds the stadium of another country
     view.setTeams(teams)                 // new clothes, looks, boards and crowd without a restart
     view.intro() -> { t, open, done }    // seconds of the flight, open air or not, flight is over
     view.setQuality('low' | 'medium' | 'high') // medium: no reflections on the floor. low: also no finished picture (post.js)
@@ -131,15 +131,49 @@ Fouls, seven-metre throws and the end of a half also send 'whistle'.
 
 | File in `src/view` | What it holds |
 |---|---|
-| `halls.js`, `hall.js`, `room.js` | the inside: colours, court, stands, crowd; walls and roof of closed halls |
+| `hall.js`, `halls.js` | the inside: court, boards, benches, goals, crowd, walking fans; `HALLS` = colours and wall pictures of every country |
+| `stands.js` | the steps, seats and decoration of the stands, one kind per country |
+| `room.js` | walls, roof and lamps of closed halls |
 | `places.js`, `outside.js`, `shapes.js` | the building from outside and the land around it. `open` = no roof, the land stays visible in the match |
 | `moods.js` | sun, sky, mist, weather and colours of every country |
-| `fans.js` | paths of the walking fans |
-| `paint.js`, `weather.js`, `post.js` | shaders: painted materials and sky, particles and light beams, finished picture (ink lines, mist, blur, glow) |
+| `fans.js` | paths of the walking fans, places of the stairs (`AISLES`). No three.js |
+| `flight.js` | path of the camera in the TV intro |
+| `paint.js`, `weather.js`, `post.js` | shaders: painted materials and sky, particles and light beams, finished picture (ink lines, mist, blur, glow), reflections on the floor |
+
+The other files: `index.js` is the view itself, `figure.js` and `anim.js` build and move the players, `bench.js` says who sits, `camera.js` moves the camera,
+`effects.js` holds the ball, the shadows and the confetti, `markers.js` the marks on the court, `joke.js` the joke on the boards, `geo.js` the tools for geometry.
 
 - The ground and the floor of the court have no depth. They are drawn first, in the order sky -20, ground -15, shadows -14, floor -10. `post.js` works out their distance from the height 0.
 - Objects on the layer `MIRROR` are reflected by the floor.
 - `main.js` lowers the quality in two steps when the device is too slow.
+
+### Stands: `src/view/stands.js`
+
+`STAND_OF` gives every country its kind of stands. There are nine kinds and no kind is used twice.
+
+    buildSeats(kind, b, glow, look, shirts) -> { seats, heightAt }
+      // b, glow = Builder of geo.js for the lit parts and for the lamps. buildSeats adds the shapes to them
+      // look = HALLS[country], shirts = the shirt colours of both teams
+      // seats = [[x, y, z, face, random 0..1]], one per spectator
+      // heightAt(d) = height of the step d metres behind the front edge. 0 in front of the stands, and it never goes down
+
+- The front edge is at z = 15.18 and -15.18 on the long sides and at x = 25.18 behind the far goal. Nothing may stand in front of it.
+- Nobody sits on the stairs. They are at the three x values in `AISLES`, on both long sides.
+- The side behind the camera has no stands in the match. `outside.js` shows simple ones there during the TV flight.
+
+`fans.js` gives the place of the walking fan i at the time t. Both functions fill and return `out`.
+
+    streetFan(i, t, roof, out) -> { x, y, z, face, size }     // outside. roof = true: around the stadium, otherwise along the path to the entrance
+    standFan(i, t, heightAt, out) -> { x, y, z, face, size, walk } // inside: behind the boards, and up and down the stairs
+
+### Players and the finished picture
+
+- Players keep a plain look: no light edges, no glossy spots, no ink lines, no mist, no blur and no change of colours. A child must see them clearly in every country.
+- Their material is `plain()` in `paint.js`. It writes a mark into the alpha channel: 0 for players, 1 for everything else. `post.js` keeps the marked pixels as they are.
+- `plain.mark` is 1 only while `post.js` draws the scene. Without `post.js` (quality 'low' or no WebGL 2) and in the reflections it is 0, so the players are opaque.
+- In the TV flight outside, `post.js` changes the whole picture, players too.
+- The light on the court is the same in every country. Only the TV flight outside uses the sun of `moods.js`.
+- The ball and the goals use `glossy()`, buildings use `painted()`, the land uses `ground()`. They have no mark.
 
 ### TV intro
 

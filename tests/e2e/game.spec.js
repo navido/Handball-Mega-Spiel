@@ -476,3 +476,24 @@ for (const lands of [ALL.slice(0, 3), ALL.slice(3, 6), ALL.slice(6)]) {
     }
   });
 }
+
+test('the finished picture changes the hall but not the players', async ({ page }) => {
+  await open(page, '?seed=5', '');
+  const change = await page.evaluate(() => {
+    const { view } = __game, canvas = document.querySelector('canvas');
+    __game.manual(true);
+    view.setMode('team'); view.showPlayer(2);
+    for (let i = 0; i < 3; i++) view.render(null, 0.1);
+    const shot = (quality) => { // the same moment, with and without post.js
+      view.setQuality(quality); view.render(null, 0);
+      const c = document.createElement('canvas'); c.width = innerWidth; c.height = innerHeight;
+      const g = c.getContext('2d'); g.drawImage(canvas, 0, 0, c.width, c.height); return g;
+    };
+    const a = shot('low'), b = shot('medium');
+    const difference = (x, y, w, h) => { const p = a.getImageData(x, y, w, h).data, q = b.getImageData(x, y, w, h).data; return p.reduce((sum, v, i) => sum + Math.abs(v - q[i]), 0) / (w * h * 3); };
+    const { sx, sy } = view.project(0, 1.05, 0);
+    return { player: difference(Math.round(sx) - 6, Math.round(sy) - 6, 12, 12), hall: difference(0, 0, innerWidth, innerHeight) };
+  });
+  expect(change.player).toBeLessThan(2.5); // only the fine noise
+  expect(change.hall).toBeGreaterThan(6);
+});

@@ -330,10 +330,10 @@ function buildGoal(scene, side, color, netTexture) {
 }
 
 // look: one of HALLS in halls.js
-export function buildHall(parent, teams, look, id, mirror, style = {}) {
+export function buildHall(parent, teams, look, id, mirror) {
   const scene = new THREE.Group(); parent.add(scene);
   buildFloor(scene, look, mirror);
-  const stands = buildStands(scene, teams, look, style.stands === 'classic' ? 'classic' : STAND_OF[style.stands] || style.stands || STAND_OF[id]), outside = buildOutside(scene, teams, look, id);
+  const stands = buildStands(scene, teams, look, STAND_OF[id]), outside = buildOutside(scene, teams, look, id);
   const room = outside.open ? null : buildRoom(scene, look, outside.glass); // walls and roof
   const crowd = buildCrowd(scene, teams, stands.seats);
   const walkers = buildWalkers(scene, outside.shell, teams, id === 'usa', stands.heightAt);

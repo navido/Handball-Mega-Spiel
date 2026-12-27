@@ -44,7 +44,7 @@ const settings = loadSettings();
 setLanguage(settings.language);
 const audio = createAudio();
 audio.setOn(settings.sound);
-const view = createView(canvas, { teams, hall: country, style: { players: params.get('players'), stands: params.get('stands') } }); // options for the look book
+const view = createView(canvas, { teams, hall: country });
 
 let mode = 'menu'; // 'menu' | 'world' | 'team' | 'intro' | 'match' | 'pause' | 'halftime' | 'end'
 let match = null;
