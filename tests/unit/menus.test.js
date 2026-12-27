@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { countUp } from '../../src/ui/logic.js';
 import { worldHtml } from '../../src/ui/world.js';
-import { ROUTE } from '../../src/shared/map.js';
 import { starRow } from '../../src/ui/stars.js';
 import { CSS } from '../../src/ui/css.js';
 import { COUNTRIES, STARS } from '../../src/shared/world.js';
@@ -37,10 +36,9 @@ test('the cup stands inside the free part beside the card', () => {
   }
 });
 
-test('the map shows every country once and a route between them', () => {
+test('the map has one marker for every country', () => {
   const html = worldHtml('');
   for (const c of COUNTRIES) assert.equal(html.split(`data-land="${c.id}"`).length, 2, c.id);
-  assert.deepEqual(ROUTE.map((l) => l.id), COUNTRIES.slice(1).map((c) => c.id));
   assert.ok(!/NaN|undefined/.test(html));
 });
 

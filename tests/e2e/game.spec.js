@@ -351,6 +351,32 @@ test('every hall opens without an error', async ({ page }) => {
   });
 });
 
+test('the 3D map: every marker can be tapped, and the hall looks the same afterwards', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.addInitScript(() => localStorage.setItem('handball-mega-spiel-world-1', '{"stars":{"germany":1,"australia":2}}'));
+  await open(page);
+  const picture = () => page.evaluate(() => {
+    const g = __game, c = document.querySelector('canvas'), s = document.createElement('canvas'); s.width = 84; s.height = 47; g.manual(true); g.view.render(g.state, 0);
+    const x = s.getContext('2d'); x.drawImage(c, 0, 0, 84, 47); return [...x.getImageData(0, 0, 84, 47).data];
+  });
+  await page.evaluate(() => { __game.manual(true); __game.view.setMode('match'); __game.view.render(__game.state, 0.1); });
+  const before = await picture();
+  await page.evaluate(() => { __game.view.setMode('menu'); document.querySelector('[data-screen=menu] [data-act=world]').click(); for (let i = 0; i < 40; i++) __game.view.render(__game.state, 0.1); __game.run(0); });
+  const spots = await page.evaluate(() => __game.view.mapSpots());
+  expect(spots.length).toBe(9);
+  for (const { id, x, y } of spots) {
+    expect(x, id).toBeGreaterThan(24); expect(y, id).toBeGreaterThan(24); expect(y, id).toBeLessThan(375 - 24); expect(x, id).toBeLessThan(667 - 247 - 10);
+    for (const o of spots) if (o.id !== id) expect(Math.hypot(o.x - x, o.y - y), `${id} and ${o.id}`).toBeGreaterThan(43);
+    await page.touchscreen.tap(x, y);
+    await expect(page.locator(`[data-land=${id}]`)).toBeChecked();
+  }
+  const calls = await page.evaluate(() => { __game.view.render(__game.state, 0.1); return __game.view.stats().calls; });
+  expect(calls).toBeLessThan(80);
+  await page.evaluate(() => { __game.view.setMode('match'); __game.view.render(__game.state, 0.1); });
+  const after = await picture();
+  expect(before.reduce((n, v, i) => n + Math.abs(v - after[i]), 0) / before.length).toBeLessThan(6);
+});
+
 async function openTeam(page) {
   await page.getByRole('button', { name: 'Mein Team' }).tap();
   await expect.poll(() => page.evaluate(() => __game.mode)).toBe('team');
