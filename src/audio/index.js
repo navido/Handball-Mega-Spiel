@@ -262,6 +262,7 @@ export function createAudio() {
     miss: () => sfx.sigh(),
     goal: (e) => { sfx.net(); if (e.team === 0) { sfx.cheer(1); sfx.fanfare(); } else sfx.theirs(); },
     net: () => sfx.net(), // only from the goal replay
+    drill: (e) => e.good && (e.id === 'move' || e.id === 'pass') && sfx.nice(), // the other lessons have their own sounds
     halftime: () => every('whistle', 400) && sfx.whistle(2, true),
     end: (e) => {
       if (every('whistle', 400)) sfx.whistle(3, true);

@@ -145,6 +145,7 @@ export function moveAttack(m, team, dt) {
 export function moveDefence(m) {
   const team = AWAY, s = m.state, dir = dirOf(team), gx = -dir * COURT.halfLength;
   const mine = fieldPlayers(m, team).sort((a, b) => DEFENCE_ORDER.indexOf(m.place[a.id]) - DEFENCE_ORDER.indexOf(m.place[b.id]));
+  if (!mine.length) return; // only in the training
   const ballTheta = thetaOf(s.ball, gx);
   const rivals = fieldPlayers(m, 1 - team).map((p) => ({ p, theta: dir * thetaOf(p, gx) })).sort((a, b) => a.theta - b.theta);
   const carrier = s.ball.owner !== null ? s.players[s.ball.owner] : s.ball.target !== null ? s.players[s.ball.target] : null;
@@ -242,7 +243,7 @@ export function thinkAway(m, dt) {
   if (a.thinkIn > 0) return;
   a.thinkIn = 0.12;
   const c = shotChance(m, p);
-  const shoot = () => startShot(m, p, (c.side || rng.sign()) * rng.range(0.5, 1), rng.next());
+  const shoot = () => !m.drill?.def.noShots && startShot(m, p, (c.side || rng.sign()) * rng.range(0.5, 1), rng.next());
   // Fast break or a gap. The child gets a moment to close it.
   if (m.holdT > m.diff.clearWait && c.gd < 7.3 && c.block < 0.15 && isClear(m, p) && !nearestWithin(m, p, 1.2)) return shoot();
   const late = a.t - a.until * m.diff.patience;
@@ -268,7 +269,7 @@ const nearestWithin = (m, p, d) => {
 // attack takes too long (passive play). The keeper always throws out alone.
 export function thinkHome(m) {
   const s = m.state, a = m.attack;
-  if (s.ball.owner === null || m.windup || m.freeThrow > 0) return;
+  if (m.drill || s.ball.owner === null || m.windup || m.freeThrow > 0) return;
   const p = s.players[s.ball.owner];
   if (p.role === 'GK') {
     if (m.holdT > 1.6) { const o = bestPass(m, p, forward(p)); if (o) passTo(m, p, o.p); }
@@ -291,7 +292,7 @@ export function thinkHome(m) {
 // AWAY defenders tackle a carrier who stays close to them.
 export function awayTackles(m, dt) {
   const s = m.state;
-  if (s.ball.owner === null || m.windup || m.freeThrow > 0 || m.safeT > 0) return;
+  if (m.drill || s.ball.owner === null || m.windup || m.freeThrow > 0 || m.safeT > 0) return;
   const p = s.players[s.ball.owner];
   if (p.team !== HOME || p.role === 'GK') return;
   const d = nearest(fieldPlayers(m, AWAY), p);

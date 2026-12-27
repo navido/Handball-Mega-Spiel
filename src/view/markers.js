@@ -1,4 +1,4 @@
-// Rings, arrows, shot target and aim help.
+// Rings, arrows, shot target, aim help and the star of the running lesson.
 import * as THREE from 'three';
 import { AWAY, GOAL, HOME } from '../shared/constants.js';
 import { Builder, clamp, linear, num } from './geo.js';
@@ -49,6 +49,16 @@ export function createMarkers(scene) {
     risky: floor(ringGeometry(0.4, 0.5, 6, 0.5), RISK, 3), arrow: upright(0.26, 0.42, GREEN), state: '', grow: 0, seen: false,
   });
 
+  // the training: the star to run to, see state.drill.target
+  const starShape = new THREE.Shape();
+  for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, r = i % 2 ? 0.3 : 0.68; starShape[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); }
+  const goalStar = new THREE.Group(), starFace = new THREE.ShapeGeometry(starShape); goalStar.visible = false; group.add(goalStar);
+  for (const [color, size, order] of [['#12224a', 1.28, 8], [YELLOW, 1, 9]]) {
+    const n = new THREE.Mesh(starFace, flat(color)); n.scale.setScalar(size); n.position.z = order * 0.01; n.renderOrder = order; n.material.depthTest = false; goalStar.add(n);
+  }
+  goalStar.rotation.y = -Math.PI / 2;
+  const goalRing = floor(ringGeometry(0.95, 1.2, 8, 0.6), YELLOW, 3);
+
   // big target in the plane of the own goal
   const target = new THREE.Group(); target.visible = false; group.add(target);
   const T = (geometry, color, order, opacity = 1) => {
@@ -97,6 +107,9 @@ export function createMarkers(scene) {
       const active = state.phase === 'play' || state.phase === 'seven' || state.phase === 'kickoff';
       const ball = state.ball || null, owner = ball && ball.owner !== null && ball.owner !== undefined ? where(ball.owner) : null;
       const homeBall = state.possession === HOME;
+
+      const to = active && state.drill ? state.drill.target : null;
+      if (to) { put(goalRing, to, beat); goalRing.rotation.y = time; goalStar.visible = true; goalStar.position.set(to.x, 1.25 + hop, to.z); }
 
       if (active && owner) {
         if (state.players[ball.owner] && state.players[ball.owner].team === HOME) { put(carrier, owner, beat); put(carrierGlow, owner, beat); }

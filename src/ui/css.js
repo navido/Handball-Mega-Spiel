@@ -101,6 +101,41 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms-opt .pics.two button{flex:0 0 calc(12.5% - 3.5px);min-height:42px}
 .hms-note{position:absolute;left:80%;transform:translateX(-50%);top:calc(64px + var(--st));background:#fff;color:var(--navy);border-radius:12px;padding:8px 12px;font-weight:900;text-align:center;width:max-content;max-width:36%}
 
+/* training: the lessons in two rows, the result card, and the task during a lesson */
+.hms-menu .hms-mine svg{width:1.6em;height:1.6em;color:var(--sun)}
+.hms-menu .hms-mine.call{box-shadow:0 0 0 3px var(--sun)}
+.hms-school{font-size:16px;background:rgba(16,26,66,.62);display:flex;flex-direction:column;gap:10px;padding:calc(10px + var(--st)) var(--sr) calc(12px + var(--sb)) var(--sl)}
+.hms-school header{display:flex;align-items:center;justify-content:space-between}
+.hms-school h2{font-size:32px;font-weight:900}
+.hms-school .sum{display:flex;align-items:center;gap:5px;background:var(--panel);border-radius:14px;padding:6px 12px;font-size:18px;font-weight:900}
+.hms-school .sum svg{color:var(--sun)}
+.hms-school .list{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr;gap:12px}
+.hms-school .list button{flex-direction:column;gap:6px;min-width:0;border-radius:18px;padding:6px;background:linear-gradient(165deg,rgba(42,60,140,.97),rgba(16,26,66,.97) 60%)}
+.hms-school .list button>svg{width:42px;height:42px}
+.hms-school .list b{font-size:18px;font-weight:900;line-height:1.05}
+.hms-school .list .won>svg{color:var(--sky)}
+.hms-school .list .next{box-shadow:0 0 0 4px var(--sun)}
+.hms-school .st{display:flex;color:#4a5890}
+.hms-school .st .on{color:var(--sun)}
+.hms-school .list .go{flex-direction:row;font-size:26px;background:linear-gradient(#ffe57a,var(--sun) 45%,#ffc21f)}
+.hms-road{display:flex;gap:.7em;color:var(--sun)}
+.hms-road svg{width:2em;height:2em}
+.hms-task{position:absolute;top:calc(5px + var(--st));left:50%;transform:translateX(-50%);height:44px;display:flex;align-items:center;gap:9px;padding:0 14px 0 10px;border-radius:14px;background:var(--panel);font-size:18px;white-space:nowrap}
+.hms-task b{display:block;font-weight:900;line-height:1.1}
+.hms-task small{display:block;font-size:13px;line-height:1.1;color:#c9d6ff}
+.hms-task>svg{color:var(--sky)}
+.pips{display:flex;gap:2px;color:#5a689e}
+.pips .on{color:var(--sun);animation:hms-land .3s ease-out}
+.hms-tasks{display:flex;gap:6px}
+.hms-hud .hms-tasks{position:absolute;left:var(--sl);top:calc(49px + var(--st))}
+.hms-hud .hms-tasks:not([hidden])~.hms-out.h{top:calc(84px + var(--st))}
+.hms-tasks div{display:flex;align-items:center;gap:4px;background:var(--panel);border-radius:10px;padding:4px 8px 4px 6px;font-size:15px}
+.hms .hms-tasks svg{width:20px;height:20px}
+.hms-tasks .on{background:var(--sun);color:var(--navy)}
+[data-screen=lesson].cup .hms-card{gap:.4em;padding-top:.6em;padding-bottom:.8em}
+[data-screen=lesson].cup h2{font-size:1.6em}[data-screen=lesson].cup .go{font-size:1.35em}
+.hms-card .hms-tasks div{font-size:18px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+
 /* world map: map on the left, the chosen country on the right */
 .hms-world{font-size:16px;background:radial-gradient(circle at 26% 22%,#58b8e6,#2b7fc4 38%,#174c92 72%,#0f3470);pointer-events:auto;display:flex}
 .hms-map{position:relative;overflow:hidden;flex:1;min-width:0;padding:var(--st) 0 var(--sb) var(--sl);display:flex;align-items:center;justify-content:center}
@@ -278,7 +313,7 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 @keyframes hms-land{0%{transform:scale(1.350);opacity:.4}60%{transform:scale(.95);opacity:1}}
 @keyframes hms-draw{from{stroke-dashoffset:1}}
 @keyframes hms-wave{0%{transform:scale(1);opacity:.9}70%,100%{transform:scale(1.550);opacity:0}}
-.hms-menu,.hms-over{animation:hms-in .2s ease-out}
+.hms-menu,.hms-over,.hms-school{animation:hms-in .2s ease-out}
 .hms-title,.hms-versus,.hms-menu .hms-row{animation:hms-rise .28s backwards ease-out}
 .hms-versus{animation-delay:.03s}.hms-menu .hms-row{animation-delay:.06s}
 .hms-over .hms-card{animation:hms-card .26s ease-out}
@@ -289,7 +324,9 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 @keyframes hms-swipe{0%,12%{transform:none}65%,85%{transform:translate(var(--dx),var(--dy));opacity:1}100%{transform:translate(var(--dx),var(--dy));opacity:0}}
 @keyframes hms-trail{0%,12%{clip-path:inset(-20px 100% -20px 0)}65%,85%{clip-path:inset(-20px -30px -20px 0);opacity:1}100%{clip-path:inset(-20px -30px -20px 0);opacity:0}}
 @keyframes hms-turn{0%,25%{transform:none}60%,100%{transform:rotate(-90deg)}}
-@media (max-width:760px){.hms-opt .dots i{width:27px;height:27px}.hms-opt>span{width:54px}}
+/* small phones: beside the task of a lesson only the symbol has room. Screen readers still get the text */
+@media (max-width:760px){.hms-hud.drill .hms-turn{padding:0 9px}.hms-hud.drill .hms-turn span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.hms-opt .dots i{width:27px;height:27px}.hms-opt>span{width:54px}}
 .hms .hms-opt .pics .pat{flex:none}
 @media (max-height:350px){.hms-opt .pics.two button{min-height:34px}.hms-opt .pics.two svg{width:24px;height:24px}.hms-place h2{font-size:22px}.hms-place .go{font-size:21px}.hms-opt button,.hms-squad button{min-height:38px}.hms input{height:38px}.hms-panel{gap:4px}.hms-menu .go{font-size:1.8em}.hms-card{gap:.45em;padding-top:.7em;padding-bottom:.9em}}
 @media (prefers-reduced-motion:reduce){.hms *,.hms *::before,.hms *::after{animation:none!important;transition:none!important}
