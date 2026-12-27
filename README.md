@@ -13,8 +13,9 @@ This is an open source hobby project that I build for my nephews. It has no ads,
 
 ## Features
 
-- **Full matches:** 4 against 4 plus keepers, against the computer, with two referees and three difficulty levels. A half lasts one minute.
-- **World trip:** nine countries from Germany to Denmark. Each win opens the next country and unlocks a crest symbol or shirt pattern.
+- **Full matches:** 4 against 4 plus keepers, against the computer, with two referees and three difficulty levels. The first win in Denmark opens a fourth one, "Legend", where the opponent learns from you. A half lasts one minute.
+- **World trip:** nine countries from Germany to Denmark. Each win opens the next country and unlocks a crest symbol or shirt pattern. The trip starts on a 3D world map.
+- **World Cup:** a world ranking, a golden cup and a ceremony on a Viking podium.
 - **Nine stadiums:** each country has its own stands, light and weather. A TV camera flies in before the match.
 - **Own team:** choose the name, crest, kit and players. Everything stays on the device.
 - **Two languages:** German and English.
