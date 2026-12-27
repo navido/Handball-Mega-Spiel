@@ -15,7 +15,7 @@ const test = base.extend({
 
 
 // Most tests need neither the intro nor the full picture, which is slow without a GPU.
-async function open(page, query = '?seed=5&half=20', extra = '&intro=0&quality=low') {
+async function open(page, query = '?seed=5&half=20', extra = '&intro=0&quality=low&replay=0') {
   await page.goto('/' + query + extra);
   await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
 }
@@ -520,4 +520,54 @@ test('a frame stays inside the budget and a slow device gets no gloss, also in t
   expect(r.next.polished).toBe(0);
   expect(r.low.calls).toBeLessThan(r.high.calls);
   expect(r.again.polished).toBe(r.high.polished);
+});
+
+/** Plays until the child has scored and the clip of the goal is ready. */
+async function scoreGoal(page) {
+  await page.evaluate(() => {
+    const g = __game;
+    for (let i = 0; i < 3000; i++) {
+      const s = g.state;
+      if (g.mode === 'halftime') document.querySelector('[data-act=halftime]').click();
+      if (s.phase === 'goal' && s.phaseT > 1) return;
+      if (s.phase === 'play' && s.possession === 0 && s.ball.x > 10) g.command({ type: 'shoot', z: 0.9, h: 0.9 });
+      g.run(0.1);
+    }
+    throw new Error('no goal');
+  });
+}
+
+test('the trophy draws in the full picture and costs nothing while it is hidden', async ({ page }) => {
+  await open(page, '?seed=5', '&intro=0');
+  const [before, cup, after] = await page.evaluate(() => {
+    const g = __game, calls = () => { g.view.render(g.state, 1 / 60); return g.view.stats().calls; };
+    g.manual(true);
+    const a = calls(); g.view.trophy(3); const b = calls(); g.view.trophy(0);
+    return [a, b, calls()];
+  });
+  expect(cup).toBeGreaterThan(before);
+  expect(after).toBe(before);
+});
+
+test('a button shows the last goal again and the match goes on where it was', async ({ page }) => {
+  await open(page, '?seed=5&half=90');
+  await start(page);
+  await expect(page.locator('.hms-watch')).toBeHidden();
+  await scoreGoal(page);
+  expect(await page.evaluate(() => __game.mode)).toBe('match'); // nothing starts alone with ?replay=0
+  const before = await page.evaluate(() => JSON.stringify([__game.state.score, __game.state.clock, __game.state.phaseT]));
+  await page.locator('.hms-watch').tap();
+  expect(await page.evaluate(() => __game.mode)).toBe('replay');
+  await page.evaluate(() => __game.run(20));
+  expect(await page.evaluate(() => __game.mode)).toBe('match');
+  expect(await page.evaluate(() => JSON.stringify([__game.state.score, __game.state.clock, __game.state.phaseT]))).toBe(before);
+  // the pause card keeps the button, and a tap ends the replay early
+  await until(page, "s.phase==='play'", 10);
+  await expect(page.locator('.hms-watch')).toBeHidden();
+  await page.getByRole('button', { name: /pause/i }).first().tap();
+  await page.getByRole('button', { name: 'Tor ansehen' }).tap();
+  expect(await page.evaluate(() => __game.mode)).toBe('replay');
+  await page.waitForTimeout(600); // a new screen ignores taps for half a second
+  await page.locator('.hms-replay .hms-skip').tap();
+  expect(await page.evaluate(() => __game.mode)).toBe('pause');
 });

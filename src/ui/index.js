@@ -6,7 +6,7 @@
 import { t, setLanguage, getLanguage } from '../shared/i18n.js';
 import { CSS } from './css.js';
 import { ICONS, rewardIcon } from './icons.js';
-import { turnOf, chooseHint, resultOf, clockText, messageFor } from './logic.js';
+import { turnOf, chooseHint, resultOf, clockText, countUp, messageFor } from './logic.js';
 import { createHints } from './hints.js';
 import { createWorld, worldHtml } from './world.js';
 import { createTeamEditor, teamHtml } from './team.js';
@@ -17,7 +17,7 @@ import { crestSvg } from '../shared/crest.js';
 import { inkOn } from '../shared/color.js';
 
 export function createUI(root, options) {
-  const { onTeamOpen, onTeam, onTeamFocus, onTeamDone, onStart, onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings, onWorld, onSkip, project } = options;
+  const { onTeamOpen, onTeam, onTeamFocus, onTeamDone, onStart, onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings, onWorld, onSkip, onReplay, onReplayDone, project } = options;
   let teams = options.teams, progress = options.progress || cleanProgress(null);
   const doc = root.ownerDocument, win = doc.defaultView;
   const settings = { sound: true, difficulty: 'easy', language: getLanguage(), ...options.settings };
@@ -35,7 +35,7 @@ export function createUI(root, options) {
   // Team names are typed by children: applyTeams() fills them in as text, never as HTML.
   const crest = (i) => `<span class="cr" data-crest="${i}"></span>`;
   const stars = (n) => [1, 2, 3].map((i) => ICONS.star.replace('<svg', `<svg class="${i <= n ? 'on' : ''}"`)).join('');
-  const result = `<div class="hms-res">${crest(0)}<span data-short="0"></span><b data-r="score"></b><span data-short="1"></span>${crest(1)}</div>`;
+  const result = `<div class="hms-res" role="img"><div class="tm" data-kit="0">${crest(0)}<span data-short="0"></span></div><b data-r="score"></b><div class="tm" data-kit="1"><span data-short="1"></span>${crest(1)}</div></div>`;
 
   const difficulty = `<div class="hms-seg hms-diff" role="radiogroup" data-l="menu.difficulty">${['easy', 'normal', 'hard'].map((d, i) =>
     `<button type="button" role="radio" data-act="difficulty" data-v="${d}"><span class="st">${stars(i + 1)}</span><span data-t="difficulty.${d}"></span></button>`).join('')}</div>`;
@@ -54,6 +54,12 @@ export function createUI(root, options) {
   ${btn('pause', 'hms-pause', 'pause', 'hud.pause', true)}
   <div class="hms-out h" data-kit="0"></div><div class="hms-out a" data-kit="1"></div>
   <div class="hms-msg" hidden><b class="ink"></b><span class="ink"></span></div>
+  <button type="button" class="hms-watch" data-act="replay" hidden>${ICONS.again}<span data-t="replay.watch"></span></button>
+</div>
+<div class="hms-screen hms-replay" data-screen="replay" hidden>
+  <div class="hms-live-tv ink"><i></i><span data-t="replay.title"></span></div>
+  <div class="hms-lower"><div class="tm" data-r="kit"><b data-r="nr"></b><b data-r="name"></b></div><span class="why ink" data-r="why"></span></div>
+  <button type="button" class="hms-skip" data-act="replayDone"><span>${ICONS.play}<span data-t="replay.skip"></span></span></button>
 </div>
 <div class="hms-screen hms-menu" data-screen="menu" hidden>
   <h1 class="hms-title ink"><span data-t="title.a"></span><span data-t="title.b"></span></h1>
@@ -75,6 +81,7 @@ ${teamHtml}
 </div>
 <div class="hms-screen hms-over" data-screen="pause" role="dialog" aria-modal="true" data-l="pause.title" hidden><div class="hms-card">
   <h2 data-t="pause.title"></h2>${btn('resume', 'go', 'play', 'pause.resume')}
+  <button type="button" class="side" data-act="replay" hidden>${ICONS.again}<span data-t="replay.watch"></span></button>
   <div class="hms-row">${btn('restart', 'side', 'again', 'pause.restart')}${btn('quit', 'side', 'home', 'common.menu')}<button type="button" class="side round" data-act="sound"></button></div>
 </div></div>
 <div class="hms-screen hms-over" data-screen="halftime" role="dialog" aria-modal="true" data-l="half.title" hidden><div class="hms-card">
@@ -182,13 +189,29 @@ ${teamHtml}
   }
 
   const scoreText = (s) => `${s[0]} : ${s[1]}`;
-  function fillHalftime(state) {
-    ref('halftime', 'score').textContent = scoreText(state.score);
+  // The score of a card. Screen readers get the right one at once, the numbers count up to it in 0.7 seconds.
+  let counting = 0;
+  const calm = win.matchMedia('(prefers-reduced-motion: reduce)');
+  function fillScore(name, score, count) {
+    const b = ref(name, 'score'), goal = [...score], start = Date.now();
+    clearInterval(counting);
+    b.parentNode.setAttribute('aria-label', t('hud.score', { home: teams[0].name, a: goal[0], away: teams[1].name, b: goal[1] }));
+    const step = () => {
+      const q = (Date.now() - start) / 700;
+      b.textContent = scoreText(countUp(goal, q));
+      if (q >= 1) { clearInterval(counting); b.classList.add('done'); }
+    };
+    b.classList.remove('done');
+    if (!count || calm.matches || goal[0] + goal[1] === 0) { b.textContent = scoreText(goal); return; }
+    step(); counting = setInterval(step, 40);
+  }
+  function fillHalftime(state, count) {
+    fillScore('halftime', state.score, count);
     ref('halftime', 'text').textContent = t({ win: 'half.lead', draw: 'half.draw', loss: 'half.behind' }[resultOf(state.score)]);
   }
   // trip: { stars, next, rewards, finished } from recordResult()
   let trip = {};
-  function fillEnd(state) {
+  function fillEnd(state, count) {
     const r = resultOf(state.score), n = trip.stars || 0, mine = state.stats?.[0] || {};
     const [onward, again, map] = screens.end.querySelectorAll('.hms-row button');
     onward.hidden = !trip.next; map.hidden = !!trip.next;
@@ -202,7 +225,8 @@ ${teamHtml}
     const won = trip.rewards ? [...trip.rewards.symbols, ...trip.rewards.patterns] : [];
     ref('end', 'prize').innerHTML = won.length ? `<span></span>${won.map(rewardIcon).join('')}` : '';
     if (won.length) ref('end', 'prize').firstChild.textContent = t('end.prize');
-    ref('end', 'score').textContent = scoreText(state.score);
+    fillScore('end', state.score, count);
+    screens.end.classList.toggle('cup', n > 0); // room for the cup of view.trophy()
     ref('end', 'stats').hidden = won.length > 0; // the prize matters more
     ref('end', 'stats').innerHTML = [['save', 'saves'], ['ball', 'steals']]
       .filter(([, k]) => mine[k] > 0) // a zero would only discourage
@@ -227,6 +251,8 @@ ${teamHtml}
   const actions = {
     world: () => onWorld?.(),
     skip: () => onSkip?.(),
+    replay: () => onReplay?.(),
+    replayDone: () => onReplayDone?.(),
     play: () => onStart?.({ country: world.chosen, difficulty: settings.difficulty }),
     team: () => onTeamOpen?.(),
     teamDone: () => onTeamDone?.(),
@@ -277,9 +303,21 @@ ${teamHtml}
       if (wipe !== null) wipeBand.style.transform = `translateX(${wipe * 125}%) skewX(-14deg)`;
     },
     showPause() { show('pause'); },
-    showHalftime(state) { lastState = state; fillHalftime(state); show('halftime'); },
+    // The button for the last goal. now: also on the court, right after the goal. The pause card has it as long as there is a goal.
+    offerReplay(any, now) {
+      changed('watch', now, () => { screens.match.querySelector('[data-act=replay]').hidden = !now; });
+      changed('watchPause', any, () => { screens.pause.querySelector('[data-act=replay]').hidden = !any; });
+    },
+    showReplay({ team, player, why }) {
+      const p = teams[team].players[player % 7], kit = ref('replay', 'kit'), c = teams[team].colors.shirt;
+      kit.style.setProperty('--c', c); kit.style.setProperty('--ink', inkOn(c));
+      ref('replay', 'nr').textContent = p.nr; ref('replay', 'name').textContent = p.name;
+      ref('replay', 'why').textContent = why ? t(`replay.${why}`) : '';
+      show('replay');
+    },
+    showHalftime(state) { lastState = state; fillHalftime(state, true); show('halftime'); },
     showWorld(id) { world.set(progress, id); show('world'); },
-    showEnd(state, result = {}) { trip = result; lastState = state; fillEnd(state); show('end'); },
+    showEnd(state, result = {}) { trip = result; lastState = state; fillEnd(state, true); show('end'); },
 
     update(state) {
       lastState = state;

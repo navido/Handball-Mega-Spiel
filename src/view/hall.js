@@ -6,13 +6,14 @@ import { inkOn } from '../shared/color.js';
 import { drawCrest } from '../shared/crest.js';
 import { t } from '../shared/i18n.js';
 import { BOARDS, SIGNS } from './boards.js';
+import { NET_TIME, netPush } from './impact.js';
 import { createJoke } from './joke.js';
 import { buildRoom } from './room.js';
 import { buildOutside } from './outside.js';
-import { glossy } from './paint.js';
+import { dimmed, glossy, housed } from './paint.js';
 import { STAND_OF, buildSeats } from './stands.js';
 import { MIRROR } from './post.js';
-import { standFan, streetFan } from './fans.js';
+import { buildCrowd, buildWalkers } from './crowd.js';
 
 const L = COURT.halfLength, W = COURT.halfWidth, G = GOAL.halfWidth;
 
@@ -84,6 +85,7 @@ function buildFloor(scene, look, mirror) {
       vec3 m = vec3(0.); for (int i = -2; i <= 2; i++) m += pow(texture2D(uMirror, sc + vec2(.0014 * float(i), .0045 * float(i))).rgb, vec3(2.2)) * .2;
       float flat1 = pow(1. - clamp(normalize(vEye).y, 0., 1.), 2.);
       outgoingLight = mix(outgoingLight, m, uGloss * (.1 + .42 * flat1)) + m * m * uGloss * .12;
+      outgoingLight *= mix(1., .78, smoothstep(0., 3.6, length(max(abs(vWorld.xz) - vec2(20., 10.), 0.)))); // the light gets weaker outside the lines
       gl_FragColor = vec4(outgoingLight, diffuseColor.a);`);
   };
   const mesh = new THREE.Mesh(g, material);
@@ -140,9 +142,9 @@ function buildStands(scene, teams, look, kind) {
     back.position.set(x, 0.85, W + 2.86); scene.add(back);
     return back;
   });
-  const mesh = new THREE.Mesh(b.build(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  const mesh = new THREE.Mesh(b.build(), housed(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
   mesh.frustumCulled = false; scene.add(mesh);
-  if (glow.i.length) { const m = new THREE.Mesh(glow.build(), new THREE.MeshBasicMaterial({ vertexColors: true })); m.frustumCulled = false; scene.add(m); }
+  if (glow.i.length) { const m = new THREE.Mesh(glow.build(), dimmed(new THREE.MeshBasicMaterial({ vertexColors: true }), 0.85)); m.frustumCulled = false; scene.add(m); }
 
   const pos = [], uv = [], idx = [];
   const quad = (a, e, rep, off) => { // from the left to the right end, seen from the court
@@ -154,7 +156,7 @@ function buildStands(scene, teams, look, kind) {
   const bg = new THREE.BufferGeometry();
   bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   bg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); bg.setIndex(idx);
-  const boards = new THREE.MeshBasicMaterial({ map: makeBoards(teams, look), side: THREE.DoubleSide, color: '#e4e4e4' });
+  const boards = dimmed(new THREE.MeshBasicMaterial({ map: makeBoards(teams, look), side: THREE.DoubleSide }), 0.66, 0.86); // easy to read, but calmer than the shirts
   const strip = new THREE.Mesh(bg, boards); strip.layers.enable(MIRROR); scene.add(strip);
   let normal = boards.map, funny = null; // funny: the two joke pictures while they are shown
   const joke = createJoke();
@@ -172,108 +174,6 @@ function buildStands(scene, teams, look, kind) {
   };
   setTeams(teams);
   return { seats, heightAt, setTeams, update, endJoke, joking: () => !!funny };
-}
-
-function buildCrowd(scene, teams, list) {
-  const uniforms = { uTime: { value: 0 }, uCheer: { value: 0 } };
-  const reserves = [];
-  teams.forEach((_, i) => { for (let q = 0; q < 5; q++) reserves.push([(i ? 7 : -7) - 2.3 + q * 1.15, 0.28, W + 2.6, Math.PI, 0.5, i]); });
-  const all = list.concat(reserves);
-  const make = (geometry) => {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, uniforms);
-      s.vertexShader = 'uniform float uTime;uniform float uCheer;\n' + s.vertexShader.replace('#include <begin_vertex>', `
-        float ph = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z * 2.3;
-        vec3 transformed = position;
-        float up = uCheer * (.55 + .45 * sin(ph * 5.));
-        float arm = step(.3, abs(position.x));
-        transformed.y += arm * (up * .62 + .05 * sin(uTime * 3. + ph)) + up * .34 * abs(sin(uTime * 7. + ph)) + .02 * sin(uTime * 2. + ph);
-        transformed.x += (1. - uCheer) * .04 * sin(uTime * 1.3 + ph);`);
-    };
-    const m = new THREE.InstancedMesh(geometry, mat, all.length);
-    m.frustumCulled = false; scene.add(m); return m;
-  };
-  const body = new Builder();
-  body.add(new THREE.CylinderGeometry(0.17, 0.25, 0.62, 6, 1, true), { at: [0, 0.33, 0] });
-  for (const s of [-1, 1]) body.add(new THREE.CylinderGeometry(0.07, 0.07, 0.42, 3, 1, true), { at: [s * 0.32, 0.38, 0.06], color: '#e8e8e8' });
-  const head = new Builder();
-  head.ball(0.19, { at: [0, 0.82, 0] }, 6, 4);
-  head.add(new THREE.SphereGeometry(0.235, 6, 2, 0, Math.PI * 2, 0, Math.PI * 0.5), { at: [0, 0.86, -0.035], rot: [-0.4, 0, 0], color: '#5a4030' });
-  const bodies = make(body.build()), heads = make(head.build());
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), S = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3();
-  const skins = ['#f3c9a5', '#8d5a3b', '#e0a679', '#c68a5e', '#f7d7bd'].map((c) => linear(c).multiplyScalar(0.75));
-  all.forEach((a, i) => {
-    M.compose(P.set(a[0], a[1], a[2]), Q.setFromAxisAngle(Y, a[3]), S);
-    bodies.setMatrixAt(i, M); heads.setMatrixAt(i, M);
-    heads.setColorAt(i, skins[Math.floor(a[4] * 1571) % skins.length]);
-  });
-  // a[5]: team of a reserve player on the bench, otherwise a spectator
-  function setTeams(list) {
-    const own = list.map((t) => t.colors.shirt);
-    const shirts = [own[0], own[0], own[1], '#f4f1e8', '#ffd23f', '#7a68c9', '#46b48c', '#e3587a'].map((c) => linear(c).multiplyScalar(0.62));
-    all.forEach((a, i) => bodies.setColorAt(i, a[5] === undefined ? shirts[Math.floor(a[4] * 997) % shirts.length] : linear(own[a[5]])));
-    bodies.instanceColor.needsUpdate = true;
-  }
-  setTeams(teams);
-  let excite = 0;
-  return {
-    setTeams,
-    cheer(v) { excite = Math.max(excite, v); },
-    update(dt, base) {
-      uniforms.uTime.value = (uniforms.uTime.value + dt) % 1000;
-      excite = Math.max(0, excite - dt * 0.4);
-      const goal = Math.min(1, Math.max(base, excite));
-      uniforms.uCheer.value += (goal - uniforms.uCheer.value) * Math.min(1, dt * 5);
-    },
-  };
-}
-
-// Fans who walk: along the path into the stadium for the flight, and in the stands during the match.
-function buildWalkers(parent, group, teams, roof, heightAt) {
-  const STREET = 110, STAND = 34, uniforms = { uTime: { value: 0 } };
-  const b = new Builder();
-  b.add(new THREE.CylinderGeometry(0.17, 0.27, 0.68, 7, 1), { at: [0, 0.98, 0] });
-  for (const s of [-1, 1]) b.add(new THREE.CylinderGeometry(0.06, 0.07, 0.55, 5, 1), { at: [s * 0.29, 1, 0], color: '#e8e8e8' });
-  const body = b.build(), h = new Builder();
-  h.ball(0.2, { at: [0, 1.52, 0] }, 8, 6); h.add(new THREE.SphereGeometry(0.235, 8, 3, 0, Math.PI * 2, 0, Math.PI * 0.5), { at: [0, 1.55, -0.03], rot: [-0.3, 0, 0], color: '#5a4030' });
-  for (const s of [-1, 1]) h.add(new THREE.CylinderGeometry(0.085, 0.075, 0.68, 5, 1), { at: [s * 0.12, 0.34, 0], color: '#3c4668' });
-  const head = h.build(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(), at = {};
-  const make = (into, n, geometry) => {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, uniforms);
-      s.vertexShader = 'uniform float uTime; attribute float phase;\n' + s.vertexShader.replace('#include <begin_vertex>', `
-        float ph = phase, go = uTime * 7. + ph; vec3 transformed = position;
-        float side = sign(position.x) * step(.05, abs(position.x));
-        transformed.z += side * sin(go) * (max(0., .68 - position.y) * .75 - step(.2, abs(position.x)) * step(.7, position.y) * max(0., 1.3 - position.y) * .6);
-        transformed.y += abs(cos(go)) * .07;`);
-    };
-    const g = geometry.clone(); g.setAttribute('phase', new THREE.InstancedBufferAttribute(Float32Array.from({ length: n }, (_, i) => (i * 2.4) % 6.28), 1));
-    const m = new THREE.InstancedMesh(g, mat, n); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); into.add(m); return m;
-  };
-  const crowds = [[streetFan, STREET, group], [standFan, STAND, parent]].map(([where, n, into]) => ({ where, n, bodies: make(into, n, body), heads: make(into, n, head) }));
-  crowds[0].bodies.castShadow = true;
-  const skins = ['#f3c9a5', '#8d5a3b', '#e0a679', '#c68a5e', '#f7d7bd'].map(linear);
-  function setTeams(list) {
-    const shirts = [list[0], list[0], list[1]].map((t) => linear(t.colors.shirt)).concat(['#ffd23f', '#f4f1e8'].map(linear));
-    for (const c of crowds) for (let i = 0; i < c.n; i++) { c.bodies.setColorAt(i, shirts[(i * 7) % 5]); c.heads.setColorAt(i, skins[(i * 3) % 5]); c.bodies.instanceColor.needsUpdate = true; }
-  }
-  setTeams(teams);
-  let t = 0;
-  return {
-    setTeams,
-    update(dt, aerial) {
-      t += dt; uniforms.uTime.value = t % 1000;
-      const c = crowds[aerial ? 0 : 1];
-      crowds.forEach((q, k) => { q.bodies.visible = q.heads.visible = k === (aerial ? 0 : 1); });
-      for (let i = 0; i < c.n; i++) {
-        c.where(i, t, aerial ? roof : heightAt, at);
-        M.compose(P.set(at.x, at.y, at.z), Q.setFromAxisAngle(Y, at.face), S.setScalar(Math.max(0.001, at.size))); c.bodies.setMatrixAt(i, M); c.heads.setMatrixAt(i, M);
-      }
-      c.bodies.instanceMatrix.needsUpdate = c.heads.instanceMatrix.needsUpdate = true;
-    },
-  };
 }
 
 const NZ = 12, NY = 7, NT = 3;
@@ -298,10 +198,11 @@ function buildGoal(scene, side, color, netTexture) {
     }
     for (let v = 0; v < nv; v++) for (let u = 0; u < nu; u++) { const a = k + v * (nu + 1) + u, b = a + nu + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
   };
-  const top = 0.75 * D;
-  sheet(NZ, NT, (u, v) => [v * top, H, (u - 0.5) * 2 * G, u * 2 * G, v * top, 0.35 * v]);
-  sheet(NZ, NY, (u, v) => [top + v * (D - top), H * (1 - v), (u - 0.5) * 2 * G, u * 2 * G, top + v * H, Math.sin(Math.PI * Math.min(1, u * 0.96 + 0.02)) * (1 - v * v) + 0.1]);
-  for (const s of [-1, 1]) sheet(NT, NY, (u, v) => [u * (top + v * (D - top)), H * (1 - v), s * G, u * D, v * H, 0]);
+  // last number = how far it gives way. The sheets share it at their seams, so no gap opens. It is 0 at the posts and the bar.
+  const top = 0.75 * D, slack = (u, v) => Math.sin(Math.PI * (u * 0.96 + 0.02)) * (1 - v * v) * 0.95 + 0.05;
+  sheet(NZ, NT, (u, v) => [v * top, H, (u - 0.5) * 2 * G, u * 2 * G, v * top, v * slack(u, 0)]);
+  sheet(NZ, NY, (u, v) => [top + v * (D - top), H * (1 - v), (u - 0.5) * 2 * G, u * 2 * G, top + v * H, slack(u, v)]);
+  for (const s of [-1, 1]) sheet(NT, NY, (u, v) => [u * (top + v * (D - top)), H * (1 - v), s * G, u * D, v * H, u * slack(0, v)]);
   const ng = new THREE.BufferGeometry();
   ng.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   ng.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); ng.setIndex(idx);
@@ -312,16 +213,15 @@ function buildGoal(scene, side, color, netTexture) {
   const rest = new Float32Array(pos), P = ng.attributes.position;
   let amp = 0, t = 0, hy = 1, hz = 0;
   return {
-    hit(y, z, strength = 1) { amp = strength; t = 0; hy = Math.min(1.8, Math.max(0.3, num(y, 1))); hz = Math.min(1.3, Math.max(-1.3, num(z))); },
+    // wait = seconds until the ball reaches the net
+    hit(y, z, strength = 1, wait = 0) { amp = strength; t = -wait; hy = Math.min(1.8, Math.max(0.3, num(y, 1))); hz = Math.min(1.3, Math.max(-1.3, num(z))); },
     update(dt) {
       if (amp <= 0) return;
       t += dt;
-      const a = amp * Math.exp(-t * 1.9);
-      const push = a < 0.01 ? 0 : a * (0.62 * Math.exp(-t * 4) + 0.3 * Math.sin(t * 13) * Math.min(1, t * 6));
-      if (!push && a < 0.01) amp = 0;
+      if (t >= NET_TIME) amp = 0; // netPush() is 0 now, so this round puts everything back
       for (let i = 0; i < w.length; i++) {
-        const dy = rest[i * 3 + 1] - hy, dz = rest[i * 3 + 2] - hz, q = w[i] * push * Math.exp(-(dy * dy + dz * dz) * 0.9);
-        P.array[i * 3] = rest[i * 3] + q; P.array[i * 3 + 1] = rest[i * 3 + 1] + q * 0.2;
+        const x = rest[i * 3], y = rest[i * 3 + 1], q = w[i] * netPush(Math.hypot(y - hy, rest[i * 3 + 2] - hz), t, amp);
+        P.array[i * 3] = Math.max(x * 0.7, x + q); P.array[i * 3 + 1] = y + Math.abs(q) * 0.15; // swinging back it stays behind the goal line
       }
       P.needsUpdate = true;
     },
@@ -347,12 +247,12 @@ export function buildHall(parent, teams, look, id, mirror) {
     parent.remove(scene);
     scene.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); if (o.isInstancedMesh) o.dispose(); });
   }
-  // aerial: the camera is outside, for the TV intro
-  function update(dt, excitement, cameraHeight, aerial = false) {
+  // mood: crowdMood() in fans.js. aerial: the camera is outside, for the TV intro
+  function update(dt, mood, cameraHeight, aerial = false) {
     outside.show(aerial);
     if (room) { room.all.visible = !aerial; room.roof.visible = cameraHeight < 11; }
-    stands.update(dt); walkers.update(dt, aerial); crowd.update(dt, excitement); goals[0].update(dt); goals[1].update(dt);
+    stands.update(dt); walkers.update(dt, aerial); crowd.update(dt, mood); goals[0].update(dt); goals[1].update(dt);
   }
   outside.show(false);
-  return { crowd, goals, dispose, update, open: outside.open, mood: outside.mood, flip: outside.flip, joking: stands.joking, setTeams(list) { stands.setTeams(list); crowd.setTeams(list); outside.setTeams(list); walkers.setTeams(list); } };
+  return { crowd, goals, dispose, update, seats: stands.seats, heightAt: stands.heightAt, open: outside.open, mood: outside.mood, flip: outside.flip, joking: stands.joking, setTeams(list) { stands.setTeams(list); crowd.setTeams(list); outside.setTeams(list); walkers.setTeams(list); } };
 }

@@ -1,5 +1,6 @@
 // The painted comic look of the materials: brush strokes, darker feet of buildings, light edges, glossy spots, waves.
 import * as THREE from 'three';
+import { house, stage } from './light.js';
 
 export const time = { value: 0 }; // one clock for all shaders
 export const NOISE = `
@@ -8,22 +9,36 @@ float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f
 float fbm(vec2 p) { return vnoise(p) * .54 + vnoise(p * 2.1 + 7.3) * .29 + vnoise(p * 4.3 + 3.1) * .17; }
 `;
 
-function patch(material, vertex, fragment, key) {
+function patch(material, vertex, fragment, key, uniforms) {
   material.onBeforeCompile = (s) => {
-    s.uniforms.uTime = time;
+    s.uniforms.uTime = time; Object.assign(s.uniforms, uniforms);
     s.vertexShader = 'varying vec3 vWorld; varying vec3 vEye; varying vec3 vNor;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
       vWorld = (modelMatrix * vec4(transformed, 1.)).xyz; vEye = -mvPosition.xyz; ${vertex}`);
-    s.fragmentShader = 'uniform float uTime; varying vec3 vWorld; varying vec3 vEye; varying vec3 vNor;\n' + NOISE + s.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `${fragment}\n gl_FragColor = vec4(outgoingLight, diffuseColor.a);`);
+    s.fragmentShader = 'uniform float uTime; varying vec3 vWorld; varying vec3 vEye; varying vec3 vNor;\n' + (uniforms ? 'uniform float uHouse; uniform float uDim;\n' : '') + NOISE + s.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `${fragment}\n gl_FragColor = vec4(outgoingLight, diffuseColor.a);`);
   };
   material.customProgramCacheKey = () => key;
   return material;
 }
 
 // Buildings and land.
-export const painted = (material) => patch(material, 'vNor = normal;', `
+const PAINTED = `
   float brush = fbm(vWorld.xz * .55 + vWorld.y * vec2(.7, .35)) * .6 + fbm((vWorld.xz + vWorld.yy) * vec2(2.6, .5)) * .4;
   outgoingLight *= .8 + brush * .42;
-  outgoingLight *= mix(vec3(.62, .58, .78), vec3(1.), smoothstep(-1.5, 9., vWorld.y - (vWorld.y < -7. ? -95. : 0.)));`, 'painted');
+  outgoingLight *= mix(vec3(.62, .58, .78), vec3(1.), smoothstep(-1.5, 9., vWorld.y - (vWorld.y < -7. ? -95. : 0.)));`;
+export const painted = (material) => patch(material, 'vNor = normal;', PAINTED, 'painted');
+
+// What stands around the court is darker and calmer than the court, see light.js. GRAY needs a number: 1 = all colours stay.
+const HOUSE = { ...house, ...stage };
+const GRAY = (keep) => `outgoingLight = mix(vec3(dot(outgoingLight, vec3(.3, .59, .11))), outgoingLight, ${keep.toFixed(2)});`;
+// Walls and roof of a hall.
+export const walled = (material) => patch(material, 'vNor = normal;', `${PAINTED} ${GRAY(0.88)} outgoingLight *= mix(1., uHouse, .6);`, 'walled', HOUSE);
+// The stands: the light of the court falls on the first rows and gets weaker towards the back. Benches in front of them stay bright.
+export const housed = (material) => patch(material, 'vNor = normal;', `
+  float back = max(abs(vWorld.z) - 15.1, vWorld.x - 25.1);
+  vec3 bright = outgoingLight; ${GRAY(0.8)}
+  outgoingLight = mix(bright, outgoingLight * uHouse * mix(1.18, .8, smoothstep(0., 8., back)), smoothstep(-.6, 0., back));`, 'housed', HOUSE);
+// Things without light from the scene: boards, wall pictures, lamps. gain = brightness, keep = how much colour stays.
+export const dimmed = (material, gain = 1, keep = 1) => patch(material, '', `${GRAY(keep)} outgoingLight *= ${gain.toFixed(2)} * uDim;`, `dimmed ${gain} ${keep}`, HOUSE);
 
 // The ground: brush strokes, and moving light on everything that is water blue.
 export const ground = (material) => patch(material, 'vNor = normal;', `

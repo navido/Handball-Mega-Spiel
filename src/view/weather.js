@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { time } from './paint.js';
 import { linear } from './geo.js';
+import { stage } from './light.js';
 
 // count, size x y, fall and wind in m/s, how much it swings, spin, colours, opacity, soft edge
 const KINDS = {
@@ -61,9 +62,9 @@ export function createBeams(parent, list, color, strength) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('cone', new THREE.Float32BufferAttribute(cone, 4)); g.setIndex(idx);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: { color: { value: linear(color) }, strength: { value: strength } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    uniforms: { color: { value: linear(color) }, strength: { value: strength }, uDim: stage.uDim }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     vertexShader: 'attribute vec4 cone; varying float vEnd; varying vec3 vN, vE; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.); vEnd = cone.w; vN = normalMatrix * cone.xyz; vE = -mv.xyz; gl_Position = projectionMatrix * mv; }',
-    fragmentShader: 'uniform vec3 color; uniform float strength; varying float vEnd; varying vec3 vN, vE; void main() { float f = abs(dot(normalize(vN), normalize(vE))); gl_FragColor = vec4(color, pow(f, 2.2) * pow(1. - vEnd, 1.4) * strength * smoothstep(2., 9., length(vE))); }',
+    fragmentShader: 'uniform vec3 color; uniform float strength, uDim; varying float vEnd; varying vec3 vN, vE; void main() { float f = abs(dot(normalize(vN), normalize(vE))); gl_FragColor = vec4(color, pow(f, 2.2) * pow(1. - vEnd, 1.4) * strength * uDim * smoothstep(2., 9., length(vE))); }',
   }));
   m.frustumCulled = false; m.renderOrder = 8; parent.add(m);
   return m;

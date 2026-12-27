@@ -49,7 +49,7 @@ export function createPost(renderer) {
       // glow and colours
       vec3 g = texture2D(bright, vUv).rgb; col = 1. - (1. - col) * (1. - g * mix(.42, .62, aerial));
       float lum = dot(col, vec3(.3, .59, .11));
-      col = mix(vec3(lum), col, 1.16);
+      col = mix(vec3(lum), col, mix(1.16, 1.02, smoothstep(5., 10., out1) * (1. - aerial))); // the stands get no extra colour
       col = mix(col, col * mix(shade * 1.5 + .3, vec3(1.), smoothstep(0., .5, lum)), .5); col *= mix(vec3(1.), warm * 1.04, smoothstep(.45, 1., lum) * .7);
       col = mix(col, smoothstep(0., 1., clamp(col, 0., 1.)), .38);
       // printed dots in the dark parts
