@@ -63,6 +63,7 @@ export function messageFor(ev, teams) {
     case 'steal': case 'intercept': return us ? m('msg.steal', 'small', 4, 1000) : m('msg.lost', 'small', 3, 800);
     case 'stop': return m('msg.stop', 'small', 3, 800);
     case 'foul': return m('msg.foul', 'small', 3, 900);
+    case 'passive': return us ? m('msg.passive', 'small', 6, 1800, 'msg.passiveUs') : null;
     case 'kickoff': return m('msg.kickoff', 'small', 2, 1000);
     default: return null;
   }

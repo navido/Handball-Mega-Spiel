@@ -7,9 +7,10 @@ export const B = { root: 0, torso: 1, head: 2, armR: 3, foreR: 4, armL: 5, foreL
 export const HIP = 0.78, KNEE = 0.41, ANKLE = 0.06, LEG = HIP - KNEE;
 const SHOULDER = 1.2, ELBOW = 0.96, SX = 0.225, HX = 0.095, NECK = 1.27, HEAD = 1.5;
 export const FIGURE_SCALE = 1.08;
+const ADULT = 1.1; // referees are a little taller
 export const HAND = new THREE.Vector3(0, -0.33, 0.05); // ball position relative to the forearm bone
 
-// Shirts of all 14 players share one texture. Cell 15 is white for everything else.
+// Shirts of all 14 players share one texture. Cell 14 is for the referees, cell 15 is white for everything else.
 const COLS = 4, CW = 512, CH = 256;
 const WHITE = [3.5 / 4, 0.5 / 4];
 const cellUv = (i) => {
@@ -133,7 +134,7 @@ function shade(x, y, z, nx, ny) {
   return k;
 }
 
-// kit: shirt, shorts, accent, socks, keeper (bool), cell
+// kit: shirt, shorts, accent, socks, keeper (bool), cell, referee (bool)
 export function makeFigure(look, kit, material) {
   const skin = look.skin || '#e0a679';
   const b = new Builder({ skinned: true, uv: WHITE, gloss: true });
@@ -179,6 +180,8 @@ export function makeFigure(look, kit, material) {
     b.ball(0.044, { color: skin, at: [x + s * 0.006, 0.65, 0.004], scale: [0.58, 1.15, 1.05], bone: low }, 6, 4);
   }
 
+  if (kit.referee) b.box(0.03, 0.035, 0.075, { color: '#ffd23f', at: [-SX, 0.63, 0.05], bone: B.foreR }); // whistle
+
   // head: large, with a friendly face
   const at = (x, y, z) => [x, HEAD + y, z], bone = B.head;
   b.ball(0.212, { color: skin, at: at(0, 0, 0), scale: [1, 1.03, 0.98], bone }, 16, 11);
@@ -213,7 +216,7 @@ export function makeFigure(look, kit, material) {
   mk(B.tail, B.head, 0, HEAD + 0.1, -0.22);
   mesh.updateMatrixWorld(true);
   mesh.bind(new THREE.Skeleton(bones));
-  mesh.scale.setScalar(FIGURE_SCALE);
+  mesh.scale.setScalar(FIGURE_SCALE * (kit.referee ? ADULT : 1));
   mesh.frustumCulled = false;
   mesh.castShadow = true;
   return { mesh, bones };

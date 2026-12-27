@@ -5,12 +5,12 @@ import { clamp, smooth, num } from './geo.js';
 import { COUNT, FIRST_LEG, J, arms, legDown, legs, limit, mix } from './anim-pose.js';
 import { styleOf } from './anim-style.js';
 import { WINDUP, passPose, shotPose } from './anim-throw.js';
-import { benchPose, cheerPose, idlePose, sadPose } from './anim-mood.js';
+import { benchPose, cheerPose, idlePose, refereePose, sadPose } from './anim-mood.js';
 import { airLegs, brake, brakeArms, landing, lean, readMovement, walk } from './anim-move.js';
 
 export { J } from './anim-pose.js';
 const PI = Math.PI;
-const LOOSE = { idle: 1, run: 1, dribble: 1 }; // these share the steps, so a change between them must not soften the legs
+const LOOSE = { idle: 1, run: 1, dribble: 1, passive: 1 }; // these share the steps, so a change between them must not soften the legs
 
 export function newMotion() {
   return {
@@ -111,6 +111,8 @@ export function animate(fig, m, p, c, dt) {
       body = 0; head = 0;
       break;
     }
+    case 'whistle': case 'freethrow': case 'seven': case 'armup': refereePose(P, p.anim); up = 14; body = 0.5; head = 0.4; break;
+    case 'passive': brake(P, m, st, 1); refereePose(P, p.anim); head = 0.6; break;
     case 'sad': sadPose(P, num(p.id), st, t, T); body = 0.6; head = 0; break;
     default:
       brake(P, m, st, 1); airLegs(P, y);

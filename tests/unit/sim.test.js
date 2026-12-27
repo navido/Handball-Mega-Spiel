@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMatch } from '../../src/sim/index.js';
-import { STEP } from '../../src/shared/constants.js';
+import { HALF_SECONDS, STEP } from '../../src/shared/constants.js';
 import { playMatch, teams } from './sim-bots.js';
 
 const LEVELS = ['easy', 'normal', 'hard'];
@@ -32,6 +32,48 @@ test('initial state follows the contract', () => {
   assert.equal(s.players[8].name, 'Ida');
   assert.equal(s.clock, 90);
   assert.equal(s.slowmo, 1);
+});
+
+test('a half lasts one minute', () => {
+  assert.equal(HALF_SECONDS, 60);
+  assert.equal(createMatch({ teams }).state.clock, 60);
+});
+
+test('passive play: one warning after a long attack, and it ends with the shot or the attack', () => {
+  let warned = 0, shots = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const m = make(seed), s = m.state;
+    let since = 0, team = s.possession;
+    for (let i = 0; i < 80 * 60 && s.phase !== 'halftime'; i++) {
+      if (s.possession !== team) { team = s.possession; since = 0; }
+      if (s.phase === 'kickoff') since = 0;
+      m.command({ type: 'move', x: s.possession === 0 ? -0.2 : 0, z: 0.1 }); // the child only strolls about
+      m.step(STEP); if (s.phase === 'play') since += STEP;
+      const list = m.drainEvents(), now = list.filter((e) => e.type === 'passive');
+      if (now.length) { warned++; assert.equal(now.length, 1); assert.deepEqual([now[0].team, s.passive], [s.possession, true]); assert.ok(since > 11, `after ${since} s`); }
+      if (s.shot || s.phase !== 'play') assert.equal(s.passive, false);
+      if (list.some((e) => e.type === 'shot' && e.team === 0) && since > 17) shots++;
+    }
+  }
+  assert.ok(warned > 3, `${warned} warnings`);
+  assert.ok(shots > 0, 'the shot is forced in the end');
+});
+
+test('a shot that the child did not ask for almost never goes in', () => {
+  let shots = 0, goals = 0;
+  for (const difficulty of LEVELS) {
+    for (let seed = 1; seed <= 60; seed++) {
+      let auto = false;
+      playMatch({ seed, difficulty, skill: 'idle', onStep: ({ state: s }, events) => {
+        for (const e of events) {
+          if (e.type === 'shot') { auto = e.team === 0 && s.phase === 'play'; if (auto) shots++; }
+          if (e.type === 'goal' && e.team === 0 && auto) goals++;
+        }
+      } });
+    }
+  }
+  console.log(`# ${goals} goals from ${shots} automatic shots`);
+  assert.ok(shots > 200 && goals / shots < 0.05, `${goals} of ${shots}`);
 });
 
 test('4 against 4 plus keepers, and all seven players of a team play', () => {
@@ -297,12 +339,12 @@ test('suspension: player sits at the side line, the team is one fewer, then retu
   }
   assert.ok(found, 'no suspension');
   const { m, id } = found, p = m.state.players[id];
-  assert.ok(p.out > 19 && p.out <= 20);
+  assert.ok(p.out > 12 && p.out <= 13);
   const clock = m.state.clock;
   until(m, (s) => { if (s.possession === 0) assert.ok(!s.passOptions.some((o) => o.id === id)); return clock - s.clock > 5; }, 60);
   assert.equal(p.z, 11);
   until(m, () => p.out === 0, 90);
-  assert.ok(Math.abs(clock - m.state.clock - 20) < 0.5, 'counts match time');
+  assert.ok(Math.abs(clock - m.state.clock - 13) < 0.5, 'counts match time');
   until(m, () => Math.abs(p.z) < 9.5, 3);
 });
 
@@ -322,11 +364,12 @@ function toSeven(team, from) {
   return assert.fail('no seven-metre throw');
 }
 
+const sevens = []; // seeds with a seven-metre throw for HOME. The search is slow, so two tests share it
 test('seven-metre throw for HOME: the child throws', () => {
   let goals = 0, from = 1;
   for (let i = 0; i < 12; i++) {
     const { m, seed } = toSeven(0, from);
-    from = seed + 1;
+    from = seed + 1; sevens.push(seed);
     const s = m.state, p = s.players[s.seven.shooter];
     assert.equal(s.phase, 'seven');
     assert.ok(Math.abs(p.x - 13) < 0.4 && Math.abs(p.z) < 0.4);
@@ -339,9 +382,15 @@ test('seven-metre throw for HOME: the child throws', () => {
   assert.ok(goals >= 6, `${goals} of 12`);
 });
 
-test('seven-metre throw without a command still happens', () => {
-  const { m } = toSeven(0, 1);
-  until(m, (s) => s.phase !== 'seven', 12);
+test('seven-metre throw without a command still happens, but almost never scores', () => {
+  let goals = 0;
+  assert.equal(sevens.length, 12);
+  for (const seed of sevens) {
+    const { m } = toSeven(0, seed);
+    const ev = until(m, (s) => s.phase !== 'seven', 12);
+    if (ev.some((e) => e.type === 'goal')) goals++;
+  }
+  assert.ok(goals <= 1, `${goals} of 12`);
 });
 
 test('seven-metre throw for AWAY: the child saves', () => {
@@ -414,8 +463,8 @@ test('the scorer of 7:6 or 6:7 does the six seven gesture into the camera for 3 
 });
 
 test('events, score and statistics agree; events are cleared after reading', () => {
-  const known = new Set(['whistle', 'kickoff', 'pass', 'catch', 'intercept', 'steal', 'shot', 'save', 'post', 'miss', 'block', 'goal', 'foul', 'stop', 'suspension', 'seven', 'halftime', 'end', 'bounce']);
-  const all = new Set(['intercept']); // rare with careful bots, has its own test
+  const known = new Set(['whistle', 'kickoff', 'pass', 'catch', 'intercept', 'steal', 'shot', 'save', 'post', 'miss', 'block', 'goal', 'foul', 'stop', 'passive', 'suspension', 'seven', 'halftime', 'end', 'bounce']);
+  const all = new Set(['intercept', 'passive']); // rare with careful bots, have their own tests
   for (let seed = 1; seed <= 25; seed++) {
     const { match, events } = playMatch({ seed, difficulty: LEVELS[seed % 3] });
     const s = match.state, count = (type, team) => events.filter((e) => e.type === type && e.team === team).length;

@@ -6,7 +6,7 @@ import { playMatch } from './sim-bots.js';
 // SIM_MATCHES=100 gives a more exact table.
 const N = Number(process.env.SIM_MATCHES) || 40;
 
-test('balance: idle loses, an average child wins on easy, 3 to 5 minutes', () => {
+test('balance: idle loses, an average child wins on easy, 2 to 4 minutes', () => {
   const table = {};
   for (const difficulty of ['easy', 'normal', 'hard']) {
     for (const skill of ['idle', 'average', 'runner', 'good']) {
@@ -17,7 +17,7 @@ test('balance: idle loses, an average child wins on easy, 3 to 5 minutes', () =>
         r.home += h / N; r.away += a / N;
         r.win += (h > a) * 100 / N; r.draw += (h === a) * 100 / N;
         r.minutes += real / 60 / N;
-        assert.ok(real > 170 && real < 330, `match ${seed} took ${real.toFixed(0)} s`);
+        assert.ok(real > 115 && real < 240, `match ${seed} took ${real.toFixed(0)} s`);
       }
       table[`${difficulty} ${skill}`] = r;
     }

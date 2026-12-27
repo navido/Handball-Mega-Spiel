@@ -18,6 +18,7 @@ import { time } from './paint.js';
 import { figureLight, lightFigures, polishFigure, setPolish } from './polish.js';
 import { MIRROR, createMirror, createPost } from './post.js';
 import { createMarkers } from './markers.js';
+import { FIRST, createReferees, refereeShirt } from './referee.js';
 import { createTrophy } from './trophy.js';
 import { BALL_SIZE, createBall, createConfetti, createImpacts, createShadows } from './effects.js';
 import { BACK, HOLD, createFreeze, createLandings } from './impact.js';
@@ -53,6 +54,13 @@ function kitOf(team, i) {
   };
 }
 
+const REFEREE_LOOKS = [{ skin: '#e0a679', hair: '#5a3820', hairStyle: 'bun' }, { skin: '#8d5a3b', hair: '#17120f', hairStyle: 'short' }];
+const PEOPLE = FIRST + REFEREE_LOOKS.length;
+function refereeKit(teams) {
+  const shirt = refereeShirt(teams), dark = '#1c1e26';
+  return { shirt, accent: brightness(shirt) > 0.1 ? dark : '#ffffff', shorts: dark, socks: dark, shoes: '#ffffff', keeper: false, referee: true, pattern: 'sides', number: dark, numberEdge: dark, cell: FIRST, nr: '' };
+}
+
 export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   const readTeams = (list) => [0, 1].map((i) => {
     const t = list && list[i];
@@ -74,24 +82,26 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   for (const l of [fill, sun]) l.layers.enable(MIRROR);
   const post = createPost(renderer), mirror = createMirror(renderer), size = new THREE.Vector2();
   let hall = buildHall(scene, T, HALLS[hallId], hallId, mirror.uniforms), lit = '';
-  const makeKits = () => Array.from({ length: 14 }, (_, i) => {
+  const makeKits = () => Array.from({ length: PEOPLE }, (_, i) => {
+    if (i >= FIRST) return refereeKit(T);
     const t = T[i < 7 ? 0 : 1];
     return { ...kitOf(t, i % 7), cell: i, nr: (t.players[i % 7] || {}).nr || i + 1 };
   });
-  const lookOf = (i) => (T[i < 7 ? 0 : 1].players[i % 7] || {}).look || {};
+  const lookOf = (i) => REFEREE_LOOKS[i - FIRST] || (T[i < 7 ? 0 : 1].players[i % 7] || {}).look || {};
   // what is part of the geometry; everything else is only in the shirt texture
   const shapeKey = (kit, look) => JSON.stringify([look, kit.shirt, kit.accent, kit.shorts, kit.socks]);
   const kits = makeKits();
   let shirtKey = JSON.stringify(kits);
-  const material = polishFigure(new THREE.MeshLambertMaterial({ vertexColors: true, map: makeShirtTexture(kits), skinning: true }));
+  const material = polishFigure(new THREE.MeshLambertMaterial({ vertexColors: true, map: makeShirtTexture(kits.slice(0, FIRST + 1)), skinning: true }));
   const stoolGeometry = new Builder().box(0.42, 0.34, 0.38, { color: '#d9a066', at: [0, 0.17, -0.06] }).build(), stoolMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+  // 0-13 = players, then the two referees
   const figures = kits.map((kit, i) => {
     const f = makeFigure(lookOf(i), kit, material);
     const stool = new THREE.Mesh(stoolGeometry, stoolMaterial); stool.visible = false; f.mesh.add(stool);
     scene.add(f.mesh);
-    return { ...f, key: shapeKey(kit, lookOf(i)), stool, motion: newMotion(), x: 0, y: 0, z: 0, face: 0, vx: 0, vz: 0, ready: false, shown: false, sitting: false };
+    return { ...f, official: i >= FIRST, key: shapeKey(kit, lookOf(i)), stool, motion: newMotion(), x: 0, y: 0, z: 0, face: 0, vx: 0, vz: 0, ready: false, shown: false, sitting: false };
   });
-  const shadows = createShadows(scene, 14), ball = createBall(scene), markers = createMarkers(scene), confetti = createConfetti(scene);
+  const shadows = createShadows(scene, PEOPLE), referees = createReferees(), ball = createBall(scene), markers = createMarkers(scene), confetti = createConfetti(scene);
   const impacts = createImpacts(scene), freeze = createFreeze(), landings = createLandings(14);
   let shotPace = 0; // speed of the last shot, metres per second
   const rig = createRig(), trophy = createTrophy(scene);
@@ -120,38 +130,68 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
       const f = figures[i], p = list[i];
       f.mesh.visible = f.shown = !!p;
       if (!p) { shadows.set(i, 0, 999, 0); f.ready = false; continue; }
-      const x = num(p.x), z = num(p.z), y = Math.max(0, num(p.y)), face = num(p.face);
       const sitting = isSitting(p);
-      const jump = !f.ready || Math.hypot(x - f.x, z - f.z) > 2.5;
-      const k = jump ? 1 : 1 - Math.exp(-dt * 32), ox = f.x, oz = f.z;
-      f.x += (x - f.x) * k; f.z += (z - f.z) * k; f.y += (y - f.y) * (jump ? 1 : 1 - Math.exp(-dt * 45));
-      let turn = face - f.face; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-      f.face += jump ? turn : turn * (1 - Math.exp(-dt * 14));
-      if (jump) { f.vx = f.vz = 0; f.ready = f.motion.fresh = true; } else if (dt > 0) {
-        const q = 1 - Math.exp(-dt * 12); f.vx += ((f.x - ox) / dt - f.vx) * q; f.vz += ((f.z - oz) / dt - f.vz) * q;
-      }
+      follow(f, p, dt);
       f.sitting = f.stool.visible = sitting;
       f.mesh.castShadow = !sitting; // the soft shadow is enough on the bench
       ctx.sitting = sitting; ctx.keeper = i % 7 === 0;
       ctx.hasBall = !!state.ball && state.ball.owner === i;
       ctx.defending = state.phase !== 'menu' && state.phase !== 'halftime' && state.phase !== 'end' && state.possession !== p.team;
-      ctx.vx = f.vx; ctx.vz = f.vz; ctx.face = f.face;
       ctx.star = state.phase === 'goal' && thrower === i;
       ctx.joy = winner < 0 ? 0 : winner === 2 || winner === p.team ? 1 : -1;
-      const bx = num(b.x) - f.x, bz = num(b.z) - f.z, far = Math.hypot(bx, bz), look = Math.atan2(bx, bz) - f.face;
-      ctx.look = Math.atan2(Math.sin(look), Math.cos(look)); ctx.lookUp = Math.atan2(num(b.y, 1) - f.y - 1.6, Math.max(0.5, far));
-      ctx.sees = state.phase === 'menu' ? 0 : smooth(0.4, 1, far); // in the menu and the editor the players look at the child
+      watch(f, b);
+      if (state.phase === 'menu') ctx.sees = 0; // in the menu and the editor the players look at the child
       ctx.side = Math.sign(num(p.side)) * -Math.sign(Math.sin(f.face) || 1) || 0; // world z -> left or right of the figure
       ctx.seven = state.phase === 'seven';
       ctx.asks = p.team === HOME && isOpen(state, i);
       if (p.anim === 'save' && state.shot) f.motion.saveHigh = clamp(num(state.shot.y, 1) / 2, 0, 1);
       if (ctx.hasBall && p.anim === 'dribble') f.motion.dribble = (f.motion.dribble + dt * 2.1 * f.motion.rateNow) % 1;
-      animate(f, f.motion, p, ctx, dt);
-      f.mesh.position.set(f.x, f.y, f.z); f.mesh.rotation.y = f.face;
-      f.mesh.updateMatrixWorld(true);
-      shadows.set(i, f.x, f.z, f.y);
+      pose(f, p, i, dt);
     }
+    placeReferees(state, b, dt);
     shadows.done();
+  }
+
+  // Only with a real match: neither the menu nor the team editor shows referees.
+  function placeReferees(state, b, dt) {
+    const on = state !== fallback && state !== editorView;
+    if (on) referees.step(state, dt * num(state.slowmo, 1)); else referees.reset();
+    Object.assign(ctx, { sitting: false, keeper: false, hasBall: false, defending: false, star: false, joy: 0, side: 0, seven: false, asks: false });
+    referees.list.forEach((r, n) => {
+      const i = FIRST + n, f = figures[i];
+      f.mesh.visible = f.shown = on;
+      f.mesh.castShadow = false; // the soft shadow is enough, and it saves a draw call
+      if (!on) { shadows.set(i, 0, 999, 0); f.ready = false; return; }
+      follow(f, r, dt); watch(f, b); pose(f, r, i, dt);
+    });
+  }
+
+  // Moves a figure softly to its person p.
+  function follow(f, p, dt) {
+    const x = num(p.x), z = num(p.z), y = Math.max(0, num(p.y));
+    const jump = !f.ready || Math.hypot(x - f.x, z - f.z) > 2.5;
+    const k = jump ? 1 : 1 - Math.exp(-dt * 32), ox = f.x, oz = f.z;
+    f.x += (x - f.x) * k; f.z += (z - f.z) * k; f.y += (y - f.y) * (jump ? 1 : 1 - Math.exp(-dt * 45));
+    let turn = num(p.face) - f.face; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    f.face += jump ? turn : turn * (1 - Math.exp(-dt * 14));
+    if (jump) { f.vx = f.vz = 0; f.ready = f.motion.fresh = true; } else if (dt > 0) {
+      const q = 1 - Math.exp(-dt * 12); f.vx += ((f.x - ox) / dt - f.vx) * q; f.vz += ((f.z - oz) / dt - f.vz) * q;
+    }
+  }
+
+  // The eyes follow the ball b.
+  function watch(f, b) {
+    const bx = num(b.x) - f.x, bz = num(b.z) - f.z, far = Math.hypot(bx, bz), look = Math.atan2(bx, bz) - f.face;
+    ctx.look = Math.atan2(Math.sin(look), Math.cos(look)); ctx.lookUp = Math.atan2(num(b.y, 1) - f.y - 1.6, Math.max(0.5, far));
+    ctx.sees = smooth(0.4, 1, far);
+  }
+
+  function pose(f, p, i, dt) {
+    ctx.vx = f.vx; ctx.vz = f.vz; ctx.face = f.face;
+    animate(f, f.motion, p, ctx, dt);
+    f.mesh.position.set(f.x, f.y, f.z); f.mesh.rotation.y = f.face;
+    f.mesh.updateMatrixWorld(true);
+    shadows.set(i, f.x, f.z, f.y);
   }
 
   function isOpen(state, id) {
@@ -204,7 +244,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   // Changes the clothes of all players whose team or look changed.
   function dress() {
     const next = makeKits(), key = JSON.stringify(next);
-    if (key !== shirtKey) { material.map.dispose(); material.map = makeShirtTexture(next); shirtKey = key; }
+    if (key !== shirtKey) { material.map.dispose(); material.map = makeShirtTexture(next.slice(0, FIRST + 1)); shirtKey = key; }
     figures.forEach((f, i) => {
       const k = shapeKey(next[i], lookOf(i));
       if (k === f.key) return;
@@ -279,7 +319,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
       if (!aerial) { const lx = Math.round(rig.focus.x / 2) * 2; sun.target.position.set(lx, 0, 0); sun.position.set(lx - 9, 17, -9); }
       renderer.info.reset();
       if (quality === 'high' && !aerial) {
-        for (const f of figures) if (f.shown && !f.sitting && mirror.sees(rig.cam, f.x, f.z)) f.mesh.layers.enable(MIRROR); else f.mesh.layers.disable(MIRROR);
+        for (const f of figures) if (f.shown && !f.sitting && !f.official && mirror.sees(rig.cam, f.x, f.z)) f.mesh.layers.enable(MIRROR); else f.mesh.layers.disable(MIRROR);
         mirror.render(scene, rig.cam);
       }
       if (quality !== 'low' && post.able) post.render(scene, rig.cam, size.x, size.y); else renderer.render(scene, rig.cam);
@@ -288,6 +328,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     event(ev) {
       if (!ev) return;
       show.event(ev);
+      referees.event(ev, last && last !== fallback && last !== editorView ? last : null);
       const b = (last && last.ball) || lastBall, shirt = T[ev.team === AWAY ? 1 : 0].colors.shirt, few = quality === 'low';
       switch (ev.type) {
         case 'shot': ball.tint(shirt); if (ev.team !== AWAY) rig.kick(0.024); break; // no zoom while the child has to swipe for a save
@@ -353,7 +394,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
       const next = m === 'menu' || m === 'team' || m === 'intro' || m === 'replay' ? m : 'match';
       if ((next === 'replay') !== (mode === 'replay')) { // a cut: nobody glides from the old place to the new one
         for (const f of figures) { f.ready = false; f.motion = newMotion(); }
-        ballStarted = false;
+        ballStarted = false; referees.reset();
       }
       mode = next; rig.setMode(mode);
       trophy.set(0); // the cup belongs to the end card only

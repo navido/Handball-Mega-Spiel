@@ -14,7 +14,7 @@
     "esbuild": "^0.25.0",
     "three": "0.128.0"
   },
-  "version": "4.3.0",
+  "version": "4.4.0",
   "license": "MIT",
   "description": "A 3D handball game for children, made as a hobby project"
 }

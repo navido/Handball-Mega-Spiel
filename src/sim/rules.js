@@ -150,7 +150,7 @@ export function updateGoal(m) {
 export function endHalf(m) {
   const s = m.state;
   Object.assign(m, { windup: null, tackle: null, queued: null, flight: null, restart: null });
-  s.clock = 0; s.shot = null; s.seven = null; s.slowmo = 1;
+  s.clock = 0; s.shot = null; s.seven = null; s.slowmo = 1; s.passive = false;
   m.emit('whistle');
   if (s.half === 1) {
     m.setPhase('halftime');
@@ -337,7 +337,7 @@ export function updateSeven(m, dt) {
   }
   m.readyT += dt;
   const auto = v.team === AWAY ? m.sevenWait : TIME.sevenAuto;
-  if (m.readyT > auto) startShot(m, shooter, m.rng.sign() * m.rng.range(0.5, 1), m.rng.next());
+  if (m.readyT > auto) startShot(m, shooter, m.rng.sign() * m.rng.range(0.5, 1), m.rng.next(), v.team === HOME); // the child did not throw: weak
 }
 
 // A defender next to the shooter sometimes fouls at the last moment.

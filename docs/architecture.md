@@ -48,7 +48,7 @@ Progress is `{ stars: { id: 1..3 }, losses: { id: n } }`. `main.js` stores it on
 
 Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands give the same match.
 
-    createMatch({ seed, difficulty: 'easy'|'normal'|'hard', teams: [home, away], halfSeconds: 90, level: 0..1, style, help: bool }) -> match
+    createMatch({ seed, difficulty: 'easy'|'normal'|'hard', teams: [home, away], halfSeconds: 60, level: 0..1, style, help: bool }) -> match
                            // level, style and help shape the opponent, see tune() in tuning.js
     match.state            // read-only for others, same object every step
     match.step(dt)         // main calls it with STEP (1/60); main already applied state.slowmo
@@ -62,6 +62,7 @@ Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands
     half: 1|2, clock       // clock = seconds left in this half, runs only in 'play' and 'seven'
     score: [n, n], possession: 0|1
     slowmo                 // 1 = normal, smaller while an opponent shot flies, and for a short time while the child aims
+    passive                // true = passive play: the attack takes too long. The referees raise an arm
     controlled             // id of the ball carrier (attack) or the active defender (defence), or null.
                            // The active defender steps out to the ball, or follows the thumb of the child
     players[14]            // index = id. 0-6 HOME, 7-13 AWAY, each in ROLES order (0 and 7 = GK)
@@ -104,12 +105,16 @@ Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands
     'whistle', 'kickoff', 'pass', 'catch', 'intercept' , 'steal', 'shot', 'save', 'post', 'miss', 'block',
     'goal' {team, player, score}, 'foul' {team, player}, 'suspension' {team, player}, 'seven' {team},
     'stop' {team, player} = a tackle without a steal or a foul: the attacker has to stop for a moment,
+    'passive' {team} = the warning for passive play, once per attack,
     'halftime', 'end' {score}, 'bounce' {player? = dribble}
 
 When a goal makes the score 7:6 or 6:7 (`isSixSeven` in `src/shared/constants.js`), the scorer gets the anim 'sixseven' for `TIME.sixSeven`.
 The phase 'goal' is longer by that time. The scorer looks to -x, the others step aside, and the view moves the camera in front of the scorer.
 
 Fouls, seven-metre throws and the end of a half also send 'whistle'.
+
+Passive play: after `TIME.passiveWarn` seconds of an attack `state.passive` is true until the shot or the end of the attack. After `TIME.passive` seconds HOME shoots alone.
+A shot that the child did not ask for, also a seven-metre throw, is weak (`WEAK` in `tuning.js`): the keeper nearly always holds it.
 
 ## Goal replay: `src/shared/replay.js`
 
@@ -162,6 +167,7 @@ Pure JavaScript. The match waits during a replay and goes on where it was.
 
 The other files: `index.js` is the view itself, `figure.js` and `anim.js` build and move the players, `bench.js` says who sits, `camera.js` moves the camera,
 `anim-move.js` holds steps, lean, braking and landing, `anim-throw.js` the throws, `anim-mood.js` celebrations, bench and idle, `anim-style.js` the style of every player, `anim-pose.js` the joint limits,
+`referee.js` says where the referees run, what they show and what they wear, without three.js,
 `impact.js` holds the numbers of a hit (stop, zoom, net, trail, sparks) without three.js, `trophy.js` the cup of the end screen,
 `polish.js` is the material of the players, `light.js` the light of the hall, of the players and of the stands, `noise.js` the noise picture for fabric and hair, `boards.js` says where the boards stand,
 `effects.js` holds the ball, the shadows and the confetti, `markers.js` the marks on the court, `joke.js` the joke on the boards, `geo.js` the tools for geometry.
@@ -195,6 +201,17 @@ The other files: `index.js` is the view itself, `figure.js` and `anim.js` build 
 
     streetFan(i, t, roof, out) -> { x, y, z, face, size }     // outside. roof = true: around the stadium, otherwise along the path to the entrance
     standFan(i, t, heightAt, out) -> { x, y, z, face, size, walk } // inside: behind the boards, and up and down the stairs
+
+### Referees: `src/view/referee.js`
+
+The two referees belong to the picture only. The sim does not know them, so they never touch the ball and nobody can tap them.
+
+- They are the figures 14 and 15. Each one keeps one half: in the half of the attack a referee stands beside the goal, the other one follows the play at the opposite side line.
+- They make room for players along the side line, and they never stand in front of the camera at 7:6.
+- Signals come from the events: foul = arm in the direction of the attack, seven = arm to the mark, goal, suspension and end of a half = arm up with a whistle. `state.passive` = arm up without a whistle.
+- `refereeShirt(teams)` picks a colour that nobody on the court wears.
+- They have only the soft shadow and no reflection on the floor. This keeps a frame inside the budget.
+- The menu and the team editor show no referees. After a cut (replay, new match) they stand at the right place at once.
 
 ### Players and the finished picture
 
