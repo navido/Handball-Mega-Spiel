@@ -497,3 +497,27 @@ test('the finished picture changes the hall but not the players', async ({ page 
   expect(change.player).toBeLessThan(2.5); // only the fine noise
   expect(change.hall).toBeGreaterThan(6);
 });
+
+test('a frame stays inside the budget and a slow device gets no gloss, also in the next hall', async ({ page }) => {
+  await open(page, '?seed=5', '&intro=0');
+  await start(page);
+  await until(page, attack);
+  const r = await page.evaluate(() => {
+    const { view, state } = __game, look = () => { view.render(state, 0.05); return view.stats(); };
+    const high = look();
+    view.setHall('france'); const heavy = look(); view.setHall('germany'); // France has the most triangles
+    view.setQuality('low'); const low = look();
+    view.setHall('norway'); const next = look();
+    view.setQuality('high'); const again = look();
+    return { high, heavy, low, next, again };
+  });
+  for (const { calls, triangles } of [r.high, r.heavy]) {
+    expect(calls).toBeLessThanOrEqual(110);
+    expect(triangles).toBeLessThanOrEqual(250000);
+  }
+  expect(r.high.polished).toBeGreaterThan(10);
+  expect(r.low.polished).toBe(0);
+  expect(r.next.polished).toBe(0);
+  expect(r.low.calls).toBeLessThan(r.high.calls);
+  expect(r.again.polished).toBe(r.high.polished);
+});

@@ -11,7 +11,9 @@ import { buildHall } from './hall.js';
 import { HALLS } from './halls.js';
 import { createRig } from './camera.js';
 import { INTRO } from '../shared/intro.js';
-import { plain, time } from './paint.js';
+import { lightOf } from './light.js';
+import { time } from './paint.js';
+import { figureLight, lightFigures, polishFigure, setPolish } from './polish.js';
 import { MIRROR, createMirror, createPost } from './post.js';
 import { createMarkers } from './markers.js';
 import { BALL_SIZE, createBall, createConfetti, createShadows } from './effects.js';
@@ -60,8 +62,8 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#2f3f60').convertSRGBToLinear();
   const fill = new THREE.HemisphereLight('#ffffff', '#c79f7a', 0.78); scene.add(fill);
-  const sun = new THREE.DirectionalLight('#fff4dd', 0.62);
-  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.002; sun.shadow.normalBias = 0.02;
+  const sun = new THREE.DirectionalLight('#fff4dd', 0.71);
+  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.002; sun.shadow.normalBias = 0.02; sun.shadow.radius = 1.4;
   Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 2, far: 50 });
   scene.add(sun, sun.target);
 
@@ -77,12 +79,12 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   const shapeKey = (kit, look) => JSON.stringify([look, kit.shirt, kit.accent, kit.shorts, kit.socks]);
   const kits = makeKits();
   let shirtKey = JSON.stringify(kits);
-  const material = plain(new THREE.MeshLambertMaterial({ vertexColors: true, map: makeShirtTexture(kits), skinning: true }));
+  const material = polishFigure(new THREE.MeshLambertMaterial({ vertexColors: true, map: makeShirtTexture(kits), skinning: true }));
   const stoolGeometry = new Builder().box(0.42, 0.34, 0.38, { color: '#d9a066', at: [0, 0.17, -0.06] }).build(), stoolMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
   const figures = kits.map((kit, i) => {
     const f = makeFigure(lookOf(i), kit, material);
     const stool = new THREE.Mesh(stoolGeometry, stoolMaterial); stool.visible = false; f.mesh.add(stool);
-    f.mesh.layers.enable(MIRROR); scene.add(f.mesh);
+    scene.add(f.mesh);
     return { ...f, key: shapeKey(kit, lookOf(i)), stool, motion: newMotion(), x: 0, y: 0, z: 0, face: 0, vx: 0, vz: 0, ready: false, shown: false, sitting: false };
   });
   const shadows = createShadows(scene, 14), ball = createBall(scene), markers = createMarkers(scene), confetti = createConfetti(scene);
@@ -114,6 +116,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
         const q = 1 - Math.exp(-dt * 12); f.vx += ((f.x - ox) / dt - f.vx) * q; f.vz += ((f.z - oz) / dt - f.vz) * q;
       }
       f.sitting = f.stool.visible = sitting;
+      f.mesh.castShadow = !sitting; // the soft shadow is enough on the bench
       ctx.sitting = sitting; ctx.keeper = i % 7 === 0;
       ctx.hasBall = !!state.ball && state.ball.owner === i;
       ctx.defending = state.phase !== 'menu' && state.phase !== 'halftime' && state.phase !== 'end' && state.possession !== p.team;
@@ -168,7 +171,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
       const n = makeFigure(lookOf(i), next[i], material);
       f.mesh.remove(f.stool); scene.remove(f.mesh); f.mesh.geometry.dispose(); f.mesh.skeleton.dispose();
       Object.assign(f, n, { key: k });
-      f.mesh.add(f.stool); f.mesh.layers.enable(MIRROR); scene.add(f.mesh);
+      f.mesh.add(f.stool); scene.add(f.mesh);
     });
   }
 
@@ -182,7 +185,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   }
 
   // During the TV flight outside: the sun of the country with one large shadow picture.
-  // In the match, menu and editor: the same neutral light in every country, from above, and it follows the play.
+  // In the match, menu and editor: the same neutral light in every country, and it follows the play. The players have their own light, see polish.js.
   const glow = { sun: new THREE.Color(), sky: new THREE.Color(), earth: new THREE.Color(), power: 1, fill: 1 };
   function setLight(aerial, dt) {
     const key = `${hallId} ${aerial}`, m = hall.mood, s = hall.flip ? -1 : 1, c = sun.shadow.camera;
@@ -190,26 +193,26 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     if (key !== lit) {
       if (!(hall.open && !aerial && lit === `${hallId} true`)) k = 1; // soft only when the camera dives into an open stadium
       lit = key;
-      glow.sun.set(aerial ? m.light : '#fff4dd'); glow.power = aerial ? m.power : 0.62;
+      glow.sun.set(aerial ? m.light : '#fff4dd'); glow.power = aerial ? m.power : 0.71;
       glow.sky.set(aerial ? m.sky : '#ffffff'); glow.earth.set(aerial ? m.earth : '#c79f7a'); glow.fill = aerial ? m.fill : 0.78;
       const r = aerial ? 105 : 15; Object.assign(c, { left: -r, right: r, top: r, bottom: -r, near: 2, far: aerial ? 420 : 50 }); c.updateProjectionMatrix();
       sun.shadow.normalBias = aerial ? 0.25 : 0.02;
       sun.shadow.mapSize.setScalar(aerial ? 2048 : 1024); sun.shadow.map?.dispose(); sun.shadow.map = null;
       if (aerial) { sun.position.set(m.sun[0], m.sun[1], m.sun[2] * s).normalize().multiplyScalar(200); sun.target.position.set(0, 0, 0); }
       renderer.shadowMap.autoUpdate = !aerial; renderer.shadowMap.needsUpdate = true;
-      post.mood(m, aerial, hall.open);
+      post.mood(m, aerial, hall.open); lightFigures(lightOf(HALLS[hallId]));
     }
     sun.color.lerp(glow.sun, k); fill.color.lerp(glow.sky, k); fill.groundColor.lerp(glow.earth, k);
     sun.intensity += (glow.power - sun.intensity) * k; fill.intensity += (glow.fill - fill.intensity) * k;
-    post.blend(k);
+    figureLight.uOwn.value += ((aerial ? 0 : 1) - figureLight.uOwn.value) * k; post.blend(k);
   }
 
   function applyQuality() {
     const high = quality !== 'low';
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, { high: 2, medium: 1.5, low: 1.25 }[quality]));
     lit = ''; mirror.uniforms.uGloss.value = quality === 'high' ? 1 : 0; if (quality === 'low') post.free();
-    renderer.shadowMap.enabled = high; sun.castShadow = high; shadows.strength(high ? 0.3 : 0.55);
-    scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+    renderer.shadowMap.enabled = high; sun.castShadow = high; shadows.strength(high ? 0.4 : 0.6);
+    scene.traverse((o) => { if (o.material) { setPolish(o.material, high); o.material.needsUpdate = true; } });
     if (W) view.resize(W, H);
   }
 
@@ -227,9 +230,12 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
       setLight(aerial, dt);
       hall.update(dt, s.phase === 'goal' || s.phase === 'end' ? 0.8 : mode !== 'match' ? 0.3 : s.shot || s.phase === 'seven' ? 0.35 : 0.08, rig.cam.position.y, aerial);
       confetti.update(dt);
-      if (!aerial) { const lx = Math.round(rig.focus.x / 2) * 2; sun.target.position.set(lx, 0, 0); sun.position.set(lx - 7, 22, -6); }
+      if (!aerial) { const lx = Math.round(rig.focus.x / 2) * 2; sun.target.position.set(lx, 0, 0); sun.position.set(lx - 9, 17, -9); }
       renderer.info.reset();
-      if (quality === 'high' && !aerial) mirror.render(scene, rig.cam);
+      if (quality === 'high' && !aerial) {
+        for (const f of figures) if (f.shown && !f.sitting && mirror.sees(rig.cam, f.x, f.z)) f.mesh.layers.enable(MIRROR); else f.mesh.layers.disable(MIRROR);
+        mirror.render(scene, rig.cam);
+      }
       if (quality !== 'low' && post.able) post.render(scene, rig.cam, size.x, size.y); else renderer.render(scene, rig.cam);
     },
 
@@ -292,7 +298,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     setHall(id) { if (id !== hallId && HALLS[id]) { hallId = id; hall.dispose(); hall = buildHall(scene, T, HALLS[id], id, mirror.uniforms); rig.setPlace(hall); } },
     setTeams(list) { T = readTeams(list); dress(); hall.setTeams(T); },
     setQuality(q) { const n = q === 'low' || q === 'medium' ? q : 'high'; if (n !== quality) { quality = n; applyQuality(); } },
-    stats() { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, joke: hall.joking() }; },
+    stats() { return { polished: figures.filter((f) => f.mesh.material.defines.POLISH !== undefined).length, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, joke: hall.joking() }; },
   };
   applyQuality();
   view.resize(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight);

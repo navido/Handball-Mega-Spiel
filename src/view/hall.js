@@ -5,6 +5,7 @@ import { Builder, canvasTexture, linear, num } from './geo.js';
 import { inkOn } from '../shared/color.js';
 import { drawCrest } from '../shared/crest.js';
 import { t } from '../shared/i18n.js';
+import { BOARDS, SIGNS } from './boards.js';
 import { createJoke } from './joke.js';
 import { buildRoom } from './room.js';
 import { buildOutside } from './outside.js';
@@ -149,9 +150,7 @@ function buildStands(scene, teams, look, kind) {
     pos.push(a[0], 0.05, a[1], e[0], 0.05, e[1], e[0], 1, e[1], a[0], 1, a[1]);
     uv.push(off, 0, off + rep, 0, off + rep, 1, off, 1); idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
   };
-  quad([L + 4.2, -W - 4.6], [L + 4.2, W + 4.6], 1.25, 0.375);
-  quad([-22, -W - 4.6], [L + 4.2, -W - 4.6], 2, 0);
-  quad([L + 4.2, W + 4.6], [-22, W + 4.6], 2, 0);
+  for (const { from, to, first, count } of BOARDS) quad(from, to, count / SIGNS, first / SIGNS);
   const bg = new THREE.BufferGeometry();
   bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   bg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); bg.setIndex(idx);

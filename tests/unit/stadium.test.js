@@ -9,8 +9,9 @@ import { AISLES, standFan, streetFan } from '../../src/view/fans.js';
 import { Builder } from '../../src/view/geo.js';
 import { HALLS } from '../../src/view/halls.js';
 import { MOODS } from '../../src/view/moods.js';
-import { glossy, ground, painted, plain } from '../../src/view/paint.js';
+import { glossy, ground, mark, painted } from '../../src/view/paint.js';
 import { PLACES } from '../../src/view/places.js';
+import { polishFigure } from '../../src/view/polish.js';
 import { loft } from '../../src/view/shapes.js';
 import { STAND_OF, buildSeats } from '../../src/view/stands.js';
 
@@ -84,10 +85,10 @@ test('only the material of the players carries the mark for post.js', () => {
     paint(new THREE.MeshLambertMaterial()).onBeforeCompile(s);
     return s;
   };
-  const s = compile(plain);
-  assert.equal(s.uniforms.uMark, plain.mark);
+  const s = compile(polishFigure);
+  assert.equal(s.uniforms.uMark, mark);
   assert.match(s.fragmentShader, /gl_FragColor\.a = 1\. - uMark;\s*}\s*$/); // the last word in the shader
-  assert.equal(plain.mark.value, 0); // without post.js the players are opaque
+  assert.equal(mark.value, 0); // without post.js the players are opaque
   for (const paint of [glossy, ground, painted]) assert.doesNotMatch(compile(paint).fragmentShader, /uMark/);
 });
 

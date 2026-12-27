@@ -1,6 +1,6 @@
 // Ball with shadow and trail, soft shadows under the players, confetti.
 import * as THREE from 'three';
-import { Builder, canvasTexture, linear, num } from './geo.js';
+import { canvasTexture, linear, num } from './geo.js';
 import { glossy } from './paint.js';
 import { MIRROR } from './post.js';
 
@@ -8,6 +8,13 @@ export const BALL_SIZE = 0.155; // larger than the real 0.1, so it is easy to se
 const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), AX = new THREE.Vector3();
 const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 const TRAIL = 12;
+
+// Round soft shadow. core = part of the radius that is fully dark.
+const blob = (core) => canvasTexture(64, 64, (g) => {
+  const r = g.createRadialGradient(32, 32, 32 * core * 0.4, 32, 32, 32);
+  r.addColorStop(0, 'rgba(12,16,40,1)'); r.addColorStop(core, 'rgba(12,16,40,.75)'); r.addColorStop(1, 'rgba(12,16,40,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+});
 
 export function createBall(scene) {
   const tex = canvasTexture(128, 64, (g) => {
@@ -19,7 +26,8 @@ export function createBall(scene) {
   const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_SIZE, 16, 11), glossy(new THREE.MeshLambertMaterial({ map: tex, emissive: '#241c04' })));
   ball.layers.enable(MIRROR); ball.castShadow = true; ball.frustumCulled = false; scene.add(ball);
   const mat = (color, opacity) => new THREE.MeshBasicMaterial({ color: linear(color), transparent: true, opacity, depthWrite: false });
-  const spot = new THREE.Mesh(new THREE.CircleGeometry(1, 20), mat('#0c1430', 0.55)), edge = new THREE.Mesh(new THREE.RingGeometry(0.98, 1.2, 24), mat('#ffffff', 0.85));
+  const soft = mat('#ffffff', 0.55); soft.map = blob(0.35);
+  const spot = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 3.1), soft), edge = new THREE.Mesh(new THREE.RingGeometry(0.98, 1.2, 24), mat('#ffffff', 0.85));
   for (const m of [spot, edge]) { m.quaternion.copy(FLAT); m.position.y = 0.025; m.renderOrder = 4; m.frustumCulled = false; scene.add(m); }
   const trail = new THREE.InstancedMesh(new THREE.SphereGeometry(BALL_SIZE, 8, 6), mat('#fff3a8', 0.4), TRAIL);
   trail.frustumCulled = false; trail.renderOrder = 5; trail.visible = false; trail.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(trail);
@@ -34,7 +42,7 @@ export function createBall(scene) {
       if (v > 0.3) { AX.set(vz / v, 0, -vx / v); spin.setFromAxisAngle(AX, Math.min(v * dt / 0.3, 0.6)); ball.quaternion.premultiply(spin); }
       const h = Math.max(0, pos.y - BALL_SIZE), s = BALL_SIZE * (1 + Math.min(h, 3) * 0.28);
       spot.position.x = edge.position.x = pos.x; spot.position.z = edge.position.z = pos.z;
-      spot.scale.setScalar(s); edge.scale.setScalar(s); spot.material.opacity = 0.6 - Math.min(h, 3) * 0.1;
+      spot.scale.setScalar(s); edge.scale.setScalar(s); spot.material.opacity = 0.75 - Math.min(h, 3) * 0.1;
       edge.visible = mode !== 'held';
       // trail: stored about every 1/60 s
       heat = mode === 'shot' ? 1 : mode === 'pass' ? Math.max(0.45, heat - dt * 5) : Math.max(0, heat - dt * 6);
@@ -53,12 +61,7 @@ export function createBall(scene) {
 }
 
 export function createShadows(scene, count) {
-  const tex = canvasTexture(64, 64, (g) => {
-    const r = g.createRadialGradient(32, 32, 4, 32, 32, 32);
-    r.addColorStop(0, 'rgba(12,16,40,1)'); r.addColorStop(0.55, 'rgba(12,16,40,.7)'); r.addColorStop(1, 'rgba(12,16,40,0)');
-    g.fillStyle = r; g.fillRect(0, 0, 64, 64);
-  });
-  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.15, 1.15), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.5, depthWrite: false }), count);
+  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.15, 1.15), new THREE.MeshBasicMaterial({ map: blob(0.5), transparent: true, opacity: 0.5, depthWrite: false }), count);
   m.frustumCulled = false; m.renderOrder = 1; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m);
   return {
     set(i, x, z, y) { const s = 1 / (1 + Math.max(0, y) * 0.5); M.compose(P.set(x, 0.012, z), FLAT, S.set(s, s, s)); m.setMatrixAt(i, M); },

@@ -2,7 +2,7 @@
 // Without WebGL 2 it is off and the scene is drawn directly.
 import * as THREE from 'three';
 import { linear } from './geo.js';
-import { NOISE, plain, time } from './paint.js';
+import { NOISE, mark, time } from './paint.js';
 
 const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 
@@ -33,7 +33,7 @@ export function createPost(renderer) {
       float ink = smoothstep(.02, .075, (abs(l + r - 2. * c) + abs(t + b - 2. * c)) / max(c, .0006));
       vec2 off = max(abs(at.xz) - vec2(20.5, 11.5), 0.); float out1 = length(off); // metres outside the court
       ink *= mix(mix(.85 * mix(1., .22, smoothstep(13., 32., z)), .12, smoothstep(1., 9., out1)), .72 * smoothstep(420., 90., z), aerial);
-      vec4 raw = texture2D(map, vUv); float keep = 1. - raw.a; // players carry a mark in the alpha channel (paint.js): no ink around them, no blur, no mist, no other colours
+      vec4 raw = texture2D(map, vUv); float keep = 1. - raw.a; // players carry a mark in the alpha channel (polish.js): no ink around them, no blur, no mist, no other colours
       vec2 e2 = e * 1.6; ink *= min(raw.a, min(min(texture2D(map, vUv + vec2(e2.x, 0.)).a, texture2D(map, vUv - vec2(e2.x, 0.)).a), min(texture2D(map, vUv + vec2(0., e2.y)).a, texture2D(map, vUv - vec2(0., e2.y)).a)));
       // sharp in the middle, soft around it, like a lens close to a small model
       float lens = mix(smoothstep(4., 16., out1) * .4, smoothstep(.2, .52, abs(vUv.y - .47)) * .8 + smoothstep(170., 520., z) * .5, aerial);
@@ -93,7 +93,7 @@ export function createPost(renderer) {
     blend(k) { for (const n of ['density', 'haze', 'aerial']) mix.uniforms[n].value += (goal[n] - mix.uniforms[n].value) * k; },
     render(world, camera, w, h) {
       size(w, h);
-      plain.mark.value = 1; renderer.setRenderTarget(full); renderer.render(world, camera); plain.mark.value = 0; renderer.setRenderTarget(null);
+      mark.value = 1; renderer.setRenderTarget(full); renderer.render(world, camera); mark.value = 0; renderer.setRenderTarget(null);
       spread(soft, 0, 2); spread(bright, 0.8, 3);
       const m = mix.uniforms, e = camera.matrixWorld.elements, t = Math.tan(camera.fov * Math.PI / 360);
       m.map.value = full.texture; m.depth.value = full.depthTexture; m.soft.value = soft[0].texture; m.bright.value = bright[0].texture; m.px.value.set(1 / w, 1 / h).multiplyScalar(Math.max(1, h / 500));
@@ -111,8 +111,11 @@ export function createMirror(renderer) {
   const target = new THREE.WebGLRenderTarget(422, 195, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, encoding: THREE.sRGBEncoding });
   const cam = new THREE.PerspectiveCamera(); cam.layers.set(MIRROR); cam.rotation.order = 'YXZ';
   const uniforms = { uMirror: { value: target.texture }, uScreen: { value: new THREE.Vector2(1, 1) }, uGloss: { value: 0 } };
+  const P = new THREE.Vector3();
   return {
     uniforms,
+    // Is a player at x, z in the picture? The others need no second drawing.
+    sees(main, x, z) { P.set(x, 0, z).project(main); return P.z < 1 && Math.abs(P.x) < 1.15 && Math.abs(P.y) < 1.3; },
     resize(w, h) { uniforms.uScreen.value.set(w, h); target.setSize(Math.max(2, Math.round(w / 2)), Math.max(2, Math.round(h / 2))); },
     render(scene, eye) {
       cam.fov = eye.fov; cam.aspect = eye.aspect; cam.near = eye.near; cam.far = eye.far; cam.updateProjectionMatrix();

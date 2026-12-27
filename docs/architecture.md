@@ -125,7 +125,8 @@ Fouls, seven-metre throws and the end of a half also send 'whistle'.
     view.setTeams(teams)                 // new clothes, looks, boards and crowd without a restart
     view.intro() -> { t, open, done }    // seconds of the flight, open air or not, flight is over
     view.setQuality('low' | 'medium' | 'high') // medium: no reflections on the floor. low: also no finished picture (post.js)
-    view.stats() -> { calls, triangles, joke }  // joke = the boards show the "six seven" joke now
+    view.stats() -> { calls, triangles, polished, joke }  // joke = the boards show the "six seven" joke now
+                                         // polished = number of players with gloss, 0 in 'low'
 
 ### Stadiums
 
@@ -141,11 +142,13 @@ Fouls, seven-metre throws and the end of a half also send 'whistle'.
 | `paint.js`, `weather.js`, `post.js` | shaders: painted materials and sky, particles and light beams, finished picture (ink lines, mist, blur, glow), reflections on the floor |
 
 The other files: `index.js` is the view itself, `figure.js` and `anim.js` build and move the players, `bench.js` says who sits, `camera.js` moves the camera,
+`polish.js` is the material of the players, `light.js` their light, `noise.js` the noise picture for fabric and hair, `boards.js` says where the boards stand,
 `effects.js` holds the ball, the shadows and the confetti, `markers.js` the marks on the court, `joke.js` the joke on the boards, `geo.js` the tools for geometry.
 
 - The ground and the floor of the court have no depth. They are drawn first, in the order sky -20, ground -15, shadows -14, floor -10. `post.js` works out their distance from the height 0.
 - Objects on the layer `MIRROR` are reflected by the floor.
 - `main.js` lowers the quality in two steps when the device is too slow.
+- Budget for one frame in a match: at most 110 draw calls and 250,000 triangles in 'high'. A test checks it.
 
 ### Stands: `src/view/stands.js`
 
@@ -168,11 +171,15 @@ The other files: `index.js` is the view itself, `figure.js` and `anim.js` build 
 
 ### Players and the finished picture
 
-- Players keep a plain look: no light edges, no glossy spots, no ink lines, no mist, no blur and no change of colours. A child must see them clearly in every country.
-- Their material is `plain()` in `paint.js`. It writes a mark into the alpha channel: 0 for players, 1 for everything else. `post.js` keeps the marked pixels as they are.
-- `plain.mark` is 1 only while `post.js` draws the scene. Without `post.js` (quality 'low' or no WebGL 2) and in the reflections it is 0, so the players are opaque.
+- The style of the players does not depend on the style of the stadium: no ink lines, no mist, no blur and no change of colours. A child must see them clearly in every country.
+- Their material is `polishFigure()` in `polish.js`: fabric, strands of hair, highlights and a bright edge. `'low'` switches these off. The vertex attribute `gloss` says how shiny a part is.
+- They have their own light, `light` in `halls.js`, with pale colours so that shirts keep their colours. The hall and the crowd use the lights of the scene. A film curve only changes bright spots.
+- The material writes a mark into the alpha channel: 0 for players, 1 for everything else. `post.js` keeps the marked pixels as they are.
+- `mark` in `paint.js` is 1 only while `post.js` draws the scene. Without `post.js` (quality 'low' or no WebGL 2) and in the reflections it is 0, so the players are opaque.
+- `Builder.tint()` paints shade into the vertex colours of the figures: below the chin, under the arms. This costs nothing per frame.
+- The floor reflects only players who are in the picture and not on the bench.
 - In the TV flight outside, `post.js` changes the whole picture, players too.
-- The light on the court is the same in every country. Only the TV flight outside uses the sun of `moods.js`.
+- The light of the hall is the same in every country. Only the TV flight outside uses the sun of `moods.js`.
 - The ball and the goals use `glossy()`, buildings use `painted()`, the land uses `ground()`. They have no mark.
 
 ### TV intro
