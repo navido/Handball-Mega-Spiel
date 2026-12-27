@@ -9,7 +9,7 @@ const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(posit
 export function createPost(renderer) {
   const able = renderer.capabilities.isWebGL2;
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), scene = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; scene.add(quad);
-  let full = null, soft = [], bright = [], W = 0, H = 0;
+  let full = null, live = null, filming = false, soft = [], bright = [], W = 0, H = 0;
   const shader = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false });
   const u = (value) => ({ value });
   const small = shader('uniform sampler2D map; uniform vec2 px; uniform float cut; varying vec2 vUv; void main() { vec3 c = vec3(0.); for (int x = 0; x < 2; x++) for (int y = 0; y < 2; y++) c += texture2D(map, vUv + (vec2(x, y) - .5) * px).rgb * .25; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(cut > 0. ? c * smoothstep(cut, 1., l) : c, 1.); }', { map: u(null), px: u(new THREE.Vector2()), cut: u(0) });
@@ -64,7 +64,7 @@ export function createPost(renderer) {
   });
   const goal = { density: 0, haze: 0, aerial: 0 };
   const pass = (material, target) => { quad.material = material; renderer.setRenderTarget(target); renderer.render(scene, cam); };
-  const free = () => { for (const t of [full, ...soft, ...bright]) t?.dispose(); full?.depthTexture?.dispose(); full = null; };
+  const free = () => { for (const t of [full, ...soft, ...bright]) t?.dispose(); full?.depthTexture?.dispose(); live?.dispose(); full = live = null; };
   const rgb = (v, hex) => { const c = new THREE.Color(hex); v.set(c.r, c.g, c.b); }; // this pass works with screen colours
 
   function size(w, h) {
@@ -94,6 +94,10 @@ export function createPost(renderer) {
     render(world, camera, w, h) {
       size(w, h);
       mark.value = 1; renderer.setRenderTarget(full); renderer.render(world, camera); mark.value = 0; renderer.setRenderTarget(null);
+      if (filming) { // a small copy for the video walls
+        live = live || new THREE.WebGLRenderTarget(480, 222, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, encoding: THREE.sRGBEncoding, depthBuffer: false });
+        small.uniforms.map.value = full.texture; small.uniforms.cut.value = 0; small.uniforms.px.value.set(1 / 480, 1 / 222); pass(small, live);
+      }
       spread(soft, 0, 2); spread(bright, 0.8, 3);
       const m = mix.uniforms, e = camera.matrixWorld.elements, t = Math.tan(camera.fov * Math.PI / 360);
       m.map.value = full.texture; m.depth.value = full.depthTexture; m.soft.value = soft[0].texture; m.bright.value = bright[0].texture; m.px.value.set(1 / w, 1 / h).multiplyScalar(Math.max(1, h / 500));
@@ -102,6 +106,8 @@ export function createPost(renderer) {
       pass(mix, null);
     },
     free,
+    film(on) { filming = on; if (!on) { live?.dispose(); live = null; } }, // only a hall with video walls needs it
+    picture: () => live?.texture || null, // the last picture, small, for the video walls
   };
 }
 

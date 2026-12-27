@@ -21,3 +21,22 @@ export const HALL_LIGHT = {
   france: { sun: '#ffecdc', power: 0.73, sky: '#f6f0ff', ground: '#bb9a98', fill: 0.78, house: 0.68 },
   denmark: { sun: '#ffe8c8', power: 0.76, sky: '#f8f8fa', ground: '#c79c74', fill: 0.77, house: 0.7 },
 };
+
+// The floor of the court has the mood of the country, in the TV flight and in the match. The players keep their own light, see polish.js.
+// tint, edge = colour of the light in the middle and at the edge. lamp = colour of the floodlight, streak = how strongly the lamps shine on the varnish.
+// flood = floodlight on the court during the flight: strong at night, weak in the sun.
+export const FLOOR_LIGHT = {
+  germany: { tint: '#f6e6d2', edge: '#92a8e0', lamp: '#ffd894', streak: 0.6, flood: 0.3 },
+  australia: { tint: '#f6d6b2', edge: '#d88878', lamp: '#ffbe62', streak: 0.65, flood: 0.16 },
+  usa: { tint: '#f2d0c0', edge: '#8f7cd6', lamp: '#ffb652', streak: 0.95, flood: 0.42 },
+  japan: { tint: '#f6e0e0', edge: '#cc98cc', lamp: '#ffd09c', streak: 0.6, flood: 0.3 },
+  brazil: { tint: '#fae8cc', edge: '#7cc8b0', lamp: '#ffe88a', streak: 0.6, flood: 0.1 },
+  egypt: { tint: '#f6d8a8', edge: '#c47e80', lamp: '#ffb850', streak: 0.7, flood: 0.14 },
+  norway: { tint: '#dce4fa', edge: '#6c8ae0', lamp: '#bfe6ff', streak: 0.8, flood: 0.45 },
+  france: { tint: '#f4dcda', edge: '#9c86de', lamp: '#ffc888', streak: 0.75, flood: 0.3 },
+  denmark: { tint: '#f6e2c4', edge: '#c88c94', lamp: '#ffcf88', streak: 0.6, flood: 0.3 },
+};
+export const flood = { uFlood: { value: 0 } }; // floodlight at the moment, index.js moves it
+// Lamps that shine on the floor. Open stadium: the front masts (places.js) and the lights over the far stand. Others: lamps under the roof.
+export const MASTS = [[33, -29], [33, 29], [-24, -29], [-24, 29]], MAST_HIGH = 19;
+export const lampsOf = (open) => (open ? [...MASTS.slice(0, 2).map(([x, z]) => [x, MAST_HIGH + 1.5, z]), [36, 14, -8], [36, 14, 8]] : [[13, 12.4, -9], [13, 12.4, 9], [29, 12.4, -9], [29, 12.4, 9]]);

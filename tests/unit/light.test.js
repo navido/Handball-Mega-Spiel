@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { COUNTRIES } from '../../src/shared/world.js';
 import { INTRO } from '../../src/shared/intro.js';
-import { DARKEST, HALL_LIGHT, house, stage } from '../../src/view/light.js';
+import { DARKEST, FLOOR_LIGHT, HALL_LIGHT, house, lampsOf, stage } from '../../src/view/light.js';
+import { WALL, scorer, wallCorners } from '../../src/view/wall.js';
 import { dimmed, housed, painted, walled } from '../../src/view/paint.js';
 import { FLASH, createFlashes, createShow, dimOf, lampColor, showLevel, sweepLevel } from '../../src/view/show.js';
 
@@ -86,4 +87,28 @@ test('stands, walls and lamps share the light of the hall, buildings outside do 
   for (const paint of [housed, walled]) { const s = compile(paint, 'lambert'); assert.equal(s.uniforms.uHouse, house.uHouse); assert.match(s.fragmentShader, /outgoingLight[^;]*uHouse/); }
   const lamp = compile(dimmed, 'basic'); assert.equal(lamp.uniforms.uDim, stage.uDim); assert.match(lamp.fragmentShader, /1\.00 \* uDim/);
   assert.doesNotMatch(compile(painted, 'lambert').fragmentShader, /uHouse/);
+});
+
+test('the floor of every country has its own light: bright in the middle, more colour at the edge', () => {
+  assert.deepEqual(Object.keys(FLOOR_LIGHT).sort(), COUNTRIES.map((c) => c.id).sort());
+  const lum = (hex) => [0.3, 0.59, 0.11].reduce((a, w, i) => a + w * parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255, 0), looks = new Set();
+  for (const [id, l] of Object.entries(FLOOR_LIGHT)) {
+    assert.ok(lum(l.tint) > 0.8, `${id}: the middle is too dark to see the game well`);
+    assert.ok(lum(l.edge) > 0.45 && lum(l.edge) < lum(l.tint) - 0.1, `${id}: edge`);
+    assert.ok(l.streak > 0 && l.streak <= 1 && l.flood > 0 && l.flood <= 0.5, id);
+    looks.add(l.edge + l.lamp);
+  }
+  assert.equal(looks.size, COUNTRIES.length);
+  for (const open of [true, false]) { const lamps = lampsOf(open); assert.equal(lamps.length, 4); for (const [, y] of lamps) assert.ok(y > 10); } // the shader has room for four
+});
+
+test('the video walls face the court and celebrate only real goals', () => {
+  assert.equal(scorer([3, 2], [4, 2]), 0); assert.equal(scorer([3, 2], [3, 3]), 1);
+  assert.equal(scorer([3, 2], [0, 0]), null); assert.equal(scorer([0, 0], [12, 10]), null); assert.equal(scorer(null, [1, 0]), null);
+  for (const side of [-1, 1]) {
+    const [a, b, , d] = wallCorners(side).map((p) => new THREE.Vector3(...p)), n = b.clone().sub(a).cross(d.clone().sub(a)).normalize();
+    const mid = a.clone().add(b).multiplyScalar(0.5); mid.y = 0;
+    assert.ok(n.dot(mid.clone().negate().normalize()) > 0.8, 'the front looks at the middle of the court');
+    assert.ok(Math.abs(a.distanceTo(b) - WALL.wide) < 1e-9 && a.x > 20 && Math.abs(a.z) > 10);
+  }
 });

@@ -6,6 +6,7 @@
 // build(p) gets one Builder per material:
 //   ground  painted in this order, always below everything      land, glow  scenery, lit and self-luminous
 //   shell, lamp  the building, hidden once the camera is inside     glass, air  see-through panes, clouds and northern lights
+import { MASTS, MAST_HIGH } from './light.js';
 import { CylinderGeometry } from 'three';
 import { beam, boat, cone, dice, disc, field, fir, house, loft, palm, post, quad, tree } from './shapes.js';
 
@@ -21,8 +22,8 @@ function bowl(p, wall, floor, h = 6, spread = 0) {
     loft(b, [[0, 38 + spread, 27 + spread, wall], [h, 38, 27, wall], [h, 37.2, 26.2, wall], [3.8, 37.2, 26.2, floor], [3.8, 30.6, 20.6]], { e: 8, seg: part === FRONT ? 40 : 32, ...part });
   }
 }
-function floodlights(p, h = 19) {
-  for (const [x, z] of [[33, -29], [33, 29], [-24, -29], [-24, 29]]) {
+function floodlights(p, h = MAST_HIGH) {
+  for (const [x, z] of MASTS) {
     const s = Math.sign(z), b = x > 0 ? p.land : p.shell, l = x > 0 ? p.glow : p.lamp;
     post(b, x, 0, z, 0.55, h, '#dfe6ee', 0.35);
     b.box(6, 3.6, 0.5, { color: '#5a6678', at: [x, h + 1, z], rot: [s * 0.35, 0, 0] });
