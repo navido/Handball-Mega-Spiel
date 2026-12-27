@@ -2,6 +2,7 @@
 import { HALF_SECONDS, STEP } from './shared/constants.js';
 import { cleanTeam, dressTeams } from './shared/team.js';
 import { cleanProgress, countryOf, isOpen, needsHelp, nextCountry, recordResult } from './shared/world.js';
+import { LESSONS, PRACTICE, PRACTICE_HALF, cleanSchool, createTasks, drillStars, lessonOf, recordLesson } from './shared/school.js';
 import { detectLanguage, setLanguage } from './shared/i18n.js';
 import { createPlayer, createRecorder } from './shared/replay.js';
 import { createMatch } from './sim/index.js';
@@ -13,6 +14,7 @@ import { createAudio } from './audio/index.js';
 const KEY = 'handball-mega-spiel-1';
 const TEAM_KEY = 'handball-mega-spiel-team-1';
 const WORLD_KEY = 'handball-mega-spiel-world-1';
+const SCHOOL_KEY = 'handball-mega-spiel-school-1';
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('game');
 
@@ -33,12 +35,19 @@ function loadProgress() {
 function saveProgress() {
   try { localStorage.setItem(WORLD_KEY, JSON.stringify(progress)); } catch { /* private mode: play without saving */ }
 }
+function loadSchool() {
+  try { return cleanSchool(JSON.parse(localStorage.getItem(SCHOOL_KEY))); } catch { return cleanSchool(null); }
+}
+function saveSchool() {
+  try { localStorage.setItem(SCHOOL_KEY, JSON.stringify(school)); } catch { /* private mode: play without saving */ }
+}
 function saveTeam() {
   try { localStorage.setItem(TEAM_KEY, JSON.stringify(myTeam)); } catch { /* private mode: play without saving */ }
 }
 
 let myTeam = loadTeam();
 let progress = loadProgress();
+let school = loadSchool();
 let country = nextCountry(progress); // where the next or current match takes place
 let teams = dressTeams(myTeam, countryOf(country).team);
 const settings = loadSettings();
@@ -47,19 +56,21 @@ const audio = createAudio();
 audio.setOn(settings.sound);
 const view = createView(canvas, { teams, hall: country });
 
-let mode = 'menu'; // 'menu' | 'world' | 'team' | 'intro' | 'match' | 'replay' | 'pause' | 'halftime' | 'end'
+let mode = 'menu'; // 'menu' | 'welcome' | 'world' | 'school' | 'team' | 'intro' | 'match' | 'replay' | 'pause' | 'halftime' | 'end'
 let match = null;
+let lesson = null; // id of the running lesson of the training, null = a normal match
+let tasks = null; // of the practice match
 let rest = 0; // time that is not simulated yet
 let recorder = null, clip = null, player = null, back = 'match'; // goal replay: last goal, running replay, mode after it
 
+// A lesson is always easy, no matter what the child chose for the matches.
 const newMatch = () => createMatch({
   seed: Number(params.get('seed')) || (Math.random() * 2 ** 31) | 0,
-  difficulty: settings.difficulty,
   teams,
-  level: countryOf(country).level,
-  style: countryOf(country).style,
-  help: needsHelp(progress, country),
-  halfSeconds: Number(params.get('half')) || HALF_SECONDS,
+  ...(lesson
+    ? { difficulty: 'easy', help: true, drill: lesson === PRACTICE ? null : lesson }
+    : { difficulty: settings.difficulty, level: countryOf(country).level, style: countryOf(country).style, help: needsHelp(progress, country) }),
+  halfSeconds: Number(params.get('half')) || (lesson ? PRACTICE_HALF : HALF_SECONDS),
 });
 
 function setMode(next) {
@@ -82,6 +93,7 @@ function travel(id) {
 }
 
 function finish() {
+  if (lesson) { finishLesson(); return; }
   const result = recordResult(progress, country, match.state.score, settings.difficulty);
   progress = result.progress;
   saveProgress();
@@ -91,6 +103,18 @@ function finish() {
   view.trophy(result.stars || 0); // after setMode, which hides it
   goal = result.next || country;
 }
+// A lesson counts only for the training, never for the world trip.
+function finishLesson() {
+  const result = recordLesson(school, lesson, tasks ? tasks.stars : drillStars(match.state.drill));
+  school = result.school;
+  saveSchool();
+  ui.setSchool(school);
+  setMode('end');
+  ui.showLesson(match.state, { ...result, id: lesson, tasks: tasks?.list });
+  if (result.finished) view.trophy(3); // after setMode, which hides it
+}
+// New players are asked once whether they want to learn the game first. '?welcome=0' leaves it out, for tests.
+const isNew = () => !school.asked && params.get('welcome') !== '0' && !Object.keys({ ...school.stars, ...progress.stars, ...progress.losses }).length;
 let goal = country; // the country that the map shows first
 
 // The flight around the stadium. A tap ends it. '?intro=0' leaves it out, for tests.
@@ -116,7 +140,10 @@ function start() {
 function kickoff() {
   rest = 0;
   recorder = createRecorder(); clip = null;
+  tasks = lesson === PRACTICE ? createTasks() : null;
   view.setMode('match');
+  ui.startLesson(lesson);
+  if (tasks) ui.setTasks(tasks.list);
   ui.showMatch();
   setMode('match');
 }
@@ -171,9 +198,24 @@ const ui = createUI(document.getElementById('ui'), {
   onReplayDone: endReplay,
   onWorld() {
     audio.unlock();
+    lesson = null;
     match = newMatch();
-    view.setMode('menu'); ui.showWorld(goal); setMode('world');
+    view.setMode('menu');
+    if (isNew()) {
+      school = { ...school, asked: true };
+      saveSchool();
+      ui.showWelcome(); setMode('welcome');
+      return;
+    }
+    ui.showWorld(goal); setMode('world');
   },
+  onSchool() {
+    audio.unlock();
+    lesson = null;
+    match = newMatch();
+    view.setMode('menu'); ui.showSchool(); setMode('school');
+  },
+  onLesson(id) { lesson = lessonOf(id)?.id ?? LESSONS[0].id; start(); },
   onTeamOpen() { audio.unlock(); view.setMode('team'); ui.showTeam(); setMode('team'); },
   onTeam(team) {
     myTeam = team;
@@ -185,7 +227,7 @@ const ui = createUI(document.getElementById('ui'), {
   onPause: pause,
   onResume() { ui.showMatch(); setMode('match'); },
   onRestart: start,
-  onQuit() { match = newMatch(); view.setMode('menu'); ui.showMenu(); setMode('menu'); },
+  onQuit() { lesson = null; match = newMatch(); view.setMode('menu'); ui.showMenu(); setMode('menu'); },
   onHalftimeDone() { match.command({ type: 'resume' }); ui.showMatch(); setMode('match'); },
   onSettings(changed) {
     Object.assign(settings, changed);
@@ -216,8 +258,9 @@ function advance(seconds) {
       view.event(ev);
       ui.event(ev);
       audio.event(ev);
+      if (tasks) { tasks.event(ev); ui.setTasks(tasks.list); }
     }
-    if (goalClip) { clip = goalClip; if (clip.why && autoReplay && match.state.phase === 'goal') startReplay(clip.why); }
+    if (goalClip && !match.state.drill) { clip = goalClip; if (clip.why && autoReplay && match.state.phase === 'goal') startReplay(clip.why); }
     if (match.state.phase === 'halftime') { setMode('halftime'); ui.showHalftime(match.state); }
     if (match.state.phase === 'end') finish();
   }
@@ -262,6 +305,7 @@ window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 300));
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
+ui.setSchool(school);
 match = newMatch();
 resize();
 view.setMode('menu');
@@ -276,6 +320,7 @@ window.__game = {
   get teams() { return teams; },
   get country() { return country; },
   get progress() { return progress; },
+  get school() { return school; },
   view,
   command: cmd => match.command(cmd),
   manual(on) { manual = on; last = performance.now(); },
