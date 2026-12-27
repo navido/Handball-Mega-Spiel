@@ -27,7 +27,8 @@ export function loft(b, rows, { seg = 32, e = 2, color = '#ffffff', at = [0, 0, 
   const point = (r, a) => { const [x, z, corner] = outline(a, e); return [at[0] + x * r[1], at[1] + r[0] + (r[4] || 0) * corner ** 3, at[2] + z * r[2]]; };
   for (let i = 0; i < seg; i++) {
     if (skip && skip(i)) continue;
-    const a0 = from + (to - from) * i / seg, a1 = from + (to - from) * (i + 1) / seg;
+    const round = i + 1 === seg && to - from === Math.PI * 2; // the last corner of a full circle is the first one, without a gap
+    const a0 = from + (to - from) * i / seg, a1 = round ? from : from + (to - from) * (i + 1) / seg;
     for (let r = 0; r < rows.length - 1; r++) quad(b, point(rows[r], a1), point(rows[r], a0), point(rows[r + 1], a0), point(rows[r + 1], a1), colors[r]);
   }
 }
