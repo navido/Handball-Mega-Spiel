@@ -24,7 +24,7 @@ function arrowShape(w, h) {
 
 export function createMarkers(scene) {
   const group = new THREE.Group(); scene.add(group);
-  const flat = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color: linear(color), transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
+  const flat = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color: linear(color), transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false });
   const floor = (geometry, color, order = 2, opacity = 1) => {
     const m = new THREE.Mesh(geometry, flat(color, opacity)); m.renderOrder = order; m.position.y = 0.02; m.frustumCulled = false; m.visible = false; group.add(m); return m;
   };

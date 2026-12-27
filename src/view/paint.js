@@ -68,10 +68,5 @@ export function skyMaterial(mood) {
   });
 }
 
-// Players: a plain material without comic shading. A mark in the alpha channel tells post.js to leave them alone.
-export function plain(material) {
-  material.onBeforeCompile = (s) => { s.uniforms.uMark = plain.mark; s.fragmentShader = 'uniform float uMark;\n' + s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a = 1. - uMark;'); };
-  material.customProgramCacheKey = () => 'plain';
-  return material;
-}
-plain.mark = { value: 0 }; // 1 only while post.js draws the scene. Without post.js it stays 0 and the players are opaque
+// Players carry a mark in the alpha channel (polish.js), so that post.js leaves them alone.
+export const mark = { value: 0 }; // 1 only while post.js draws the scene. Without post.js it stays 0 and the players are opaque
