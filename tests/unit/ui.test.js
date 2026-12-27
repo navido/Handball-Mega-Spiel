@@ -36,6 +36,14 @@ test('hints appear with the situation and stop once learned', () => {
   assert.equal(chooseHint(base({ controlled: null }), none), null);
 });
 
+test('the tactics of the mode "legend" tell the child what to do', () => {
+  for (const plan of ['press', 'memory']) {
+    const m = messageFor({ type: 'tactic', team: 1, plan }, teams);
+    for (const lang of ['de', 'en']) assert.ok(TEXTS[lang][m.key] && TEXTS[lang][m.sub], plan);
+  }
+  assert.equal(messageFor({ type: 'tactic', team: 1, plan: 'other' }, teams), null);
+});
+
 test('result, clock and readable team colours', () => {
   assert.deepEqual([resultOf([3, 1]), resultOf([2, 2]), resultOf([0, 5])], ['win', 'draw', 'loss']);
   assert.deepEqual([clockText(90), clockText(59.2), clockText(0), clockText(-1)], ['1:30', '1:00', '0:00', '0:00']);

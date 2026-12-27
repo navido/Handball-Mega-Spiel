@@ -36,13 +36,22 @@ A ready team is `{ id, name, short, pattern, crest, colors: { shirt, shorts, acc
 ## World trip: `src/shared/world.js`
 
 `COUNTRIES` is the route: `{ id, team, level, style, rewards: { symbols, patterns } }`. Texts are `country.<id>` and `style.<style>`, names of the stadiums are `hall.<id>`. The stadiums are in `src/view/`, see View.
-Progress is `{ stars: { id: 1..3 }, losses: { id: n } }`. `main.js` stores it on the device only.
+Progress is `{ stars: { id: 1..4 }, losses: { id: n } }`. `main.js` stores it on the device only.
 
     cleanProgress(anything), isOpen(progress, id), nextCountry(progress), lockedBy(progress, 'symbols' | 'patterns', value)
-    recordResult(progress, id, score, difficulty) -> { progress, stars, next, rewards, finished }
+    recordResult(progress, id, score, difficulty) -> { progress, stars, next, rewards, finished, cup }  // cup = new level of the World Cup or 0
+    worldCup(progress) -> 0..4, cupGoal(progress) -> { level, done, of } | null
+    ranking(progress) -> [10 x { place, id | null, team | null, wins, stars }], placeOf(progress)
+    isLegendOpen(progress), playable(progress, difficulty), legendWins(progress)
 
-- A win opens the next country. Stars show the difficulty of the best win: easy 1, normal 2, hard 3.
+- A win opens the next country. Stars show the difficulty of the best win: easy 1, normal 2, hard 3, legend 4. The total counts at most 3 per country.
+- The first win in Denmark opens the mode "legend". `playable()` must clean a saved choice, because it can still be locked.
+- The World Cup is as good as the weakest win over all countries: bronze, silver, gold, diamond (`METALS`).
+- The ranking needs no data from outside. Every new country moves the child up by one place, from 10 to 1. `id: null` is the child.
 - Nothing is ever taken away. After two defeats in a country the opponent gets a little weaker until the next win.
+
+`src/shared/map.js` is the map: `PLACES`, `COAST`, `ROUTE` and `along(leg, t)`, in points of a 1000 x 640 picture. `src/shared/land.js` holds the coast lines.
+`src/shared/ceremony.js` holds the times and places of the ceremony. The CSS delays in `.hms-final` follow them by hand.
 
 ## Training: `src/shared/school.js`
 
@@ -61,7 +70,7 @@ For tests: `?welcome=0` leaves out the question to new players.
 
 Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands give the same match.
 
-    createMatch({ seed, difficulty: 'easy'|'normal'|'hard', teams: [home, away], halfSeconds: 60, level: 0..1, style, help: bool, drill: null | lessonId }) -> match
+    createMatch({ seed, difficulty: 'easy'|'normal'|'hard'|'legend', teams: [home, away], halfSeconds: 60, level: 0..1, style, help: bool, drill: null | lessonId }) -> match
                            // level, style and help shape the opponent, see tune() in tuning.js
     match.state            // read-only for others, same object every step
     match.step(dt)         // main calls it with STEP (1/60); main already applied state.slowmo
@@ -127,6 +136,7 @@ A tackle from the front always wins the ball, and a correct swipe always saves. 
     'goal' {team, player, score}, 'foul' {team, player}, 'suspension' {team, player}, 'seven' {team},
     'stop' {team, player} = a tackle without a steal or a foul: the attacker has to stop for a moment,
     'passive' {team} = the warning for passive play, once per attack,
+    'tactic' {team: 1, plan: 'press' | 'memory'} = only in "legend": a second defender comes, or the keeper has learned from a shot,
     'drill' {id, good, done} = a try of the training was right or wrong,
     'halftime', 'end' {score}, 'bounce' {player? = dribble}
 
@@ -137,6 +147,15 @@ Fouls, seven-metre throws and the end of a half also send 'whistle'.
 
 Passive play: after `TIME.passiveWarn` seconds of an attack `state.passive` is true until the shot or the end of the attack. After `TIME.passive` seconds HOME shoots alone.
 A shot that the child did not ask for, also a seven-metre throw, is weak (`WEAK` in `tuning.js`): the keeper nearly always holds it.
+
+### Legend: `src/sim/legend.js`
+
+The opponent learns during the match. The values in `tuning.js` switch every part on. With 0 no random number is used, so the other modes stay the same.
+
+- `memory`: the keeper is stronger near the last four shots. `state.aim.chance` includes it, so the aim marker shows it.
+- `read`: AWAY shoots to the side where the child saves less.
+- `press`: in some attacks two defenders go to the ball. Then a team-mate is free.
+- `rush`: AWAY attacks faster while it is behind.
 
 ## Goal replay: `src/shared/replay.js`
 
@@ -159,7 +178,7 @@ Pure JavaScript. The match waits during a replay and goes on where it was.
     view.resize(width, height)
     view.project(x, y, z) -> { sx, sy }  // CSS pixels in the canvas
     view.pick(sx, sy, { team, exclude }) -> id | null   // generous: nearest player within about 60 px
-    view.setMode('menu' | 'team' | 'intro' | 'match' | 'replay') // intro = TV flight from outside into the stadium, menu = slow camera flight through the hall, team = preview for the editor
+    view.setMode('menu' | 'team' | 'intro' | 'match' | 'replay' | 'map' | 'podium') // intro = TV flight from outside into the stadium, menu = slow camera flight through the hall, team = preview for the editor
     view.showPlayer(index | null)        // team mode: one player of HOME close up, or three players
     view.setHall(countryId)              // builds the stadium of another country
     view.setTeams(teams)                 // new clothes, looks, boards and crowd without a restart
@@ -167,7 +186,12 @@ Pure JavaScript. The match waits during a replay and goes on where it was.
     view.startReplay(clip)               // mode 'replay' with its own low camera, see Goal replay
     view.timeScale() -> 0..1             // factor for the game time of this frame. Below 1 only for a moment after a save, post, block or goal.
                                          // Counts real seconds, always 1 with reduced motion
-    view.trophy(stars)                   // 1..3 = bronze, silver or gold cup beside the end card, 0 = hide. setMode hides it too
+    view.trophy(stars, where)            // 1..4 = bronze, silver, gold or diamond, 0 = hide. setMode hides it too
+                                         // where: 'card' = cup beside the end card, 'table' = World Cup beside the ranking
+    view.setMap({ progress, chosen, color, open, fly }) // for the mode 'map'. open = the camera glides down, fly = the plane flies to the next country
+    view.mapSpots() -> [{ id, x, y }]    // CSS pixels: where the markers of the ui stand
+    view.setPodium([first, second, third], level) // for the mode 'podium'. Every other mode removes it
+    view.podiumT                         // seconds since the ceremony began, -1 = none
     view.setQuality('low' | 'medium' | 'high') // medium: no reflections on the floor. low: also no finished picture (post.js)
     view.stats() -> { calls, triangles, polished, joke }  // joke = the boards show the "six seven" joke now
                                          // polished = number of players with gloss, 0 in 'low'
@@ -204,6 +228,28 @@ The other files: `index.js` is the view itself, `figure.js` and `anim.js` build 
 - Objects on the layer `MIRROR` are reflected by the floor.
 - `main.js` lowers the quality in two steps when the device is too slow.
 - Budget for one frame in a match: at most 110 draw calls and 250,000 triangles in 'high'. A test checks it.
+
+### World map: `src/view/atlas.js`
+
+| File in `src/view` | What it holds |
+|---|---|
+| `atlas.js` | scene and camera of its own, plane, route, ships, clouds (`cloudX`) |
+| `atlas-data.js` | bakes the land into a picture: coast, distance to the coast, sand or ice, woods. No three.js |
+| `atlas-props.js` | landmarks, mountains, trees, clouds, ships and the plane |
+| `atlas-paint.js` | shaders and light of the map |
+
+- Positions are in units of 100 points. The shaders multiply by `SCALE`, because `post.js` measures in metres.
+- The world bends away behind z = -1.2. Every projection must use `drop(z)`.
+- The picture goes through `post.js` like the stadiums from outside. On 'low' it is drawn directly.
+- `atlas.due` allows about 30 pictures per second. With reduced motion there is a new picture only after a change.
+- After the map `lit = ''` makes `setLight()` bring back the mood of the hall.
+- The ui draws the markers and texts. The camera stands still after its glide, so the markers are easy to hit.
+
+### Ceremony: `src/view/podium.js`
+
+- It has a scene, a camera and 13 figures of its own, so the figures of the match stay untouched.
+- The scene is drawn 6 times as large, so that ink and mist of `post.js` fit. The figures carry no mark and get ink lines.
+- With reduced motion it is one still picture.
 
 ### Stands: `src/view/stands.js`
 
@@ -279,8 +325,10 @@ What a gesture means depends on the state:
 
 ## UI: `src/ui/index.js`
 
-    createUI(root, { teams, team, progress, settings, onWorld, onTeamOpen, onTeam(saved team), onTeamFocus(index | null), onTeamDone, onStart({country, difficulty}), onSkip, onReplay, onReplayDone, onSchool, onLesson(id), onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings(settings), project }) -> ui
+    createUI(root, { teams, team, progress, settings, onWorld, onTeamOpen, onTeam(saved team), onTeamFocus(index | null), onTeamDone, onStart({country, difficulty}), onChoose(countryId), onRank, onFinal, onSkip, onReplay, onReplayDone, onSchool, onLesson(id), onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings(settings), project }) -> ui
     ui.showMenu() / ui.showWorld(countryId) / ui.showTeam() / ui.showIntro(countryId) / ui.showMatch() / ui.showPause() / ui.showHalftime(state) / ui.showEnd(state, result of recordResult)
+    ui.showRank() / ui.showFinal() // world ranking, ceremony of the World Cup (rank.js)
+    ui.moveMap(view.mapSpots())   // every frame of the map
     ui.showWelcome() / ui.showSchool() / ui.showLesson(state, { ...result of recordLesson, id, tasks })
     ui.startLesson(id | null) // before showMatch(): shows the task instead of the score, and the finger for the gestures of this lesson
     ui.setSchool(school) / ui.setTasks(tasks.list)
@@ -298,6 +346,8 @@ The training is `src/ui/school.js`. The team editor is `src/ui/team.js`. It cove
 `settings` = `{ sound: bool, language: 'de'|'en', difficulty }`. `main.js` stores them. Texts live in `src/shared/i18n.js`: `t(key, vars)`, `setLanguage(lang)`, `getLanguage()`.
 
 ## Audio: `src/audio/index.js`
+
+`main.js` sends two more events: 'ceremony' at the start of the ceremony, 'champion' when the cup lands.
 
     createAudio() -> { unlock(), setOn(bool), event(ev), update(state), intro(view.intro() | null), pause(bool) }
 

@@ -5,6 +5,7 @@ import { blockChance, isClear, passLane, shotChance } from './lanes.js';
 import { fieldPlayers, goTo, nearest, setAnim } from './movement.js';
 import { inTheWay } from './defence.js';
 import { canCatch, startShot, throwPass } from './ball.js';
+import { patienceOf, pressSpot, shotSide } from './legend.js';
 import { SPEED, TIME } from './tuning.js';
 
 // Attack positions in local coordinates (goal at x = 20, left wing at -z).
@@ -169,7 +170,15 @@ export function moveDefence(m) {
     slots[out] = lerp(slots[out], ct, m.diff.cover);
     m.out[team] = mine[out].id;
   }
+  // Mode "legend": sometimes a neighbour comes too.
+  let second = -1, spot = null;
+  if (out >= 0) {
+    const ct = thetaOf(carrier, gx);
+    mine.forEach((_, i) => { if (Math.abs(i - out) === 1 && (second < 0 || Math.abs(slots[i] - ct) < Math.abs(slots[second] - ct))) second = i; });
+    spot = second < 0 ? null : pressSpot(m, carrier, gx, slots[second]);
+  }
   mine.forEach((p, i) => {
+    if (spot && i === second) { const t = arcPoint(spot.theta, spot.r, gx); goTo(m, p, t.x, t.z, m.diff.defSpeed); return; }
     const r = i === out ? clamp(goalDist(carrier.x, carrier.z, gx) - 1.25, 6.5, m.diff.stepOut) : 6.6;
     const t = arcPoint(slots[i], r, gx);
     const far = Math.hypot(t.x - p.x, t.z - p.z);
@@ -243,10 +252,10 @@ export function thinkAway(m, dt) {
   if (a.thinkIn > 0) return;
   a.thinkIn = 0.12;
   const c = shotChance(m, p);
-  const shoot = () => !m.drill?.def.noShots && startShot(m, p, (c.side || rng.sign()) * rng.range(0.5, 1), rng.next());
+  const shoot = () => !m.drill?.def.noShots && startShot(m, p, shotSide(m, c.side) * rng.range(0.5, 1), rng.next());
   // Fast break or a gap. The child gets a moment to close it.
   if (m.holdT > m.diff.clearWait && c.gd < 7.3 && c.block < 0.15 && isClear(m, p) && !nearestWithin(m, p, 1.2)) return shoot();
-  const late = a.t - a.until * m.diff.patience;
+  const late = a.t - a.until * patienceOf(m);
   if (late > 0) {
     const star = m.body[p.id].slot === a.star;
     if (c.gd < 10.2 && c.value > 0.66 - late * 0.07 - (star ? 0.2 : 0)) return shoot();

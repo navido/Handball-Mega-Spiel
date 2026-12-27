@@ -1,10 +1,12 @@
 // Owns the loop and connects sim, view, ui, input and audio. See docs/architecture.md.
 import { HALF_SECONDS, STEP } from './shared/constants.js';
 import { cleanTeam, dressTeams } from './shared/team.js';
-import { cleanProgress, countryOf, isOpen, needsHelp, nextCountry, recordResult } from './shared/world.js';
+import { cleanProgress, countryOf, isOpen, needsHelp, nextCountry, playable, recordResult, worldCup } from './shared/world.js';
 import { LESSONS, PRACTICE, PRACTICE_HALF, cleanSchool, createTasks, drillStars, lessonOf, recordLesson } from './shared/school.js';
 import { detectLanguage, setLanguage } from './shared/i18n.js';
 import { createPlayer, createRecorder } from './shared/replay.js';
+import { TEAMS } from './shared/teams.js';
+import { AGAIN, CUP } from './shared/ceremony.js';
 import { createMatch } from './sim/index.js';
 import { createView } from './view/index.js';
 import { createUI } from './ui/index.js';
@@ -51,12 +53,13 @@ let school = loadSchool();
 let country = nextCountry(progress); // where the next or current match takes place
 let teams = dressTeams(myTeam, countryOf(country).team);
 const settings = loadSettings();
+settings.difficulty = playable(progress, settings.difficulty);
 setLanguage(settings.language);
 const audio = createAudio();
 audio.setOn(settings.sound);
 const view = createView(canvas, { teams, hall: country });
 
-let mode = 'menu'; // 'menu' | 'welcome' | 'world' | 'school' | 'team' | 'intro' | 'match' | 'replay' | 'pause' | 'halftime' | 'end'
+let mode = 'menu'; // 'menu' | 'welcome' | 'world' | 'school' | 'team' | 'intro' | 'match' | 'replay' | 'pause' | 'halftime' | 'end' | 'final' | 'rank'
 let match = null;
 let lesson = null; // id of the running lesson of the training, null = a normal match
 let tasks = null; // of the practice match
@@ -103,6 +106,8 @@ function finish() {
   view.trophy(result.stars || 0); // after setMode, which hides it
   goal = result.next || country;
 }
+const showMap = (chosen, more) => { view.setMap({ progress, chosen, color: teams[0].colors.shirt, ...more }); ui.moveMap(view.mapSpots()); };
+let landed = nextCountry(progress); // where the plane stands. It flies once when a new country has opened
 // A lesson counts only for the training, never for the world trip.
 function finishLesson() {
   const result = recordLesson(school, lesson, tasks ? tasks.stars : drillStars(match.state.drill));
@@ -116,6 +121,30 @@ function finishLesson() {
 // New players are asked once whether they want to learn the game first. '?welcome=0' leaves it out, for tests.
 const isNew = () => !school.asked && params.get('welcome') !== '0' && !Object.keys({ ...school.stars, ...progress.stars, ...progress.losses }).length;
 let goal = country; // the country that the map shows first
+
+// The World Cup: first the ceremony, once for every new metal, and always in the ranking.
+let party = 0; // time of the ceremony when the next confetti flies
+function showFinal() {
+  audio.unlock();
+  match = newMatch();
+  view.setPodium([teams[0], TEAMS.denmark, TEAMS.france].map((team, i) => (i ? dressTeams(myTeam, team)[1] : team)), worldCup(progress));
+  view.setMode('podium'); ui.showFinal(); setMode('final');
+  party = view.calm ? 0 : CUP.lands;
+  if (!view.calm) audio.event({ type: 'ceremony' });
+}
+function showRank() {
+  audio.unlock();
+  match = newMatch(); view.setMode('menu');
+  ui.showRank(); setMode('rank');
+  view.trophy(worldCup(progress), 'table');
+}
+function celebrate() {
+  const t = view.podiumT;
+  if (t < party) return;
+  if (party <= CUP.lands) audio.event({ type: 'champion' }); // the cup is there
+  party = view.calm ? Infinity : t + AGAIN; // reduced motion: a still picture
+  if (!view.calm) view.event({ type: 'champion' });
+}
 
 // The flight around the stadium. A tap ends it. '?intro=0' leaves it out, for tests.
 function startIntro() {
@@ -200,15 +229,20 @@ const ui = createUI(document.getElementById('ui'), {
     audio.unlock();
     lesson = null;
     match = newMatch();
-    view.setMode('menu');
     if (isNew()) {
       school = { ...school, asked: true };
       saveSchool();
-      ui.showWelcome(); setMode('welcome');
+      view.setMode('menu'); ui.showWelcome(); setMode('welcome');
       return;
     }
+    view.setMode('map');
+    const next = nextCountry(progress);
+    showMap(goal, { open: true, fly: landed !== next }); landed = next;
     ui.showWorld(goal); setMode('world');
   },
+  onChoose: id => showMap(id),
+  onRank: showRank,
+  onFinal: showFinal,
   onSchool() {
     audio.unlock();
     lesson = null;
@@ -291,8 +325,10 @@ function frame(now) {
   if (mode === 'match') { ui.update(match.state); audio.update(match.state); }
 }
 function draw(dt) {
+  if (mode === 'final') celebrate();
   view.render(mode === 'replay' ? player.state : match.state, dt);
   if (mode === 'match') ui.offerReplay(!!clip, clip?.half === match.state.half && ['goal', 'kickoff'].includes(match.state.phase));
+  if (mode === 'world') ui.moveMap(view.mapSpots());
   if (mode !== 'intro') return;
   const intro = view.intro();
   ui.updateIntro(intro);

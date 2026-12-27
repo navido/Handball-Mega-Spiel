@@ -40,6 +40,11 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms-diff .st .on{color:var(--sun)}
 .hms-diff button[aria-checked=true] .on{color:#e39a00}
 .hms-diff button[aria-checked=true] .st{color:#c9cfe6}
+/* mode "legend": purple, below the three others */
+.hms-diff{flex-wrap:wrap}
+.hms .hms-diff button[data-v=legend]{flex:1 0 100%;flex-direction:row;gap:.5em;min-height:36px;background:linear-gradient(100deg,#5a24b8,#a03be0);color:#fff}
+.hms .hms-diff button[data-v=legend][aria-checked=true]{background:linear-gradient(100deg,#8a45f0,#d45cff);box-shadow:inset 0 0 0 3px #fff}
+.hms .hms-screen svg.on.leg{color:#d58bff}.hms .hms-diff [data-v=legend] svg.on.leg{color:#ffe27a}.hms-stars .on.leg{filter:drop-shadow(0 .12em 0 #6a2bb8)}
 
 /* team editor: the controls on the left 60 %, the 3D preview on the right (FREE in view/camera.js) */
 .hms .crest{width:100%;height:100%;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}
@@ -101,6 +106,49 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms-opt .pics.two button{flex:0 0 calc(12.5% - 3.5px);min-height:42px}
 .hms-note{position:absolute;left:80%;transform:translateX(-50%);top:calc(64px + var(--st));background:#fff;color:var(--navy);border-radius:12px;padding:8px 12px;font-weight:900;text-align:center;width:max-content;max-width:36%}
 
+/* World Cup: the podium is on the left of the ceremony (view/podium.js), the 3D cup on the right of the ranking (placeWorldCup in view/trophy.js).
+   The texts wait for the podium, see shared/ceremony.js. The button is there early, so nobody has to wait. */
+.hms-final{pointer-events:auto;background:linear-gradient(90deg,rgba(16,26,66,0) 50%,rgba(16,26,66,.5) 78%)}
+.hms-final .txt{position:absolute;left:56%;right:var(--sr);top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6em;text-align:center}
+.hms-final h2{font-size:min(2.6em,5.4vw);line-height:1;font-weight:900;color:var(--sun);animation:hms-prize .4s 3.2s backwards ease-out}
+.hms-final .us{animation:hms-prize .4s 3.5s backwards ease-out}
+.hms-final .hms-stars,.hms-final p{animation:hms-prize .4s 5.2s backwards ease-out}
+.hms-final .go{animation:hms-prize .4s 1.2s backwards ease-out}
+.hms-final .us{display:flex;align-items:center;gap:.4em;font-size:1.5em;max-width:100%}
+.hms-final .us b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:.15em}
+.hms-final p{font-size:1.25em;font-weight:800}
+.hms-final .new{font-size:1em;padding:.3em .9em;border-radius:99px;background:linear-gradient(100deg,#8a45f0,#d45cff);color:#fff;animation-delay:6s}
+.hms-rank{font-size:16px;pointer-events:auto;background:linear-gradient(90deg,rgba(16,26,66,.7) 60%,rgba(16,26,66,.45))}
+.hms-rank .list{position:absolute;left:var(--sl);width:calc(66% - var(--sl));top:calc(8px + var(--st));bottom:calc(8px + var(--sb));display:flex;flex-direction:column;padding:6px 10px 8px;border-radius:20px;background:linear-gradient(165deg,rgba(42,60,140,.97),rgba(16,26,66,.97) 46%);box-shadow:inset 0 2px 0 rgba(255,255,255,.22),0 10px 26px rgba(5,12,40,.5)}
+.hms-rank header{display:flex;align-items:baseline;justify-content:space-between;padding:0 12px 3px 8px}
+.hms-rank h2{font-size:23px;font-weight:900;line-height:1.1}
+.hms-rank header span{font-size:14px;color:#b9c6f5}
+.hms-rank ol{list-style:none;padding:0;flex:1;min-height:0;display:flex;flex-direction:column;gap:2px}
+.hms-rank li{flex:1;min-height:0;display:flex;align-items:center;gap:9px;padding:0 14px 0 6px;border-radius:9px;background:rgba(255,255,255,.08);font-weight:800;line-height:1}
+.hms-rank li>b:first-child{width:26px;text-align:right;font-weight:900;font-variant-numeric:tabular-nums}
+.hms-rank li:nth-child(1)>b:first-child{color:var(--sun)}
+.hms-rank li .cr{width:24px;height:24px}
+.hms-rank li u{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:none;line-height:1.3}
+.hms-rank li .st{display:flex;color:#3d4a80}
+.hms-rank li .st svg{width:15px;height:15px}
+.hms-rank li .st .on{color:var(--sun)}
+.hms-rank li .n{min-width:22px;text-align:right;font-size:18px;font-weight:900;font-variant-numeric:tabular-nums}
+.hms-rank li.me{position:relative;z-index:1;background:linear-gradient(#ffe57a,var(--sun));color:var(--navy);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.hms-rank li.me>b:first-child{color:var(--navy)}
+.hms-rank li.move{animation:hms-climb .8s .35s backwards cubic-bezier(.5,0,.2,1)}
+.hms-rank .cup{position:absolute;left:66%;right:0;top:calc(8px + var(--st));bottom:calc(12px + var(--sb));padding:0 var(--sr) 0 12px;display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center}
+.hms-rank .cup h3{font-size:21px;font-weight:900;line-height:1.1}
+.hms-rank .cup .room{flex:1;width:100%;min-height:44px;background:none;box-shadow:none;display:flex;align-items:flex-end;justify-content:flex-end;padding:0}
+.hms-rank .cup .room svg{width:34px;height:34px;padding:7px;border-radius:50%;background:var(--panel);color:var(--sun)}
+.hms-rank .cup .room:disabled{opacity:1}
+.hms-rank .cup .room:disabled svg{display:none}
+.hms-rank .cup p{display:grid;grid-template-columns:1fr auto;gap:3px 8px;align-items:center;width:100%;background:var(--panel);border-radius:14px;padding:7px 12px;font-size:14px;line-height:1.15}
+.hms-rank .cup p b,.hms-rank .cup p span{grid-column:1/-1}
+.hms-rank .cup p b{color:var(--sun);font-size:16px;font-weight:900}
+.hms-rank .bar{height:9px;border-radius:5px;background:rgba(255,255,255,.2);overflow:hidden}
+.hms-rank .bar i{display:block;height:100%;border-radius:5px;background:var(--sun)}
+.hms-rank small{font-size:14px;font-weight:900}
+.hms-rank .go{font-size:22px}
 /* training: the lessons in two rows, the result card, and the task during a lesson */
 .hms-menu .hms-mine svg{width:1.6em;height:1.6em;color:var(--sun)}
 .hms-menu .hms-mine.call{box-shadow:0 0 0 3px var(--sun)}
@@ -137,32 +185,31 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms-card .hms-tasks div{font-size:18px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
 
 /* world map: map on the left, the chosen country on the right */
-.hms-world{font-size:16px;background:radial-gradient(circle at 26% 22%,#58b8e6,#2b7fc4 38%,#174c92 72%,#0f3470);pointer-events:auto;display:flex}
-.hms-map{position:relative;overflow:hidden;flex:1;min-width:0;padding:var(--st) 0 var(--sb) var(--sl);display:flex;align-items:center;justify-content:center}
-.hms-map .in{position:relative;width:min(100%,calc((100vh - var(--st) - var(--sb))*1.869));aspect-ratio:1000/535;margin-top:18px}
-.hms-map .in>svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
-.hms-map .waves{fill:none;stroke:#bfe9ff;stroke-width:2.500;stroke-linecap:round;opacity:.35}
-.hms-map .route path{fill:none;stroke-linecap:round}
-.hms-map .route .dots{stroke:rgba(255,255,255,.55);stroke-width:5;stroke-dasharray:2 13}
-.hms-map .route .bed,.hms-map .route .run{visibility:hidden;stroke:rgba(8,30,70,.5);stroke-width:12;stroke-dasharray:1 1}
-.hms-map .route .run{stroke:var(--sun);stroke-width:6}
-.hms-map .route .on .dots{visibility:hidden}
-.hms-map .route .on .bed,.hms-map .route .on .run{visibility:visible;animation:hms-draw .32s calc(.15s + var(--i)*.09s) backwards ease-in-out}
-.hms-map .pins{stroke:#fff;stroke-width:3;fill:#fff}
-.hms-map .in button{position:absolute;width:48px;height:48px;min-height:0;margin:-24px 0 0 -24px;padding:0;background:none;border-radius:50%}
-.hms-map .in .crest{width:42px;height:42px;filter:drop-shadow(0 4px 2px rgba(5,20,50,.45))}
-.hms-map .in .open::before{content:"";position:absolute;inset:1px;border-radius:50%;border:4px solid var(--sun);animation:hms-wave 2.200s infinite ease-out}
-.hms-map .in em{display:none;position:absolute;inset:0;align-items:center;justify-content:center}
+/* the 3D map of the view is behind it. A soft dark edge lifts the buttons */
+.hms-world{font-size:16px;background:radial-gradient(ellipse at 32% 50%,rgba(6,20,60,0) 55%,rgba(6,20,60,.5));pointer-events:auto;display:flex}
+.hms-map{position:relative;flex:1;min-width:0}
+.hms-map [data-land]{position:absolute;width:48px;height:48px;min-height:0;margin:-24px 0 0 -24px;padding:0;background:none;border-radius:50%;transition:none}
+.hms-map .crest{width:38px;height:38px;filter:drop-shadow(0 4px 2px rgba(5,20,50,.45))}
+.hms-map .open::before{content:"";position:absolute;inset:1px;border-radius:50%;border:4px solid var(--sun);animation:hms-wave 2.200s infinite ease-out}
+.hms-map em{display:none;position:absolute;inset:0;align-items:center;justify-content:center}
 .hms-map .shut .crest{filter:grayscale(1) brightness(.6);opacity:.8}
 .hms-map .shut em{display:flex}
-.hms-map .in button>span{position:absolute;left:0;right:0;bottom:-9px;display:flex;justify-content:center;color:#24356f}
-.hms-map .in button>span svg{width:17px;height:17px;margin:0 -1px;stroke:#fff;stroke-width:1}
-.hms-map .in button>span .on{color:var(--sun);stroke:var(--navy)}
-.hms-map .in button[aria-checked=true]{box-shadow:0 0 0 4px var(--sun),0 6px 12px 3px rgba(5,20,50,.5);background:rgba(16,26,66,.6)}
+.hms-map [data-land] i{position:absolute;left:-3px;top:-3px;min-width:19px;height:19px;border-radius:10px;background:var(--navy);box-shadow:0 0 0 2px #fff;font:900 13px/19px sans-serif;font-style:normal;text-align:center}
+.hms-map [data-land=germany] i{left:auto;right:-3px} /* on a small phone the marker of Denmark is close on the left */
+.hms-map [data-land].won i{background:#1f9d55}
+.hms-map [data-land].open i{background:var(--sun);color:var(--navy)}
+.hms-map [data-land]>span{position:absolute;left:0;right:0;bottom:-9px;display:flex;justify-content:center;color:#24356f}
+.hms-map [data-land]>span svg{width:17px;height:17px;margin:0 -1px;stroke:#fff;stroke-width:1}
+.hms-map [data-land]>span .on{color:var(--sun);stroke:var(--navy)}
+.hms-map [data-land][aria-checked=true]{box-shadow:0 0 0 4px var(--sun),0 6px 12px 3px rgba(5,20,50,.5);background:rgba(16,26,66,.6)}
 .hms-map .open .crest{animation:hms-pulse 1.1s infinite alternate ease-in-out}
 .hms-back{position:absolute!important;left:var(--sl);top:calc(8px + var(--st))}
+/* the way to the ranking */
+.hms .hms-rankpill{position:absolute;left:calc(var(--sl) + 56px);top:calc(8px + var(--st));border-radius:24px;padding:0 14px 0 10px;font-size:17px;font-weight:900;white-space:nowrap}
+.hms-rankpill svg{color:var(--sun)}
 .hms-total{position:absolute;left:var(--sl);bottom:calc(10px + var(--sb));display:flex;align-items:center;gap:5px;background:var(--panel);border-radius:14px;padding:6px 12px;font-size:18px;font-weight:900}
 .hms-total svg{color:var(--sun)}
+.hms-total .leg{display:flex;align-items:center;gap:5px;margin-left:7px}.hms-total .leg svg{color:#d58bff}
 .hms-place{width:37%;max-width:330px;flex:none;position:relative;z-index:1;background:linear-gradient(#1d2b6b,#101a42 55%);box-shadow:-8px 0 22px rgba(5,15,45,.5);padding:calc(12px + var(--st)) var(--sr) calc(12px + var(--sb)) 14px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;gap:5px;overflow-y:auto}
 .hms-place h2{font-size:26px;font-weight:900;line-height:1.05}
 .hms-place .who{align-self:stretch;display:flex;align-items:center;gap:10px;text-align:left;font-size:16px;line-height:1.1;background:linear-gradient(105deg,rgba(255,255,255,.22),rgba(255,255,255,0) 60%) var(--c);color:var(--ink);border-radius:14px;padding:8px 10px;box-shadow:0 4px 0 rgba(0,0,0,.28)}
@@ -170,12 +217,12 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms-place .who .cr{width:50px;height:50px}
 .hms-place.shut .who{filter:saturate(.35) brightness(.8)}
 .hms-place.turn .who{animation:hms-side .22s ease-out}
-.hms-place.turn .how,.hms-place.turn .win{animation:hms-side .28s ease-out}
+.hms-place.turn .how,.hms-place.turn .gift{animation:hms-side .28s ease-out}
 .hms-place .how{min-height:2.4em;display:flex;align-items:center}
-.hms-place .win,.hms-prize{display:flex;align-items:center;gap:8px;color:var(--sun);font-weight:900;background:rgba(255,210,63,.13);border-radius:999px;padding:5px 14px}
+.hms-place .gift,.hms-prize{display:flex;align-items:center;gap:8px;color:var(--sun);font-weight:900;background:rgba(255,210,63,.13);border-radius:999px;padding:5px 14px}
 .hms-prize{font-size:1.2em}.hms-prize:empty{display:none}
-.hms .win svg,.hms-prize svg{width:28px;height:28px}
-.win .pat,.hms-prize .pat{--shirt:#fff;--accent:#1478d4;display:block}
+.hms .gift svg,.hms-prize svg{width:28px;height:28px}
+.gift .pat,.hms-prize .pat{--shirt:#fff;--accent:#1478d4;display:block}
 .hms-place .hms-diff{align-self:stretch}
 .hms-place .hms-diff button{flex:1;min-width:0;padding:.2em 0;font-size:14px}
 .hms .go:disabled{opacity:.4;filter:grayscale(1)}
@@ -310,14 +357,15 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 @keyframes hms-panel{from{transform:translateX(100%)}}
 @keyframes hms-fromLeft{from{transform:translateX(-60%);opacity:0}}
 @keyframes hms-fromRight{from{transform:translateX(60%);opacity:0}}
+@keyframes hms-prize{0%{transform:scale(1.35);opacity:0}60%{transform:scale(.95);opacity:1}}
 @keyframes hms-land{0%{transform:scale(1.350);opacity:.4}60%{transform:scale(.95);opacity:1}}
-@keyframes hms-draw{from{stroke-dashoffset:1}}
+@keyframes hms-climb{from{transform:translateY(calc(var(--way)*(100% + 2px)))}}
 @keyframes hms-wave{0%{transform:scale(1);opacity:.9}70%,100%{transform:scale(1.550);opacity:0}}
 .hms-menu,.hms-over,.hms-school{animation:hms-in .2s ease-out}
 .hms-title,.hms-versus,.hms-menu .hms-row{animation:hms-rise .28s backwards ease-out}
 .hms-versus{animation-delay:.03s}.hms-menu .hms-row{animation-delay:.06s}
 .hms-over .hms-card{animation:hms-card .26s ease-out}
-.hms-map .in{animation:hms-in .3s ease-out}.hms-place{animation:hms-panel .26s ease-out}
+.hms-place{animation:hms-panel .26s ease-out}
 .hms-panel{animation:hms-in .2s ease-out}
 @keyframes hms-tap{0%,60%,100%{transform:translate(8px,16px)}22%,38%{transform:none}}
 @keyframes hms-ring{0%,20%{transform:scale(.5);opacity:0}30%{opacity:1}85%,100%{transform:scale(1.15);opacity:0}}

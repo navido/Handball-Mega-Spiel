@@ -1,5 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
+const PORT = process.env.E2E_PORT || '8099'; // another port allows two runs at the same time
+
 export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: true,
@@ -9,9 +11,9 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['github']] : 'list',
-  webServer: { command: 'node build.mjs --serve', url: 'http://localhost:8099', env: { PORT: '8099' }, reuseExistingServer: false },
+  webServer: { command: 'node build.mjs --serve', url: `http://localhost:${PORT}`, env: { PORT }, reuseExistingServer: false },
   use: {
-    baseURL: 'http://localhost:8099',
+    baseURL: `http://localhost:${PORT}`,
     viewport: { width: 844, height: 390 },
     isMobile: true,
     hasTouch: true,

@@ -36,10 +36,20 @@ export const DIFFICULTY = {
     aimNoise: 0.045, wall: 1.4, intercept: 0.65, defSpeed: 4.7, cover: 0.7, stepOut: 8.7,
     tackleRate: 0.52, tackleSteal: 0.38, steal: 0.12, tapBlock: 0.42, clearWait: 0.4, pressureMiss: 0,
   },
+  legend: { // open after the first win in the last country. The opponent learns, see legend.js
+    slowmo: 0.52, awayShotSpeed: 17.5, awayOff: 0.02, autoSave: 0.11, goodSave: 0.73,
+    saveReach: 0.6, sameSide: false, saveHeight: 0.6, keeperCorner: 0.27, keeperCentre: 0.96,
+    aimNoise: 0.045, wall: 1.5, intercept: 0.7, defSpeed: 5, cover: 0.75, stepOut: 8.9,
+    tackleRate: 0.55, tackleSteal: 0.4, steal: 0.12, tapBlock: 0.42, clearWait: 0.3, pressureMiss: 0,
+    memory: 0.45, // more saves at a place where the child has just thrown
+    read: 0.8, // chance to shoot at the weaker side of the child
+    press: 0.4, // part of the HOME attacks with two defenders at the ball
+    rush: 0.5, // how much shorter the attacks are when AWAY is far behind
+  },
 };
 
 // How the teams of the world trip play. Numbers are factors on DIFFICULTY and on the values in NEUTRAL.
-const NEUTRAL = { awaySprint: 1, passTempo: 1, patience: 1, jump: 1, homeBlock: 0.3 };
+const NEUTRAL = { awaySprint: 1, passTempo: 1, patience: 1, jump: 1, homeBlock: 0.3, memory: 0, read: 0, press: 0, rush: 0 };
 export const STYLES = {
   balanced: {},
   jump: { jump: 1.6, homeBlock: 0.8 }, // jump shots over the block

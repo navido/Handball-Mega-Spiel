@@ -16,7 +16,7 @@ export function createPost(renderer) {
   const blur = shader('uniform sampler2D map; uniform vec2 dir; varying vec2 vUv; void main() { vec3 c = texture2D(map, vUv).rgb * .227; c += (texture2D(map, vUv + dir * 1.385).rgb + texture2D(map, vUv - dir * 1.385).rgb) * .316; c += (texture2D(map, vUv + dir * 3.231).rgb + texture2D(map, vUv - dir * 3.231).rgb) * .0703; gl_FragColor = vec4(c, 1.); }', { map: u(null), dir: u(new THREE.Vector2()) });
   const mix = shader(`
     #include <common>
-    uniform sampler2D map, depth, soft, bright; uniform vec2 px; uniform vec3 eye, rayX, rayY, rayZ, mist, shade, warm; uniform float near, far, base, aerial, uTime, density, height, haze; varying vec2 vUv; ${NOISE}
+    uniform sampler2D map, depth, soft, bright; uniform vec2 px; uniform vec3 eye, rayX, rayY, rayZ, mist, shade, warm; uniform float near, far, base, aerial, blurry, uTime, density, height, haze; varying vec2 vUv; ${NOISE}
     // distance along the view axis. The ground and the sky have no depth: there the ray meets the ground.
     float dist(vec2 uv) {
       float d = texture2D(depth, uv).x;
@@ -36,7 +36,7 @@ export function createPost(renderer) {
       vec4 raw = texture2D(map, vUv); float keep = 1. - raw.a; // players carry a mark in the alpha channel (polish.js): no ink around them, no blur, no mist, no other colours
       vec2 e2 = e * 1.6; ink *= min(raw.a, min(min(texture2D(map, vUv + vec2(e2.x, 0.)).a, texture2D(map, vUv - vec2(e2.x, 0.)).a), min(texture2D(map, vUv + vec2(0., e2.y)).a, texture2D(map, vUv - vec2(0., e2.y)).a)));
       // sharp in the middle, soft around it, like a lens close to a small model
-      float lens = mix(smoothstep(4., 16., out1) * .4, smoothstep(.2, .52, abs(vUv.y - .47)) * .8 + smoothstep(170., 520., z) * .5, aerial);
+      float lens = mix(smoothstep(4., 16., out1) * .4, smoothstep(.2, .52, abs(vUv.y - .47)) * .8 + smoothstep(170., 520., z) * .5, aerial) * blurry;
       if (sky) lens *= .4;
       vec3 col = mix(raw.rgb, texture2D(soft, vUv).rgb, clamp(lens, 0., .92));
       col = mix(col, shade * .32, ink * (1. - lens * .5));
@@ -60,7 +60,7 @@ export function createPost(renderer) {
       gl_FragColor = vec4(col + (hash2(gl_FragCoord.xy) - .5) * .016, 1.);
     }`, {
     map: u(null), depth: u(null), soft: u(null), bright: u(null), px: u(new THREE.Vector2()), eye: u(new THREE.Vector3()), rayX: u(new THREE.Vector3()), rayY: u(new THREE.Vector3()), rayZ: u(new THREE.Vector3()),
-    mist: u(new THREE.Vector3()), shade: u(new THREE.Vector3()), warm: u(new THREE.Vector3()), near: u(0.3), far: u(1200), base: u(0), aerial: u(0), uTime: time, density: u(0), height: u(6), haze: u(0),
+    mist: u(new THREE.Vector3()), shade: u(new THREE.Vector3()), warm: u(new THREE.Vector3()), near: u(0.3), far: u(1200), base: u(0), aerial: u(0), blurry: u(1), uTime: time, density: u(0), height: u(6), haze: u(0),
   });
   const goal = { density: 0, haze: 0, aerial: 0 };
   const pass = (material, target) => { quad.material = material; renderer.setRenderTarget(target); renderer.render(scene, cam); };
@@ -84,11 +84,11 @@ export function createPost(renderer) {
 
   return {
     able,
-    mood({ mist: [color, density, height, haze], shade, warm, base = 0 }, aerial, open) {
+    mood({ mist: [color, density, height, haze], shade, warm, base = 0, lens = 1 }, aerial, open) {
       const m = mix.uniforms;
       rgb(m.mist.value, color); rgb(m.shade.value, shade); rgb(m.warm.value, warm);
       goal.density = aerial ? density * 0.7 : open ? density * 0.1 : 0.0012; goal.haze = aerial ? haze * 0.7 : open ? haze * 0.6 : 0.0008; goal.aerial = aerial ? 1 : 0;
-      m.height.value = height; m.base.value = aerial || open ? base : 0;
+      m.height.value = height; m.blurry.value = lens; m.base.value = aerial || open ? base : 0;
     },
     blend(k) { for (const n of ['density', 'haze', 'aerial']) mix.uniforms[n].value += (goal[n] - mix.uniforms[n].value) * k; },
     render(world, camera, w, h) {

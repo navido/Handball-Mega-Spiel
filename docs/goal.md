@@ -13,7 +13,7 @@ We are building a handball action game for children aged 7 to 10. They play with
 | Defence | The left thumb can steer the defender. Tap to block and win the ball, swipe to save a shot |
 | Rules | Goal area, seven-metre throws and suspensions. The game handles the rest automatically |
 | Learning | Training with seven lessons and a practice match. Offered once to new players, always in the menu |
-| Story | World trip, wins open new countries and halls |
+| Story | World trip, wins open new countries and halls. The World Cup is the final prize |
 | Teams | Own team with girls and boys |
 | Style | 3D like Kick Manager |
 | Technology | First a web app, later the same code in the App Store |

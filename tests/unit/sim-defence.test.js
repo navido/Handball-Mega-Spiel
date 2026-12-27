@@ -29,7 +29,7 @@ function counter() {
 }
 
 test('a child who only taps and swipes: few opponents are alone in front of the goal', () => {
-  for (const difficulty of ['easy', 'normal', 'hard']) {
+  for (const difficulty of ['easy', 'normal', 'hard', 'legend']) {
     const r = counter();
     for (let seed = 1; seed <= 30; seed++) playMatch({ seed, difficulty, onStep: ({ state }) => r.look(state) });
     console.log(`# ${difficulty}: free way in ${(r.free / r.shots * 100).toFixed(0)} % of ${r.shots} shots`);

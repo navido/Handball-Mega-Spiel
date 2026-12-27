@@ -68,6 +68,7 @@ export function messageFor(ev, teams) {
     case 'stop': return m('msg.stop', 'small', 3, 800);
     case 'foul': return m('msg.foul', 'small', 3, 900);
     case 'passive': return us ? m('msg.passive', 'small', 6, 1800, 'msg.passiveUs') : null;
+    case 'tactic': return ev.plan === 'press' ? m('legend.press', 'small', 6, 1500, 'legend.pressSub') : ev.plan === 'memory' ? m('legend.known', 'small', 6, 1700, 'legend.knownSub') : null; // mode "legend"
     // The training: a mistake gets a tip. It replaces the normal message of the same moment.
     case 'drill':
       if (!ev.good) return m('school.again', 'calm', 10, 1700, tipOf(ev.id, ev.done));

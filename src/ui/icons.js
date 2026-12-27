@@ -22,6 +22,8 @@ export const ICONS = {
   check: line('<path stroke-width="3.500" d="m4.500 12.500 5 5 10-11"/>'),
   lock: solid('<path fill="none" stroke-width="2.600" d="M8 11V7.500a4 4 0 0 1 8 0V11"/><rect x="5" y="11" width="14" height="10" rx="2"/>'),
   globe: line('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-6 5-6 13 0 18M12 3c6 5 6 13 0 18"/>'),
+  cup: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${SYMBOLS.cup}" fill="currentColor" fill-rule="evenodd"/></svg>`,
+  podium: solid('<path d="M9 9h6v11H9zM3 13h6v7H3zM15 15h6v5h-6z"/><path stroke-width=".8" d="m12 1.500 1 2.100 2.300.3-1.700 1.600.4 2.300-2-1.100-2 1.100.4-2.300-1.700-1.600 2.300-.3z"/>'),
   run: line('<path d="M12 3v18M3 12h18M9 5.500 12 2.700l3 2.800M9 18.500l3 2.800 3-2.800M5.500 9l-2.800 3 2.800 3M18.500 9l2.800 3-2.800 3"/>'),
   pass: line('<circle cx="5.500" cy="16.500" r="2.800"/><path d="M8.500 11.500C11 7.500 15 6.500 20 9.500M20.500 4.500v5.300h-5.300"/>'),
   seven: line('<path stroke-width="3.400" d="M4 5h8L7.500 19"/><path d="M14.500 19v-6.500m0 2c0-2.300 3-2.300 3 0V19m0-4.500c0-2.300 3-2.300 3 0V19"/>'),

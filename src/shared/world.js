@@ -1,7 +1,7 @@
 // The world trip: countries, what the child has reached, and what a win unlocks.
 //
-// Saved form: { stars: { countryId: 1..3 }, losses: { countryId: n } }
-// Stars come from the difficulty of the best win: easy 1, normal 2, hard 3. Nothing is ever taken away.
+// Saved form: { stars: { countryId: 1..4 }, losses: { countryId: n } }
+// Stars come from the difficulty of the best win: easy 1, normal 2, hard 3, legend 4. Nothing is ever taken away.
 import { TEAMS } from './teams.js';
 
 // level: 0..1, how much stronger than the first team. style: see STYLES in sim/tuning.js.
@@ -17,13 +17,13 @@ export const COUNTRIES = [
   land('france', 0.87, 'moves', ['tower']),
   land('denmark', 1, 'power', ['helmet', 'cup']),
 ];
-export const STARS = { easy: 1, normal: 2, hard: 3 };
-export const MAX_STARS = COUNTRIES.length * 3;
+export const STARS = { easy: 1, normal: 2, hard: 3, legend: 4 };
+export const MAX_STARS = COUNTRIES.length * 3; // a win in the mode "legend" shows three stars in another colour, not a fourth one
 export const countryOf = (id) => COUNTRIES.find((c) => c.id === id) || COUNTRIES[0];
 
 export function cleanProgress(raw) {
   const read = (from, max) => Object.fromEntries(COUNTRIES.map((c) => [c.id, from?.[c.id]]).filter(([, n]) => Number.isInteger(n) && n > 0).map(([id, n]) => [id, Math.min(max, n)]));
-  return { stars: read(raw?.stars, 3), losses: read(raw?.losses, 9) };
+  return { stars: read(raw?.stars, STARS.legend), losses: read(raw?.losses, 9) };
 }
 
 // A country is open after a win in the one before it.
@@ -33,7 +33,13 @@ export function isOpen(progress, id) {
 }
 // The country where the trip goes on: the first open one without a win, or the last one.
 export const nextCountry = (progress) => (COUNTRIES.find((c) => !progress.stars[c.id]) || COUNTRIES[COUNTRIES.length - 1]).id;
-export const totalStars = (progress) => Object.values(progress.stars).reduce((a, b) => a + b, 0);
+export const totalStars = (progress) => Object.values(progress.stars).reduce((a, b) => a + Math.min(3, b), 0);
+
+// The fourth mode opens with the first win in the last country, no matter on which level.
+export const isLegendOpen = (progress) => progress.stars[COUNTRIES[COUNTRIES.length - 1].id] > 0;
+// The difficulty that may be played: a saved choice can be unknown or still locked.
+export const playable = (progress, difficulty) => (!Object.hasOwn(STARS, difficulty) ? 'easy' : difficulty === 'legend' && !isLegendOpen(progress) ? 'hard' : difficulty);
+export const legendWins = (progress) => Object.values(progress.stars).filter((n) => n >= STARS.legend).length;
 // After two defeats in a row in a country the opponent gets a little weaker, without a word about it.
 export const needsHelp = (progress, id) => (progress.losses[id] || 0) >= 2;
 
@@ -43,17 +49,39 @@ export function lockedBy(progress, kind, value) {
   return c && !progress.stars[c.id] ? c.id : null;
 }
 
-// -> { progress, stars: stars of this match, next: country that has just opened | null, rewards | null, finished: first win of the last country }
+// The World Cup: 0 = not yet, 1 bronze = a win in every country, 2 silver = every win at least on normal, 3 gold = all on hard, 4 diamond = all as a legend.
+export const METALS = ['bronze', 'silver', 'gold', 'diamond'];
+export const worldCup = (progress) => Math.min(...COUNTRIES.map((c) => progress.stars[c.id] || 0));
+// What is missing for the next cup: { level, done: countries that count already, of }, or null with the last cup.
+export function cupGoal(progress) {
+  const level = worldCup(progress) + 1;
+  return level > METALS.length ? null : { level, done: COUNTRIES.filter((c) => progress.stars[c.id] >= level).length, of: COUNTRIES.length };
+}
+
+// The world ranking: the child's team and the nine opponents, best team first. Only from the progress, no data from outside.
+// The opponents have played against each other, and the stronger team won: so the first country has 0 wins and the last one 8.
+// With equal wins the opponent stays in front. So every new country moves the child up by exactly one place, from 10 to 1.
+// -> [{ place, id: countryId | null = the child, team | null, wins, stars: of the child against this team }]
+export function ranking(progress) {
+  const rows = COUNTRIES.map((c, i) => ({ id: c.id, team: c.team, wins: i, stars: progress.stars[c.id] || 0 }));
+  rows.push({ id: null, team: null, wins: rows.filter((r) => r.stars > 0).length, stars: 0 });
+  return rows.sort((a, b) => b.wins - a.wins || (a.id === null) - (b.id === null)).map((r, i) => ({ place: i + 1, ...r }));
+}
+export const placeOf = (progress) => ranking(progress).find((r) => r.id === null).place;
+
+// -> { progress, stars: stars of this match, next: country that has just opened | null, rewards | null,
+//      finished: first win of the last country, cup: level of the World Cup that is new with this win, otherwise 0 }
 export function recordResult(progress, id, [us, them], difficulty) {
   const old = progress.stars[id] || 0, losses = { ...progress.losses };
   if (us <= them) {
     if (us < them) losses[id] = Math.min(9, (losses[id] || 0) + 1);
-    return { progress: { stars: { ...progress.stars }, losses }, stars: 0, next: null, rewards: null, finished: false };
+    return { progress: { stars: { ...progress.stars }, losses }, stars: 0, next: null, rewards: null, finished: false, cup: 0 };
   }
   delete losses[id];
   const stars = STARS[difficulty] || 1, first = !old, i = COUNTRIES.findIndex((c) => c.id === id);
+  const after = { stars: { ...progress.stars, [id]: Math.max(old, stars) }, losses }, cup = worldCup(after);
   return {
-    progress: { stars: { ...progress.stars, [id]: Math.max(old, stars) }, losses }, stars,
+    progress: after, stars, cup: cup > worldCup(progress) ? cup : 0,
     next: first && COUNTRIES[i + 1] ? COUNTRIES[i + 1].id : null,
     rewards: first ? COUNTRIES[i].rewards : null, finished: first && i === COUNTRIES.length - 1,
   };

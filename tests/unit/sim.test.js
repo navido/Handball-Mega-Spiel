@@ -4,7 +4,7 @@ import { createMatch } from '../../src/sim/index.js';
 import { HALF_SECONDS, STEP } from '../../src/shared/constants.js';
 import { playMatch, teams } from './sim-bots.js';
 
-const LEVELS = ['easy', 'normal', 'hard'];
+const LEVELS = ['easy', 'normal', 'hard', 'legend'];
 const goalDist = (x, z, side) => Math.hypot(20 * side - x, Math.max(0, Math.abs(z) - 1.5));
 const make = (seed = 1, difficulty = 'easy', halfSeconds = 90) => createMatch({ seed, difficulty, teams, halfSeconds });
 
