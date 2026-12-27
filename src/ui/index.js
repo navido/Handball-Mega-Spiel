@@ -302,6 +302,7 @@ ${teamHtml}
     startLesson(id) {
       const lesson = school.start(id);
       hud.bar.hidden = !!lesson && lesson.hints !== null;
+      screens.match.classList.toggle('drill', hud.bar.hidden);
       hints.coach(lesson?.hints ?? null);
     },
     // result: recordLesson() with { id, tasks }

@@ -655,6 +655,7 @@ test('a child does the whole training, finds the stars again and repeats a lesso
 test('the thumb runs to the star, and the texts of a lesson do not cover each other', async ({ page }) => {
   await page.setViewportSize({ width: 667, height: 375 });
   await open(page);
+  await page.addStyleTag({ content: '.hms{letter-spacing:.07em}' }); // every device has another font, some are wide
   const lesson = async (id) => {
     await page.evaluate((k) => {
       __game.manual(true);

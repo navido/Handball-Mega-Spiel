@@ -324,7 +324,9 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 @keyframes hms-swipe{0%,12%{transform:none}65%,85%{transform:translate(var(--dx),var(--dy));opacity:1}100%{transform:translate(var(--dx),var(--dy));opacity:0}}
 @keyframes hms-trail{0%,12%{clip-path:inset(-20px 100% -20px 0)}65%,85%{clip-path:inset(-20px -30px -20px 0);opacity:1}100%{clip-path:inset(-20px -30px -20px 0);opacity:0}}
 @keyframes hms-turn{0%,25%{transform:none}60%,100%{transform:rotate(-90deg)}}
-@media (max-width:760px){.hms-opt .dots i{width:27px;height:27px}.hms-opt>span{width:54px}}
+/* small phones: beside the task of a lesson only the symbol has room. Screen readers still get the text */
+@media (max-width:760px){.hms-hud.drill .hms-turn{padding:0 9px}.hms-hud.drill .hms-turn span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.hms-opt .dots i{width:27px;height:27px}.hms-opt>span{width:54px}}
 .hms .hms-opt .pics .pat{flex:none}
 @media (max-height:350px){.hms-opt .pics.two button{min-height:34px}.hms-opt .pics.two svg{width:24px;height:24px}.hms-place h2{font-size:22px}.hms-place .go{font-size:21px}.hms-opt button,.hms-squad button{min-height:38px}.hms input{height:38px}.hms-panel{gap:4px}.hms-menu .go{font-size:1.8em}.hms-card{gap:.45em;padding-top:.7em;padding-bottom:.9em}}
 @media (prefers-reduced-motion:reduce){.hms *,.hms *::before,.hms *::after{animation:none!important;transition:none!important}
