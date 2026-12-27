@@ -9,7 +9,7 @@ function wins(country, difficulty, help = false) {
   let won = 0;
   for (let seed = 1; seed <= N; seed++) {
     const { match, real } = playMatch({ seed: 900 + seed, difficulty, level: country.level, style: country.style, help });
-    assert.ok(real > 170 && real < 330, `${country.id} took ${real.toFixed(0)} s`);
+    assert.ok(real > 115 && real < 240, `${country.id} took ${real.toFixed(0)} s`);
     if (match.state.score[0] > match.state.score[1]) won++;
   }
   return won / N;

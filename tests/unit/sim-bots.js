@@ -1,7 +1,7 @@
 // Simple children for the tests. They see only the public state and use only
 // commands. All delays are in real seconds, so slow motion helps them.
 import { createMatch } from '../../src/sim/index.js';
-import { STEP } from '../../src/shared/constants.js';
+import { HALF_SECONDS, STEP } from '../../src/shared/constants.js';
 import { TEAMS } from '../../src/shared/teams.js';
 
 export const teams = [TEAMS.blitz, TEAMS.germany];
@@ -102,7 +102,7 @@ export function createBot(match, skill, seed) {
 }
 
 // Plays a whole match. onStep(match, events) can check anything. opponent: { level, style, help }
-export function playMatch({ seed, difficulty = 'easy', skill = 'average', halfSeconds = 90, onStep, ...opponent }) {
+export function playMatch({ seed, difficulty = 'easy', skill = 'average', halfSeconds = HALF_SECONDS, onStep, ...opponent }) {
   const match = createMatch({ seed, difficulty, teams, halfSeconds, ...opponent });
   const bot = createBot(match, skill, seed);
   const events = [];

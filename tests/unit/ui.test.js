@@ -44,7 +44,7 @@ test('result, clock and readable team colours', () => {
 });
 
 test('every message has a text', () => {
-  for (const type of ['goal', 'save', 'seven', 'suspension', 'post', 'miss', 'block', 'steal', 'intercept', 'foul', 'stop', 'kickoff']) {
+  for (const type of ['goal', 'save', 'seven', 'suspension', 'post', 'miss', 'block', 'steal', 'intercept', 'foul', 'stop', 'passive', 'kickoff']) {
     for (const team of [0, 1]) {
       const m = messageFor({ type, team, player: team * 7 + 2 }, teams);
       if (!m) continue;

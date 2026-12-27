@@ -1,5 +1,5 @@
 // Owns the loop and connects sim, view, ui, input and audio. See docs/architecture.md.
-import { STEP } from './shared/constants.js';
+import { HALF_SECONDS, STEP } from './shared/constants.js';
 import { cleanTeam, dressTeams } from './shared/team.js';
 import { cleanProgress, countryOf, isOpen, needsHelp, nextCountry, recordResult } from './shared/world.js';
 import { detectLanguage, setLanguage } from './shared/i18n.js';
@@ -59,7 +59,7 @@ const newMatch = () => createMatch({
   level: countryOf(country).level,
   style: countryOf(country).style,
   help: needsHelp(progress, country),
-  halfSeconds: Number(params.get('half')) || 90,
+  halfSeconds: Number(params.get('half')) || HALF_SECONDS,
 });
 
 function setMode(next) {

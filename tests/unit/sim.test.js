@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMatch } from '../../src/sim/index.js';
-import { STEP } from '../../src/shared/constants.js';
+import { HALF_SECONDS, STEP } from '../../src/shared/constants.js';
 import { playMatch, teams } from './sim-bots.js';
 
 const LEVELS = ['easy', 'normal', 'hard'];
@@ -32,6 +32,31 @@ test('initial state follows the contract', () => {
   assert.equal(s.players[8].name, 'Ida');
   assert.equal(s.clock, 90);
   assert.equal(s.slowmo, 1);
+});
+
+test('a half lasts one minute', () => {
+  assert.equal(HALF_SECONDS, 60);
+  assert.equal(createMatch({ teams }).state.clock, 60);
+});
+
+test('passive play: one warning after a long attack, and it ends with the shot or the attack', () => {
+  let warned = 0, shots = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const m = make(seed), s = m.state;
+    let since = 0, team = s.possession;
+    for (let i = 0; i < 80 * 60 && s.phase !== 'halftime'; i++) {
+      if (s.possession !== team) { team = s.possession; since = 0; }
+      if (s.phase === 'kickoff') since = 0;
+      m.command({ type: 'move', x: s.possession === 0 ? -0.2 : 0, z: 0.1 }); // the child only strolls about
+      m.step(STEP); if (s.phase === 'play') since += STEP;
+      const list = m.drainEvents(), now = list.filter((e) => e.type === 'passive');
+      if (now.length) { warned++; assert.equal(now.length, 1); assert.deepEqual([now[0].team, s.passive], [s.possession, true]); assert.ok(since > 21, `after ${since} s`); }
+      if (s.shot || s.phase !== 'play') assert.equal(s.passive, false);
+      if (list.some((e) => e.type === 'shot' && e.team === 0) && since > 29) shots++;
+    }
+  }
+  assert.ok(warned > 3, `${warned} warnings`);
+  assert.ok(shots > 0, 'the shot is forced in the end');
 });
 
 test('4 against 4 plus keepers, and all seven players of a team play', () => {
@@ -414,8 +439,8 @@ test('the scorer of 7:6 or 6:7 does the six seven gesture into the camera for 3 
 });
 
 test('events, score and statistics agree; events are cleared after reading', () => {
-  const known = new Set(['whistle', 'kickoff', 'pass', 'catch', 'intercept', 'steal', 'shot', 'save', 'post', 'miss', 'block', 'goal', 'foul', 'stop', 'suspension', 'seven', 'halftime', 'end', 'bounce']);
-  const all = new Set(['intercept']); // rare with careful bots, has its own test
+  const known = new Set(['whistle', 'kickoff', 'pass', 'catch', 'intercept', 'steal', 'shot', 'save', 'post', 'miss', 'block', 'goal', 'foul', 'stop', 'passive', 'suspension', 'seven', 'halftime', 'end', 'bounce']);
+  const all = new Set(['intercept', 'passive']); // rare with careful bots, have their own tests
   for (let seed = 1; seed <= 25; seed++) {
     const { match, events } = playMatch({ seed, difficulty: LEVELS[seed % 3] });
     const s = match.state, count = (type, team) => events.filter((e) => e.type === type && e.team === team).length;

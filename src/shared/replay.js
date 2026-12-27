@@ -9,10 +9,10 @@ export const REPLAY = { slow: 0.36, perMatch: 2, goalsBetween: 2, far: 9.6, late
 
 const NUMBERS = ['x', 'y', 'z', 'face', 'speed', 'animT'];
 const FIELDS = ['id', 'team', 'role', 'nr', 'name', 'anim', 'out', 'bench', 'side'];
-const picture = () => ({ t: 0, phase: 'play', phaseT: 0, possession: 0, shot: null, ball: {}, players: Array.from({ length: 14 }, () => ({})) });
+const picture = () => ({ t: 0, phase: 'play', phaseT: 0, possession: 0, passive: false, shot: null, ball: {}, players: Array.from({ length: 14 }, () => ({})) });
 
 function copyInto(to, state, t) {
-  to.t = t; to.phase = state.phase; to.phaseT = state.phaseT; to.possession = state.possession;
+  to.t = t; to.phase = state.phase; to.phaseT = state.phaseT; to.possession = state.possession; to.passive = !!state.passive;
   to.shot = state.shot ? { ...state.shot } : null;
   Object.assign(to.ball, state.ball);
   state.players.forEach((p, i) => { const q = to.players[i]; for (const k of NUMBERS) q[k] = p[k]; for (const k of FIELDS) q[k] = p[k]; });
@@ -82,7 +82,7 @@ export function createPlayer(clip) {
   function show() {
     while (i < pictures.length - 2 && pictures[i + 1].t <= t) i++;
     const a = pictures[i], b = pictures[Math.min(i + 1, pictures.length - 1)], k = b.t > a.t ? Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))) : 0, near = k < 0.5 ? a : b;
-    state.phase = near.phase; state.phaseT = near.phaseT; state.possession = near.possession; state.shot = near.shot;
+    state.phase = near.phase; state.phaseT = near.phaseT; state.possession = near.possession; state.passive = near.passive; state.shot = near.shot;
     Object.assign(scene.ball, near.ball);
     const flying = a.ball.owner === b.ball.owner && Math.abs(b.ball.x - a.ball.x) < 2;
     if (flying) for (const n of ['x', 'y', 'z']) scene.ball[n] = mix(a.ball[n], b.ball[n], k);

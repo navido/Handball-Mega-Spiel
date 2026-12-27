@@ -13,7 +13,7 @@ This is an open source hobby project that I build for my nephews. It has no ads,
 
 ## Features
 
-- **Full matches:** 4 against 4 plus keepers, against the computer, with three difficulty levels.
+- **Full matches:** 4 against 4 plus keepers, against the computer, with two referees and three difficulty levels. A half lasts one minute.
 - **World trip:** nine countries from Germany to Denmark. Each win opens the next country and unlocks a crest symbol or shirt pattern.
 - **Nine stadiums:** each country has its own stands, light and weather. A TV camera flies in before the match.
 - **Own team:** choose the name, crest, kit and players. Everything stays on the device.

@@ -71,7 +71,8 @@ export const TIME = {
   sixSeven: 3.6, // six seven gesture: 0.6 for the camera to arrive, then 3 seconds
   idle: 12, // seconds without a command until the HOME carrier acts alone
   idleNext: 3, // ... and until it acts again
-  passive: 38, // longest HOME attack before the shot is forced
+  passiveWarn: 22, // length of an attack until the referees raise an arm for passive play
+  passive: 30, // longest HOME attack before the shot is forced
   suspension: 20,
   windup: 0.28, // HOME: from lifting the finger to the release
   awayWindup: 0.45, // AWAY: longer, so that a child sees the shot coming

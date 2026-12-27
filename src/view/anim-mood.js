@@ -70,6 +70,21 @@ export function sadPose(P, id, st, t, T) {
   clapArms(P, k + st.offset, better * smooth(-0.2, 0.3, wave(k * 0.9 + st.offset))); // now and then
 }
 
+// Signals of a referee: the right hand holds the whistle at the mouth, the left arm shows what happens.
+const LEFT_ARM = {
+  whistle: [-0.1, 0.12, -0.3],
+  freethrow: [0, 1.5, 0], // to the side, in the direction of the attack
+  seven: [-1.15, 0, -0.05], // to the mark on the floor
+  passive: [-2.95, 0.42, -0.05], // without a whistle
+  armup: [-2.95, 0.42, -0.05], // goal, suspension, end of a half
+};
+export function refereePose(P, name) {
+  const whistles = name !== 'passive';
+  arms(P, whistles ? -1.33 : P[J.aRx], whistles ? -0.6 : P[J.aRo], whistles ? -1.5 : P[J.eR], ...LEFT_ARM[name]);
+  if (!whistles) return;
+  P[J.tx] = 0.02; P[J.ty] = 0; P[J.hx] = 0;
+}
+
 // joy: 1 = own goal or win, -1 = goal of the others, 0 = nothing. tense = a shot is in the air.
 export function benchPose(P, c, id, st, t, T) {
   const k = T * st.tempo, o = st.offset;

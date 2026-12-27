@@ -7,7 +7,7 @@
 //   defence.js   defence of HOME
 //
 // `m` is the match with everything that is not public; `m.state` is public.
-import { AWAY, COURT, HOME, ROLES } from '../shared/constants.js';
+import { AWAY, COURT, HALF_SECONDS, HOME, ROLES } from '../shared/constants.js';
 import { clamp, dist, goalDist } from './geometry.js';
 import { createRng } from './rng.js';
 import { AIM_SLOWMO, TIME, tune } from './tuning.js';
@@ -23,7 +23,7 @@ import {
 const SHOT_RANGE = 14; // no shots from further away
 const number = (v, fallback) => (Number.isFinite(v) ? v : fallback);
 
-export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style = 'balanced', help = false, teams = [], halfSeconds = 90 } = {}) {
+export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style = 'balanced', help = false, teams = [], halfSeconds = HALF_SECONDS } = {}) {
   const rng = createRng(seed);
   let events = [];
 
@@ -39,7 +39,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
   }
 
   const state = {
-    phase: 'kickoff', phaseT: 0, half: 1, clock: halfSeconds, score: [0, 0], possession: HOME, slowmo: 1,
+    phase: 'kickoff', phaseT: 0, half: 1, clock: halfSeconds, score: [0, 0], possession: HOME, slowmo: 1, passive: false,
     controlled: null, players,
     ball: { x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, owner: null, mode: 'held', target: null },
     passOptions: [], shot: null, seven: null, aim: null,
@@ -147,6 +147,10 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     state.passOptions = phase === 'play' && state.possession === HOME && ball.owner !== null && !m.windup
       ? passList(m, players[ball.owner]) : [];
     state.aim = publicAim();
+    // Passive play: the referees raise an arm until the shot or the end of the attack.
+    const passive = phase === 'play' && !state.shot && m.attack.t > TIME.passiveWarn;
+    if (passive && !m.attack.warned) { m.attack.warned = true; m.emit('passive', { team: state.possession }); }
+    state.passive = passive;
   }
 
   // Who could shoot right now, or null.
