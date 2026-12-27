@@ -11,6 +11,7 @@ import { HALLS } from '../../src/view/halls.js';
 import { MOODS } from '../../src/view/moods.js';
 import { glossy, ground, painted, plain } from '../../src/view/paint.js';
 import { PLACES } from '../../src/view/places.js';
+import { loft } from '../../src/view/shapes.js';
 import { STAND_OF, buildSeats } from '../../src/view/stands.js';
 
 test('every country has a stadium, a mood and a name, and some are open air', () => {
@@ -88,4 +89,11 @@ test('only the material of the players carries the mark for post.js', () => {
   assert.match(s.fragmentShader, /gl_FragColor\.a = 1\. - uMark;\s*}\s*$/); // the last word in the shader
   assert.equal(plain.mark.value, 0); // without post.js the players are opaque
   for (const paint of [glossy, ground, painted]) assert.doesNotMatch(compile(paint).fragmentShader, /uMark/);
+});
+
+test('a round shape closes exactly, a gap would let ink dots through on the court', () => {
+  const b = new Builder(); loft(b, [[0, 48.5, 36.5], [0, 0, 0]], { e: 8, seg: 48 });
+  const p = b.build().getAttribute('position'), ends = new Map();
+  for (let i = 0; i < p.count; i++) if (p.getX(i) > 48 && Math.abs(p.getZ(i)) < 0.01) ends.set(`${p.getX(i)} ${p.getZ(i) + 0}`, true);
+  assert.equal(ends.size, 1);
 });
