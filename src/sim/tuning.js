@@ -73,7 +73,7 @@ export const TIME = {
   idleNext: 3, // ... and until it acts again
   passiveWarn: 12, // length of an attack until the referees raise an arm for passive play
   passive: 18, // longest HOME attack before the shot is forced
-  suspension: 20,
+  suspension: 13,
   windup: 0.28, // HOME: from lifting the finger to the release
   awayWindup: 0.45, // AWAY: longer, so that a child sees the shot coming
   aimSlow: 1, // seconds of match time in slow motion while the child aims, once per ball carrier

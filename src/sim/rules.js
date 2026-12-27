@@ -337,7 +337,7 @@ export function updateSeven(m, dt) {
   }
   m.readyT += dt;
   const auto = v.team === AWAY ? m.sevenWait : TIME.sevenAuto;
-  if (m.readyT > auto) startShot(m, shooter, m.rng.sign() * m.rng.range(0.5, 1), m.rng.next());
+  if (m.readyT > auto) startShot(m, shooter, m.rng.sign() * m.rng.range(0.5, 1), m.rng.next(), v.team === HOME); // the child did not throw: weak
 }
 
 // A defender next to the shooter sometimes fouls at the last moment.

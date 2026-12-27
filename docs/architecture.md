@@ -114,7 +114,7 @@ The phase 'goal' is longer by that time. The scorer looks to -x, the others step
 Fouls, seven-metre throws and the end of a half also send 'whistle'.
 
 Passive play: after `TIME.passiveWarn` seconds of an attack `state.passive` is true until the shot or the end of the attack. After `TIME.passive` seconds HOME shoots alone.
-A shot that the child did not ask for in open play is weak (`WEAK` in `tuning.js`): the keeper nearly always holds it.
+A shot that the child did not ask for, also a seven-metre throw, is weak (`WEAK` in `tuning.js`): the keeper nearly always holds it.
 
 ## Goal replay: `src/shared/replay.js`
 

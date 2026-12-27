@@ -339,12 +339,12 @@ test('suspension: player sits at the side line, the team is one fewer, then retu
   }
   assert.ok(found, 'no suspension');
   const { m, id } = found, p = m.state.players[id];
-  assert.ok(p.out > 19 && p.out <= 20);
+  assert.ok(p.out > 12 && p.out <= 13);
   const clock = m.state.clock;
   until(m, (s) => { if (s.possession === 0) assert.ok(!s.passOptions.some((o) => o.id === id)); return clock - s.clock > 5; }, 60);
   assert.equal(p.z, 11);
   until(m, () => p.out === 0, 90);
-  assert.ok(Math.abs(clock - m.state.clock - 20) < 0.5, 'counts match time');
+  assert.ok(Math.abs(clock - m.state.clock - 13) < 0.5, 'counts match time');
   until(m, () => Math.abs(p.z) < 9.5, 3);
 });
 
@@ -364,11 +364,12 @@ function toSeven(team, from) {
   return assert.fail('no seven-metre throw');
 }
 
+const sevens = []; // seeds with a seven-metre throw for HOME. The search is slow, so two tests share it
 test('seven-metre throw for HOME: the child throws', () => {
   let goals = 0, from = 1;
   for (let i = 0; i < 12; i++) {
     const { m, seed } = toSeven(0, from);
-    from = seed + 1;
+    from = seed + 1; sevens.push(seed);
     const s = m.state, p = s.players[s.seven.shooter];
     assert.equal(s.phase, 'seven');
     assert.ok(Math.abs(p.x - 13) < 0.4 && Math.abs(p.z) < 0.4);
@@ -381,9 +382,15 @@ test('seven-metre throw for HOME: the child throws', () => {
   assert.ok(goals >= 6, `${goals} of 12`);
 });
 
-test('seven-metre throw without a command still happens', () => {
-  const { m } = toSeven(0, 1);
-  until(m, (s) => s.phase !== 'seven', 12);
+test('seven-metre throw without a command still happens, but almost never scores', () => {
+  let goals = 0;
+  assert.equal(sevens.length, 12);
+  for (const seed of sevens) {
+    const { m } = toSeven(0, seed);
+    const ev = until(m, (s) => s.phase !== 'seven', 12);
+    if (ev.some((e) => e.type === 'goal')) goals++;
+  }
+  assert.ok(goals <= 1, `${goals} of 12`);
 });
 
 test('seven-metre throw for AWAY: the child saves', () => {
