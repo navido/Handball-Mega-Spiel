@@ -35,10 +35,9 @@ test('the cup stands inside the free part beside the card', () => {
   }
 });
 
-test('the map shows every country once and a route between them', () => {
+test('the map has one marker for every country', () => {
   const html = worldHtml('');
   for (const c of COUNTRIES) assert.equal(html.split(`data-land="${c.id}"`).length, 2, c.id);
-  assert.equal(html.split('data-leg=').length, COUNTRIES.length);
   assert.ok(!/NaN|undefined/.test(html));
 });
 

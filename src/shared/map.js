@@ -27,13 +27,13 @@ export const COAST = RINGS.map((ring) => {
   });
   return out;
 });
-// The simple outline has no Denmark. So it gets one, with an island beside it.
+// The simple outline has no Denmark. So it gets one, with an island beside it. Norway and Japan get room for their landmarks.
 const blob = (x, y, rx, ry, wave) => Array.from({ length: 28 }, (_, i) => { const a = i / 28 * Math.PI * 2, r = 1 + 0.1 * Math.sin(a * 3 + wave); return [x + Math.cos(a) * rx * r, y + Math.sin(a) * ry * r]; });
-COAST.push(blob(478, 158, 31, 34, 1), blob(520, 176, 10, 8, 3));
+export const EXTRA = [blob(486, 158, 31, 34, 1), blob(524, 176, 10, 8, 3), blob(412, 62, 34, 24, 2), blob(868, 290, 23, 19, 4)]; // may overlap COAST
 
 // Where the landmark and the marker of every country stand. In crowded Europe they stand a step aside.
 export const PLACES = {
-  germany: [506, 256], australia: [851, 508], usa: [106, 270], japan: [868, 292], brazil: [240, 482], egypt: [562, 414], norway: [416, 66], france: [372, 278], denmark: [478, 156],
+  germany: [560, 270], australia: [851, 508], usa: [106, 270], japan: [868, 292], brazil: [228, 480], egypt: [562, 414], norway: [400, 52], france: [372, 278], denmark: [492, 160],
 };
 
 // The world is round: flights over the Pacific leave the map on one side and come back on the other. ROUND = once around.

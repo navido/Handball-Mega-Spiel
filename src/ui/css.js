@@ -141,7 +141,7 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 /* the 3D map of the view is behind it. A soft dark edge lifts the buttons */
 .hms-world{font-size:16px;background:radial-gradient(ellipse at 32% 50%,rgba(6,20,60,0) 55%,rgba(6,20,60,.5));pointer-events:auto;display:flex}
 .hms-map{position:relative;flex:1;min-width:0}
-.hms-map [data-land]{position:absolute;width:48px;height:48px;min-height:0;margin:-24px 0 0 -24px;padding:0;background:none;border-radius:50%}
+.hms-map [data-land]{position:absolute;width:48px;height:48px;min-height:0;margin:-24px 0 0 -24px;padding:0;background:none;border-radius:50%;transition:none}
 .hms-map .crest{width:38px;height:38px;filter:drop-shadow(0 4px 2px rgba(5,20,50,.45))}
 .hms-map .open::before{content:"";position:absolute;inset:1px;border-radius:50%;border:4px solid var(--sun);animation:hms-wave 2.200s infinite ease-out}
 .hms-map em{display:none;position:absolute;inset:0;align-items:center;justify-content:center}

@@ -45,28 +45,15 @@ const PHI = (1 + Math.sqrt(5)) / 2;
 export const PANELS = (() => {
   const list = [], add = (x, y, z, far, five) => { const l = Math.hypot(x, y, z); list.push({ n: [x / l, y / l, z / l], far, five }); };
   for (const a of [1, -1]) for (const b of [PHI, -PHI]) { add(0, a, b, 1.027, true); add(a, b, 0, 1.027, true); add(b, 0, a, 1.027, true); }
-  for (const a of [1, -1]) for (const b of [1, -1]) { for (const c of [1, -1]) add(a, b, c, 1, false); add(0, a / PHI, b * PHI, 1, false); add(a / PHI, b * PHI, 0, 1, false); add(b * PHI, 0, a / PHI, 1, false); }
+  for (const a of [1, -1]) for (const b of [1, -1]) { for (const c of [1, -1]) add(a, b, c, 1, false); add(0, a * PHI, b / PHI, 1, false); add(a / PHI, 0, b * PHI, 1, false); add(a * PHI, b / PHI, 0, 1, false); }
   return list;
 })();
-// -> { five: panel with five corners, seam: 0 in the panel .. 1 in the seam } for a direction of length 1
-export function panelAt(x, y, z) {
-  let best = -9, next = -9, five = false;
-  for (const p of PANELS) { const v = (x * p.n[0] + y * p.n[1] + z * p.n[2]) / p.far; if (v > best) { next = best; best = v; five = p.five; } else if (v > next) next = v; }
-  return { five, seam: 1 - Math.min(1, (best - next) / 0.03) };
-}
-
+const BALL = 2; // "gloss" of the ball in the World Cup
+const BALL_AT = 0.33;
 // A golden hand rises from the base and holds the ball from behind, as before a throw. Four fingers and a thumb.
 function worldCupGeometry() {
-  const b = new Builder({ gloss: true }), R = 0.31, Y = 0.33;
-  const g = new THREE.SphereGeometry(1, 144, 100), p = g.attributes.position, kinds = [];
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = panelAt(x, y, z), r = R * (1 - 0.045 * k.seam * k.seam);
-    kinds[i] = k; p.setXYZ(i, x * r, y * r, z * r);
-  }
-  g.computeVertexNormals();
-  b.add(g, { at: [0, Y, 0] });
-  const blue = linear('#1d4fb8'), seam = linear('#3a1c05');
-  kinds.forEach((k, i) => { b.gloss[i] = k.seam > 0.55 ? 0.1 : k.five ? 0.12 : 1; const c = k.seam > 0.55 ? seam : blue; b.c[i * 3] = c.r; b.c[i * 3 + 1] = c.g; b.c[i * 3 + 2] = c.b; });
+  const b = new Builder({ gloss: true }), R = 0.31, Y = BALL_AT;
+  b.shiny = BALL; b.ball(R, { at: [0, Y, 0] }, 40, 28); // the shader paints the panels, so the seams are sharp
   b.shiny = 1;
   // a: direction around the ball, up: how far the finger reaches over the ball (angle from below), r: thickness
   const finger = (a, up, r) => {
@@ -108,13 +95,20 @@ function cupGeometry() {
 
 const cupMaterial = () => new THREE.ShaderMaterial({
   side: THREE.DoubleSide,
-  uniforms: { uDark: { value: new THREE.Color() }, uMetal: { value: new THREE.Color() }, uLight: { value: new THREE.Color() }, uMark: mark },
-  vertexShader: `attribute vec3 color; attribute float gloss; varying vec3 vN, vE, vC; varying float vG;
-    void main() { vec4 p = modelViewMatrix * vec4(position, 1.); vN = normalMatrix * normal; vE = -p.xyz; vC = color; vG = gloss; gl_Position = projectionMatrix * p; }`,
+  uniforms: { uDark: { value: new THREE.Color() }, uMetal: { value: new THREE.Color() }, uLight: { value: new THREE.Color() }, uMark: mark, uPanels: { value: PANELS.map((p) => new THREE.Vector4(...p.n.map((v) => v / p.far), p.five ? 1 : 0)) } },
+  vertexShader: `attribute vec3 color; attribute float gloss; varying vec3 vN, vE, vC, vAt; varying float vG;
+    void main() { vAt = position - vec3(0., ${BALL_AT}, 0.); vec4 p = modelViewMatrix * vec4(position, 1.); vN = normalMatrix * normal; vE = -p.xyz; vC = color; vG = gloss; gl_Position = projectionMatrix * p; }`,
   // the metal mirrors a painted hall: dark floor, bright stands, two lamps
-  fragmentShader: `uniform vec3 uDark, uMetal, uLight; uniform float uMark; varying vec3 vN, vE, vC; varying float vG;
+  fragmentShader: `uniform vec3 uDark, uMetal, uLight; uniform float uMark; uniform vec4 uPanels[${PANELS.length}]; varying vec3 vN, vE, vC, vAt; varying float vG;
     void main() {
-      vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.), e = normalize(vE), r = reflect(-e, n);
+      vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.), color = vC; float gloss = vG, seam = 0.;
+      if (vG > 1.5) { // the ball: the nearest panel gives the colour, the border to the next one is the seam
+        vec3 d = normalize(vAt); float best = -9., next = -9., five = 0.;
+        for (int i = 0; i < ${PANELS.length}; i++) { float v = dot(d, uPanels[i].xyz); if (v > best) { next = best; best = v; five = uPanels[i].w; } else if (v > next) next = v; }
+        seam = smoothstep(.03, .016, best - next); gloss = mix(1. - .92 * five, .1, seam); color = mix(vec3(.012, .078, .479), vec3(.04, .012, .001), seam);
+        n = normalize(n - .5 * smoothstep(.07, .02, best - next) * normalize(vN) * .4 + vec3(0., .16 * smoothstep(.07, .02, best - next), 0.));
+      }
+      vec3 e = normalize(vE), r = reflect(-e, n);
       float up = r.y + .12 * sin(r.x * 5.);
       vec3 c = mix(uDark, uMetal, smoothstep(-.75, .05, up));
       c = mix(c, uLight, .75 * smoothstep(.12, .3, up) * (1. - smoothstep(.4, .62, up)));
@@ -122,8 +116,8 @@ const cupMaterial = () => new THREE.ShaderMaterial({
       float lamp = smoothstep(.86, .95, dot(r, normalize(vec3(-.6, .5, .62)))) + .6 * smoothstep(.93, .98, dot(r, normalize(vec3(.75, .35, .55))));
       float edge = pow(1. - max(dot(n, e), 0.), 3.);
       c += uLight * edge * .35;
-      c = mix(vC * (.55 + .6 * max(n.y * .6 + n.z * .5, 0.)) + vC * edge, c, vG);
-      c = mix(c, vec3(1.), min(lamp, 1.) * mix(.18, .9, vG));
+      c = mix(color * (.55 + .6 * max(n.y * .6 + n.z * .5, 0.)) + color * edge, c, gloss);
+      c = mix(c, vec3(1.), min(lamp, 1.) * mix(.18, .9, gloss));
       gl_FragColor = vec4(c, 1. - uMark);
       #include <encodings_fragment>
     }`,

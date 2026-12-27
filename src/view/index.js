@@ -303,7 +303,13 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   const view = {
     render(state, dt) {
       dt = clamp(num(dt, 1 / 60), 0, 0.1);
-      if (mode === 'map' && atlas) { atlas.update(dt, rig.calm); renderer.info.reset(); renderer.render(atlas.scene, atlas.cam); return; }
+      if (mode === 'map' && atlas) { 
+        atlas.update(dt, rig.calm); time.value = (time.value + dt) % 3600;
+        if (!atlas.due) return;
+        renderer.info.reset();
+        if (quality !== 'low' && post.able) { post.mood(atlas.mood, true, false); post.blend(1); lit = ''; post.render(atlas.scene, atlas.cam, size.x, size.y); } else renderer.render(atlas.scene, atlas.cam); // lit: setLight() gives the picture back to the hall
+        return;
+      }
       const s = mode === 'team' ? placeEditor(dt) : (mode === 'match' || mode === 'intro' || mode === 'replay') && state && Array.isArray(state.players) && state.players.length ? state : fallback; // the menu has its own line-up
       last = s;
       placePlayers(s, dt);
@@ -406,7 +412,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     trophy(stars, where = 'card') { trophy.set(stars, where); }, // 1..3 = bronze, silver, gold. 0 = hide, see trophy.js
     // The world map, for the mode 'map'. { progress, chosen: countryId, color, open, fly }, see atlas.js
     setMap(info) {
-      if (!atlas) { atlas = createAtlas(); atlas.resize(W, H); }
+      if (!atlas) { atlas = createAtlas(renderer); atlas.resize(W, H); }
       atlas.set({ ...info, calm: rig.calm }); atlas.update(0, rig.calm);
     },
     mapSpots() { return atlas ? atlas.spots : []; }, // [{ id, x, y }] in CSS pixels: where the markers of the ui stand

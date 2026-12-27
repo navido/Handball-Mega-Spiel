@@ -1,17 +1,18 @@
-// The things that stand on the 3D world map: a landmark for every country, trees, ships and the plane. About 0.7 metres high.
+// The things that stand on the 3D world map: a landmark for every country, trees, ships and the plane. Chunky and colourful, because they are small in the picture.
 import * as THREE from 'three';
 import { PLACES } from '../shared/map.js';
 import { COUNTRIES } from '../shared/world.js';
 import { Builder } from './geo.js';
-import { UNIT } from './atlas-data.js';
+import { RANGES, UNIT } from './atlas-data.js';
 import { beam, cone, dice, loft, post, quad } from './shapes.js';
 
 const roof = (b, x, y, z, w, d, h, color) => { const l = x - w / 2, r = x + w / 2, n = z - d / 2, f = z + d / 2; quad(b, [l, y, f], [r, y, f], [r, y + h, z], [l, y + h, z], color); quad(b, [r, y, n], [l, y, n], [l, y + h, z], [r, y + h, z], color); quad(b, [l, y, n], [l, y, f], [l, y + h, z], [l, y + h, z], '#f4e6cc'); quad(b, [r, y, f], [r, y, n], [r, y + h, z], [r, y + h, z], '#f4e6cc'); };
 const block = (b, x, z, w, h, d, color, y = 0) => b.box(w, h, d, { color, at: [x, y + h / 2, z] });
 const pine = (b, x, z, s, color = '#2c7d4a', top = color, y = 0) => { post(b, x, y, z, 0.02 * s, 0.08 * s, '#6b4a34', 0.02 * s, 4); cone(b, x, y + 0.06 * s, z, 0.1 * s, 0.16 * s, color, 6); cone(b, x, y + 0.15 * s, z, 0.075 * s, 0.16 * s, top, 6); };
 const bush = (b, x, z, s, y) => { post(b, x, y, z, 0.014 * s, 0.09 * s, '#7a5236', 0.012 * s, 4); b.ball(0.075 * s, { color: '#2f9a48', at: [x, y + 0.13 * s, z], scale: [1.15, 0.85, 1.15] }, 6, 4); b.ball(0.05 * s, { color: '#46b257', at: [x + 0.03 * s, y + 0.17 * s, z + 0.02 * s] }, 6, 4); };
-const palmTree = (b, x, z, s, y = 0) => { beam(b, [x, y, z], [x + 0.05 * s, y + 0.3 * s, z], 0.03 * s, '#9a6b42'); for (let i = 0; i < 6; i++) { const a = i * 1.047, c = Math.cos(a), d = Math.sin(a), X = x + 0.05 * s, Y = y + 0.3 * s, m = [X + c * 0.1 * s, Y + 0.035 * s, z + d * 0.1 * s], w = 0.035 * s; quad(b, [X, Y, z], [m[0] + d * w, m[1], m[2] - c * w], [X + c * 0.2 * s, Y - 0.06 * s, z + d * 0.2 * s], [m[0] - d * w, m[1], m[2] + c * w], i % 2 ? '#36ab58' : '#258a44'); } };
+const palmTree = (b, x, z, s, y = 0) => { beam(b, [x, y, z], [x + 0.05 * s, y + 0.3 * s, z], 0.045 * s, '#b07a48'); for (let i = 0; i < 6; i++) { const a = i * 1.047, c = Math.cos(a), d = Math.sin(a), X = x + 0.05 * s, Y = y + 0.3 * s, m = [X + c * 0.12 * s, Y + 0.05 * s, z + d * 0.12 * s], w = 0.06 * s; quad(b, [X, Y, z], [m[0] + d * w, m[1], m[2] - c * w], [X + c * 0.24 * s, Y - 0.07 * s, z + d * 0.24 * s], [m[0] - d * w, m[1], m[2] + c * w], i % 2 ? '#36ab58' : '#258a44'); } };
 
+const SIZE = { denmark: 1.3, norway: 1.3, france: 1.5, egypt: 1.6 };
 const LANDMARKS = {
   // lighthouse, crane and a harbour hall
   germany(b) {
@@ -90,34 +91,59 @@ export function longship(b, x, z, s, y = 0) {
   }
 }
 
-const SEA = COUNTRIES.length; // number of all things that belong to no country
+const ROCK = { rock: ['#7d6fa6', '#9385bb', '#6c5f96'], red: ['#c06f45', '#d6865a', '#a85c3b'] };
+// A mountain with few large faces and a white top with teeth. r: numbers from dice()
+function peak(b, x, z, s, kind, r) {
+  const n = 7, turn = r(0, 6), high = 0.52 * s * r(0.85, 1.15), wide = 0.27 * s, snow = kind === 'rock' || s > 0.9;
+  const ring = (t, jag) => Array.from({ length: n }, (_, i) => { const a = turn + i / n * Math.PI * 2, q = wide * (1 - t) * (0.82 + 0.36 * ((i * 5) % 7) / 7), y = high * (t + (i % 2 ? jag : -jag)); return [x + Math.sin(a) * q, Math.max(0, y), z + Math.cos(a) * q * 0.8]; });
+  const low = ring(0, 0), mid = ring(0.56, 0.07), top = [x + wide * 0.08, high, z];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    quad(b, low[i], low[j], mid[j], mid[i], ROCK[kind][i % 3]); quad(b, mid[i], mid[j], top, top, snow ? (i % 2 ? '#ffffff' : '#e4ecff') : ROCK[kind][(i + 1) % 3]);
+  }
+}
+
+const NONE = COUNTRIES.length; // number of all things that belong to no country
 // All fixed things in one geometry. The attribute "gloss" holds the number of the country, so the shader can wake it up.
 export function buildProps(land) {
-  const b = new Builder({ gloss: true });
+  const b = new Builder({ gloss: true }), X = (x) => (x - 500) / UNIT, Z = (y) => (y - 320) / UNIT;
   COUNTRIES.forEach((c, i) => {
-    const [x, y] = PLACES[c.id], one = new Builder();
-    LANDMARKS[c.id](one);
-    b.shiny = i;
-    b.add(one.build(), { at: [0, 0, 0] }); // colours follow below
-    const from = b.p.length / 3 - one.p.length / 3;
-    for (let k = 0; k < one.c.length; k++) b.c[from * 3 + k] = one.c[k];
-    const base = Math.max(0, land.heightAt(x, y)), size = c.id === 'denmark' ? 0.95 : 1.08;
-    for (let k = from; k < b.p.length / 3; k++) { b.p[k * 3] = b.p[k * 3] * size + (x - 500) / UNIT; b.p[k * 3 + 1] = b.p[k * 3 + 1] * size + base - 0.01; b.p[k * 3 + 2] = b.p[k * 3 + 2] * size + (y - 320) / UNIT - 0.06; }
+    const [x, y] = PLACES[c.id], from = b.size, size = SIZE[c.id] || 1.4;
+    b.shiny = i; LANDMARKS[c.id](b);
+    for (let k = from; k < b.size; k++) { b.p[k * 3] = b.p[k * 3] * size + X(x); b.p[k * 3 + 1] *= size; b.p[k * 3 + 2] = b.p[k * 3 + 2] * size + Z(y); }
   });
-  b.shiny = SEA;
-  const r = dice(4711), free = (x, y) => Object.values(PLACES).every(([a, c]) => Math.hypot(a - x, (c - y) * 0.9) > 44);
-  for (let i = 0, n = 0; i < 6000 && n < 330; i++) {
-    const x = r(0, 1000), y = r(0, 640), g = land.ground(x, y), h = land.heightAt(x, y);
-    if (g.coast < 0.97 || h > 0.15 || g.wood < 0.45 + r(0, 0.3) || !free(x, y)) continue;
-    n++;
-    const X = (x - 500) / UNIT, Z = (y - 320) / UNIT, s = r(0.65, 1.1);
-    if (y < 260) pine(b, X, Z, s, r() < 0.5 ? '#2c7d4a' : '#3a8f4f', g.ice > 0.4 ? '#eef8ff' : '#45a058', h - 0.01); else if (r() < 0.25) palmTree(b, X, Z, s * 0.6, h); else bush(b, X, Z, s, h - 0.01);
+  b.shiny = NONE;
+  const r = dice(4711), places = Object.values(PLACES), taken = [];
+  const free = (x, y, room) => places.every(([a, c]) => Math.hypot(a - x, c - y) > 46 + room) && taken.every(([a, c, q]) => Math.hypot(a - x, (c - y) * 1.2) > q + room);
+  for (const { size, kind, pts } of RANGES) pts.forEach(([x, y], i) => {
+    for (const [dx, dy, s] of [[0, 0, 1], [r(16, 22), r(-12, 4), 0.72], ...(i % 2 ? [[r(-22, -15), r(2, 8), 0.6]] : [])]) {
+      if (land.ground(x + dx, y + dy).coast < 0.9 || !free(x + dx, y + dy, 0)) continue;
+      peak(b, X(x + dx), Z(y + dy), size * s, kind, r); taken.push([x + dx, y + dy, 13 * size * s]);
+    }
+  });
+  for (let i = 0, n = 0; i < 9000 && n < 190; i++) {
+    const x = r(0, 1000), y = r(0, 640), g = land.ground(x, y);
+    if (g.coast < 0.97 || g.wood < 0.4 + r(0, 0.3) || !free(x, y, 6)) continue;
+    n++; taken.push([x, y, 3]);
+    const s = r(1.5, 2.2), white = g.ice > 0.3;
+    if (y < 260) pine(b, X(x), Z(y), s, r() < 0.5 ? '#1f8a55' : '#2fa05c', white ? '#ffffff' : '#46b266', 0); else if (r() < 0.3) palmTree(b, X(x), Z(y), s * 0.62, 0); else bush(b, X(x), Z(y), s, 0);
+  }
+  return b.build();
+}
+
+// A cloud of round lumps with a flat bottom.
+export function buildCloud(seed) {
+  const b = new Builder({ gloss: true }), r = dice(seed); b.shiny = NONE;
+  for (const [x, y, z, s] of [[0, 0.12, 0, 0.3], [-0.3, 0.05, 0.04, 0.22], [0.32, 0.06, 0.02, 0.24], [0.58, 0, 0.05, 0.14], [-0.54, 0, 0.02, 0.13], [0.12, 0.02, 0.2, 0.2]]) {
+    const q = s * r(0.85, 1.15), g = new THREE.SphereGeometry(q, 11, 8), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setY(i, Math.max(p.getY(i), -0.06 - y));
+    b.add(g, { at: [x, y, z], color: '#ffffff' });
   }
   return b.build();
 }
 
 export function buildShip(color) {
-  const b = new Builder({ gloss: true }); b.shiny = SEA;
+  const b = new Builder({ gloss: true }); b.shiny = NONE;
   loft(b, [[-0.03, 0.14, 0.05], [0.06, 0.2, 0.075]], { seg: 10, color: '#7a4726' }); loft(b, [[0.045, 0.19, 0.07], [0.046, 0, 0]], { seg: 10, color: '#d9b482' });
   post(b, 0, 0.04, 0, 0.008, 0.34, '#6b4a34', 0.005, 4);
   for (const q of [[[0.015, 0.1, 0], [0.18, 0.11, 0.03], [0.015, 0.36, 0], [0.015, 0.36, 0]], [[-0.16, 0.1, 0.03], [-0.015, 0.1, 0], [-0.015, 0.32, 0], [-0.015, 0.32, 0]]]) { quad(b, ...q, color); quad(b, ...q.slice().reverse(), color); }
@@ -126,7 +152,7 @@ export function buildShip(color) {
 
 // The nose points to +x.
 export function buildPlane(color) {
-  const b = new Builder({ gloss: true }); b.shiny = SEA;
+  const b = new Builder({ gloss: true }); b.shiny = NONE;
   b.ball(0.05, { color: '#ffffff', scale: [4.2, 1, 1] }, 14, 8); b.ball(0.051, { color, at: [0, -0.012, 0], scale: [4, 0.8, 0.98] }, 14, 8); b.ball(0.03, { color: '#5cc0f0', at: [0.12, 0.028, 0], scale: [1.5, 0.8, 1] }, 8, 6);
   const wing = (x, y, z, c, w, col) => { for (const e of [1, -1]) { const q = [[x + c, y, 0], [x, y, 0], [x - c * 0.9, y + 0.012, e * z], [x - c * 0.9 + w, y + 0.012, e * z]]; quad(b, ...q, col); quad(b, ...q.reverse(), col); } };
   wing(-0.02, -0.005, 0.27, 0.11, 0.06, '#eef4fb'); wing(-0.17, 0.02, 0.1, 0.06, 0.035, '#eef4fb');
