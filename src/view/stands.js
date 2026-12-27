@@ -14,14 +14,15 @@ export function buildSeats(kind, b, glow, look, shirts) {
   let r = 7; const rnd = () => { r = (r * 16807) % 2147483647; return r / 2147483647; };
   // one step. color: '#..' or (number of the block) => colour, blocks are len metres long
   const step = (d, w, h, color, { y0 = 0, corner = true, len = 0, to = b } = {}) => {
-    const h2 = h - y0, y = y0 + h2 / 2, c = (i) => (typeof color === 'function' ? color(i) : color);
+    // A narrow edge is a little longer than its step. If both ended in the same place, they would flicker.
+    const over = w < 0.3 && !len ? w * 0.2 : 0, h2 = h - y0, y = y0 + h2 / 2, c = (i) => (typeof color === 'function' ? color(i) : color);
     for (const s of [-1, 1]) {
       const n = len ? Math.round((X1 - X0) / len) : 1, l = (X1 - X0) / n;
-      for (let i = 0; i < n; i++) to.box(l, h2, w, { color: c(i), at: [X0 + (i + 0.5) * l, y, s * (FZ + d + w / 2)] });
+      for (let i = 0; i < n; i++) to.box(l + over, h2, w, { color: c(i), at: [X0 + (i + 0.5) * l, y, s * (FZ + d + w / 2)] });
       if (corner) loft(to, [[y0, d + w, d + w, c(20 + s)], [h, d + w, d + w, c(20 + s)], [h, d, d]], { seg: 7, at: [FX, 0, s * HALF], from: s > 0 ? 0 : -PI / 2, to: s > 0 ? PI / 2 : 0 });
     }
     const n = len ? Math.round(HALF * 2 / len) : 1, l = HALF * 2 / n;
-    for (let i = 0; i < n; i++) to.box(w, h2, l, { color: c(i + 13), at: [FX + d + w / 2, y, -HALF + (i + 0.5) * l] });
+    for (let i = 0; i < n; i++) to.box(w, h2, l + over, { color: c(i + 13), at: [FX + d + w / 2, y, -HALF + (i + 0.5) * l] });
   };
   const free = (x) => AISLES.every((a) => Math.abs(x - a) > 0.75);
   // people on a step. gap(x, side) leaves places empty
@@ -44,7 +45,7 @@ export function buildSeats(kind, b, glow, look, shirts) {
     // Standing terrace of a working harbour: steep, packed, yellow barriers, containers in the corners.
     terrace() {
       rows = regular(8, 0.79, 0.6, 0.64);
-      rows.forEach(([d, w, h], i) => { step(d, w, h, i % 2 ? '#66707e' : '#57616f', { corner: false }); step(d, 0.09, h + 0.02, '#ffc22e', { corner: false }); sit(d + 0.4, h, 0.97, { space: 0.78, corner: false }); });
+      rows.forEach(([d, w, h], i) => { step(d + 0.04, w, h, i % 2 ? '#66707e' : '#57616f', { corner: false }); step(d, 0.13, h + 0.02, '#ffc22e', { y0: h - 0.16, corner: false }); sit(d + 0.4, h, 0.97, { space: 0.78, corner: false }); });
       for (const i of [2, 5]) along(rows[i][0] + 0.1, 5.2, (x, z, f, s) => { const y = rows[i][2]; const q = s ? [1.3, 0] : [0, 1.3]; b.box(s ? 2.6 : 0.12, 0.14, s ? 0.12 : 2.6, { color: '#ffc22e', at: [x, y + 1, z] }); for (const k of [-1, 1]) b.box(0.12, 1, 0.12, { color: '#ffc22e', at: [x + q[0] * k, y + 0.5, z + q[1] * k] }); });
       const paint = ['#e0482f', '#2f6fd0', '#2f9a6a', '#f0a92f'];
       for (const s of [-1, 1]) for (let k = 0; k < 3; k++) for (let q = 0; q < 2; q++) { const c = paint[(k + q + (s > 0 ? 2 : 0)) % 4], x = FX + 1.7 + q * 2.6, z = s * (HALF + 3.2), y = 1 + k * 2; b.box(2.4, 1.9, 5.4, { color: c, at: [x, y, z] }); for (let t = -2; t <= 2; t++) b.box(2.5, 1.6, 0.14, { color: '#26364f', at: [x, y, z + t] }); }
@@ -194,7 +195,7 @@ export function buildSeats(kind, b, glow, look, shirts) {
         const c = Math.cos(turn), s = Math.sin(turn), P = (u, y, v) => [cx + u * c - v * s, y, cz + u * s + v * c], n = 12;
         const edge = (i, k) => { const u = i / n * 2 - 1, bend = u ** 4, y = 0.05 + k * (1.7 + bend * 1.5); return [u * len / 2 * (0.94 + k * 0.08), y, (1 - k) * 0.5 - 0.2 + bend * 1.7]; };
         for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) quad(b, P(...edge(i, k / 3)), P(...edge(i + 1, k / 3)), P(...edge(i + 1, (k + 1) / 3)), P(...edge(i, (k + 1) / 3)), planks[k % 2]);
-        for (let i = 2; i < n - 1; i++) { const e = edge(i, 0.72); const [x, y, z] = P(e[0], e[1], e[2] - 0.12); b.add(log(0.12, 0.5), { color: paint[i % 4], at: [x, y, z], rot: turn ? [0, 0, PI / 2] : [PI / 2, 0, 0] }); }
+        for (let i = 2; i < n - 1; i++) { const e = edge(i, 0.72); const [x, y, z] = P(e[0], e[1], e[2] - 0.12 - (i % 2) * 0.04); b.add(log(0.12, 0.5), { color: paint[i % 4], at: [x, y, z], rot: turn ? [0, 0, PI / 2] : [PI / 2, 0, 0] }); }
         for (const e of [-1, 1]) { const q = [[0.5, 3, 1.5], [0.525, 4.6, 1.5], [0.515, 5.9, 1.5], [0.47, 6.6, 1.4]].map(([u, y, v]) => P(e * u * len, y, v)); for (let i = 0; i < 3; i++) beam(b, q[i], q[i + 1], 0.55 - i * 0.07, '#c8923a'); b.ball(0.5, { color: '#c8923a', at: P(e * 0.45 * len, 6.6, 1.4), scale: [1.3, 0.8, 0.8] }, 7, 5); }
       };
       rows.forEach(([d, w, h], i) => { step(d + 0.45, w, h, planks[i % 2], { corner: false }); sit(d + 0.95, h, 0.85, { corner: false, space: 0.95, gap: (x, s) => (s ? Math.abs(x + 8.5 + 0) < 0.8 : false) }); });

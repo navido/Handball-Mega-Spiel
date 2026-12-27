@@ -5,7 +5,7 @@ import { INTRO, introStage } from '../../src/shared/intro.js';
 import { TEXTS } from '../../src/shared/i18n.js';
 import { flight } from '../../src/view/flight.js';
 import * as THREE from 'three';
-import { AISLES, standFan, streetFan } from '../../src/view/fans.js';
+import { AISLES, FAN_WIDE, standFan, streetFan } from '../../src/view/fans.js';
 import { Builder } from '../../src/view/geo.js';
 import { HALLS } from '../../src/view/halls.js';
 import { MOODS } from '../../src/view/moods.js';
@@ -97,4 +97,52 @@ test('a round shape closes exactly, a gap would let ink dots through on the cour
   const p = b.build().getAttribute('position'), ends = new Map();
   for (let i = 0; i < p.count; i++) if (p.getX(i) > 48 && Math.abs(p.getZ(i)) < 0.01) ends.set(`${p.getX(i)} ${p.getZ(i) + 0}`, true);
   assert.equal(ends.size, 1);
+});
+
+/** Pairs of flat faces that lie in the same place, look the same way and have different colours. They flicker when the camera moves. */
+function fights(g) {
+  const p = g.attributes.position, c = g.attributes.color, ix = g.index, planes = new Map(), found = [];
+  for (let i = 0; i < ix.count; i += 3) {
+    const v = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(p, ix.getX(i + k)));
+    const n = v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])).normalize(), axis = ['x', 'y', 'z'].find((k) => Math.abs(n[k]) > 0.999);
+    if (!axis || (axis === 'y' && n.y < 0)) continue; // nobody sees the lower sides
+    const [a, b] = ['x', 'y', 'z'].filter((k) => k !== axis), range = (k) => [Math.min(...v.map((q) => q[k])), Math.max(...v.map((q) => q[k]))];
+    const at = v[0][axis], key = `${axis}${Math.sign(n[axis])} ${Math.round(at * 200)}`, q = ix.getX(i);
+    const face = { at, u: range(a), v: range(b), color: [c.getX(q), c.getY(q), c.getZ(q)].map((x) => x.toFixed(3)).join() };
+    const list = planes.get(key) || planes.set(key, []).get(key);
+    for (const o of list) {
+      if (o.color === face.color || Math.abs(o.at - at) > 0.002) continue;
+      const w = Math.min(o.u[1], face.u[1]) - Math.max(o.u[0], face.u[0]), h = Math.min(o.v[1], face.v[1]) - Math.max(o.v[0], face.v[0]);
+      if (w > 0.03 && h > 0.03 && w * h > 0.0075) found.push(`${key}: ${o.color} / ${face.color}, ${w.toFixed(2)} x ${h.toFixed(2)}`);
+    }
+    list.push(face);
+  }
+  return found; // boxes around the triangles: turned shapes that only touch may overlap by a few centimetres
+}
+
+test('no two faces of the stands lie in the same place, so nothing flickers', () => {
+  for (const { id } of COUNTRIES) {
+    const b = new Builder(), glow = new Builder();
+    buildSeats(STAND_OF[id], b, glow, HALLS[id], ['#ff7a1a', '#1a7ad9']);
+    const found = fights(b.build());
+    assert.equal(found.length, 0, `${id}: ${found.length}\n${[...new Set(found)].slice(0, 12).join('\n')}`);
+  }
+});
+
+test('walking fans stay behind the boards, never touch each other and never jump on the stairs', () => {
+  const fans = Array.from({ length: 34 }, () => ({})), old = [];
+  for (let t = 0; t < 150; t += 0.1) {
+    fans.forEach((p, i) => {
+      standFan(i, t, () => 0, p);
+      const along = Math.abs(Math.sin(p.face)) > 0.5; // walks along the boards, so the arms point to them
+      if (along) assert.ok(Math.abs(p.z) - FAN_WIDE * p.size > 14.6 && Math.abs(p.z) + FAN_WIDE * p.size < 15.18, `fan ${i} touches the boards or the stands`);
+      else if (old[i]) assert.ok(Math.hypot(p.x - old[i].x, p.z - old[i].z) < 0.12, `fan ${i} jumps at ${t}`);
+      old[i] = { x: p.x, z: p.z };
+    });
+    for (let a = 0; a < fans.length; a++) for (let b = 0; b < a; b++) {
+      const p = fans[a], q = fans[b], dx = Math.abs(p.x - q.x), dz = Math.abs(p.z - q.z);
+      const inGang = (f) => f.size < 1, wide = (f) => (inGang(f) ? 0.27 : FAN_WIDE) * f.size, deep = (f) => (inGang(f) ? FAN_WIDE : 0.27) * f.size;
+      assert.ok(dx > wide(p) + wide(q) || dz > deep(p) + deep(q), `fans ${a} and ${b} at ${t.toFixed(1)}: ${dx.toFixed(2)}, ${dz.toFixed(2)}`);
+    }
+  }
 });
