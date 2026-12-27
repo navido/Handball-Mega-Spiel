@@ -11,7 +11,7 @@ import { buildHall } from './hall.js';
 import { HALLS } from './halls.js';
 import { createRig } from './camera.js';
 import { INTRO } from '../shared/intro.js';
-import { glossy, time } from './paint.js';
+import { glossy, plain, time } from './paint.js';
 import { MIRROR, createMirror, createPost } from './post.js';
 import { createMarkers } from './markers.js';
 import { BALL_SIZE, createBall, createConfetti, createShadows } from './effects.js';
@@ -47,7 +47,7 @@ function kitOf(team, i) {
   };
 }
 
-export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
+export function createView(canvas, { teams, hall: hallId = 'germany', style = {} } = {}) {
   const readTeams = (list) => [0, 1].map((i) => {
     const t = list && list[i];
     return (typeof t === 'string' ? TEAMS[t] : t) || (i ? TEAMS.germany : TEAMS.blitz);
@@ -67,7 +67,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
 
   for (const l of [fill, sun]) l.layers.enable(MIRROR);
   const post = createPost(renderer), mirror = createMirror(renderer), NEUTRAL = new THREE.Color('#fff4dd'), size = new THREE.Vector2();
-  let hall = buildHall(scene, T, HALLS[hallId], hallId, mirror.uniforms), lit = '';
+  let hall = buildHall(scene, T, HALLS[hallId], hallId, mirror.uniforms, style), lit = '';
   const makeKits = () => Array.from({ length: 14 }, (_, i) => {
     const t = T[i < 7 ? 0 : 1];
     return { ...kitOf(t, i % 7), cell: i, nr: (t.players[i % 7] || {}).nr || i + 1 };
@@ -77,7 +77,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   const shapeKey = (kit, look) => JSON.stringify([look, kit.shirt, kit.accent, kit.shorts, kit.socks]);
   const kits = makeKits();
   let shirtKey = JSON.stringify(kits);
-  const material = glossy(new THREE.MeshLambertMaterial({ vertexColors: true, map: makeShirtTexture(kits), skinning: true }));
+  const material = (style.players === 'classic' ? plain : glossy)(new THREE.MeshLambertMaterial({ vertexColors: true, map: makeShirtTexture(kits), skinning: true }));
   const stoolGeometry = new Builder().box(0.42, 0.34, 0.38, { color: '#d9a066', at: [0, 0.17, -0.06] }).build(), stoolMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
   const figures = kits.map((kit, i) => {
     const f = makeFigure(lookOf(i), kit, material);
@@ -195,6 +195,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
       sun.shadow.normalBias = aerial ? 0.25 : 0.02;
       sun.shadow.mapSize.setScalar(aerial ? 2048 : 1024); sun.shadow.map?.dispose(); sun.shadow.map = null;
       if (aerial) { sun.position.set(m.sun[0], m.sun[1], m.sun[2] * s).normalize().multiplyScalar(200); sun.target.position.set(0, 0, 0); }
+      if (style.players === 'classic' && !aerial) { glow.sun.set('#fff4dd'); glow.power = 0.62; glow.sky.set('#ffffff'); glow.earth.set('#c79f7a'); glow.fill = 0.78; } // the old light
       renderer.shadowMap.autoUpdate = !aerial; renderer.shadowMap.needsUpdate = true;
       post.mood(m, aerial, hall.open);
     }
@@ -288,7 +289,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     setMode(m) { mode = m === 'menu' || m === 'team' || m === 'intro' ? m : 'match'; rig.setMode(mode); },
     intro() { return { t: rig.introT, open: hall.open, done: rig.introT >= (rig.calm ? INTRO.calm : INTRO.seconds) }; },
     showPlayer(index) { shownPlayer = Number.isInteger(index) && index >= 0 && index < 7 ? index : null; rig.closeUp(shownPlayer !== null); },
-    setHall(id) { if (id !== hallId && HALLS[id]) { hallId = id; hall.dispose(); hall = buildHall(scene, T, HALLS[id], id, mirror.uniforms); rig.setPlace(hall); } },
+    setHall(id) { if (id !== hallId && HALLS[id]) { hallId = id; hall.dispose(); hall = buildHall(scene, T, HALLS[id], id, mirror.uniforms, style); rig.setPlace(hall); } },
     setTeams(list) { T = readTeams(list); dress(); hall.setTeams(T); },
     setQuality(q) { const n = q === 'low' || q === 'medium' ? q : 'high'; if (n !== quality) { quality = n; applyQuality(); } },
     stats() { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, joke: hall.joking() }; },

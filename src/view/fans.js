@@ -19,13 +19,14 @@ export function streetFan(i, t, roof, out = {}) {
 }
 
 // Fans inside: behind the boards, and up and down the stairs between the seats.
-export function standFan(i, t, out = {}) {
+// heightAt(d) = height of the step d metres behind the front edge
+export function standFan(i, t, heightAt, out = {}) {
   const side = i % 2 ? 1 : -1, speed = 1.1 + part(i, 1) * 0.6, dir = part(i, 4) < 0.5 ? 1 : -1;
   out.size = 1;
   if (i % 3) { // stairs: up, a short look around, down
     const u = mod(part(i, 2) * STAIRS * 2 + t * speed * 0.6, STAIRS * 2), up = u < STAIRS, f = Math.min(1, Math.max(0, (up ? u : STAIRS * 2 - u) / (STAIRS - 3)));
     out.x = AISLES[Math.floor(i / 2) % AISLES.length] + (up ? 0.3 : -0.3); out.z = side * (15.1 + f * 6.2);
-    out.y = Math.max(0, Math.min(3.85, Math.floor(f * 6.2 / 1.05 + 0.95) * 0.62 + 0.13)) * (f > 0.02 ? 1 : 0);
+    out.y = heightAt(f * 6.2 - 0.08);
     out.face = f >= 1 ? (side > 0 ? Math.PI : 0) : (side > 0) === up ? 0 : Math.PI;
     out.walk = f > 0 && f < 1;
     return out;

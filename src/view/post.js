@@ -2,7 +2,7 @@
 // Without WebGL 2 it is off and the scene is drawn directly.
 import * as THREE from 'three';
 import { linear } from './geo.js';
-import { NOISE, time } from './paint.js';
+import { NOISE, plain, time } from './paint.js';
 
 const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 
@@ -33,10 +33,12 @@ export function createPost(renderer) {
       float ink = smoothstep(.02, .075, (abs(l + r - 2. * c) + abs(t + b - 2. * c)) / max(c, .0006));
       vec2 off = max(abs(at.xz) - vec2(20.5, 11.5), 0.); float out1 = length(off); // metres outside the court
       ink *= mix(mix(.85 * mix(1., .22, smoothstep(13., 32., z)), .12, smoothstep(1., 9., out1)), .72 * smoothstep(420., 90., z), aerial);
+      vec4 raw = texture2D(map, vUv); float keep = 1. - raw.a; // players in their own look: no ink around them, no grading
+      vec2 e2 = e * 1.6; ink *= min(raw.a, min(min(texture2D(map, vUv + vec2(e2.x, 0.)).a, texture2D(map, vUv - vec2(e2.x, 0.)).a), min(texture2D(map, vUv + vec2(0., e2.y)).a, texture2D(map, vUv - vec2(0., e2.y)).a)));
       // sharp in the middle, soft around it, like a lens close to a small model
-      float lens = mix(smoothstep(3.5, 15., out1) * .62, smoothstep(.2, .52, abs(vUv.y - .47)) * .8 + smoothstep(170., 520., z) * .5, aerial);
+      float lens = mix(smoothstep(4., 16., out1) * .4, smoothstep(.2, .52, abs(vUv.y - .47)) * .8 + smoothstep(170., 520., z) * .5, aerial);
       if (sky) lens *= .4;
-      vec3 col = mix(texture2D(map, vUv).rgb, texture2D(soft, vUv).rgb, clamp(lens, 0., .92));
+      vec3 col = mix(raw.rgb, texture2D(soft, vUv).rgb, clamp(lens, 0., .92));
       col = mix(col, shade * .32, ink * (1. - lens * .5));
       // mist that lies on the ground and drifts
       float D = z * len, up = ray.y / len, k = max(eye.y - base, 0.) / height;
@@ -54,6 +56,7 @@ export function createPost(renderer) {
       vec2 q = gl_FragCoord.xy / 5.5 * mat2(.866, .5, -.5, .866) * (px.y * 390. < 1.5 ? .75 : 1.); float dots = smoothstep(.5, .3, length(fract(q) - .5) * 1.25);
       col *= 1. - dots * .13 * smoothstep(.42, .08, lum);
       vec2 v = vUv - .5; col *= 1. - dot(v, v) * mix(.42, .62, aerial);
+      col = mix(col, raw.rgb, keep * (1. - aerial));
       gl_FragColor = vec4(col + (hash2(gl_FragCoord.xy) - .5) * .016, 1.);
     }`, {
     map: u(null), depth: u(null), soft: u(null), bright: u(null), px: u(new THREE.Vector2()), eye: u(new THREE.Vector3()), rayX: u(new THREE.Vector3()), rayY: u(new THREE.Vector3()), rayZ: u(new THREE.Vector3()),
@@ -90,7 +93,7 @@ export function createPost(renderer) {
     blend(k) { for (const n of ['density', 'haze', 'aerial']) mix.uniforms[n].value += (goal[n] - mix.uniforms[n].value) * k; },
     render(world, camera, w, h) {
       size(w, h);
-      renderer.setRenderTarget(full); renderer.render(world, camera); renderer.setRenderTarget(null);
+      plain.mark.value = 1; renderer.setRenderTarget(full); renderer.render(world, camera); plain.mark.value = 0; renderer.setRenderTarget(null);
       spread(soft, 0, 2); spread(bright, 0.8, 3);
       const m = mix.uniforms, e = camera.matrixWorld.elements, t = Math.tan(camera.fov * Math.PI / 360);
       m.map.value = full.texture; m.depth.value = full.depthTexture; m.soft.value = soft[0].texture; m.bright.value = bright[0].texture; m.px.value.set(1 / w, 1 / h).multiplyScalar(Math.max(1, h / 500));

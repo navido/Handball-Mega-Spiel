@@ -42,10 +42,10 @@ test('the ui shows the place, then the teams, and hides only the cut into a clos
 
 test('walking fans never step on the court or into the benches', () => {
   for (let i = 0; i < 40; i++) for (let t = 0; t < 120; t += 0.7) {
-    const p = standFan(i, t);
-    assert.ok(Math.abs(p.z) > 14.6 && Math.abs(p.z) < 22 && p.y >= 0 && p.y <= 3.85, `fan ${i} at ${t}`);
+    const p = standFan(i, t, (d) => (d < 0 ? 0 : 1));
+    assert.ok(Math.abs(p.z) > 14.6 && Math.abs(p.z) < 22 && p.y >= 0 && p.y <= 1, `fan ${i} at ${t}`);
     const roof = streetFan(i, t, true);
-    assert.ok(Math.abs(roof.x) > 38 || Math.abs(roof.z) > 27);
+    assert.ok((roof.x / 38) ** 8 + (roof.z / 27) ** 8 > 1); // outside the round wall
     assert.ok(Math.abs(roof.x) < 48 && Math.abs(roof.z) < 36);
     assert.ok(streetFan(i, t, false).x <= -40);
   }
