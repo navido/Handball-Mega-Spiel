@@ -4,6 +4,7 @@ import { t } from '../shared/i18n.js';
 import { crestSvg } from '../shared/crest.js';
 import { cleanProgress, cupGoal, METALS, placeOf, ranking, worldCup } from '../shared/world.js';
 import { ICONS } from './icons.js';
+import { starRow } from './stars.js';
 
 const metal = (level) => t(`metal.${METALS[level - 1]}`);
 
@@ -20,14 +21,13 @@ export const rankHtml = `<div class="hms-screen hms-final" data-screen="final" r
 
 export function createRank(final, table) {
   let progress = cleanProgress(null), home = null, seen = null;
-  const starsOf = (n) => [1, 2, 3].map((i) => ICONS.star.replace('<svg', `<svg class="${i <= n ? 'on' : ''}"`)).join('');
 
   function render(climb = 0) {
     if (!home) return;
     const level = worldCup(progress), goal = cupGoal(progress), doc = table.ownerDocument;
     table.querySelector('ol').replaceChildren(...ranking(progress).map((r) => {
       const li = doc.createElement('li'), team = r.team || home;
-      li.innerHTML = `<b>${r.place}</b><span class="cr">${crestSvg(team.crest)}</span><u></u><span class="st">${r.stars ? starsOf(r.stars) : ''}</span><b class="n">${r.wins}</b>`;
+      li.innerHTML = `<b>${r.place}</b><span class="cr">${crestSvg(team.crest)}</span><u></u><span class="st">${r.stars ? starRow(r.stars) : ''}</span><b class="n">${r.wins}</b>`;
       li.children[2].textContent = team.name; // typed by a child: text, never HTML
       li.setAttribute('aria-label', t('rank.row', { n: r.place, team: team.name, wins: r.wins }));
       if (!r.id) li.className = 'me';
@@ -41,7 +41,7 @@ export function createRank(final, table) {
     p.innerHTML = goal ? `<b></b><span></span><i class="bar"><i style="width:${goal.done / goal.of * 100}%"></i></i><small>${goal.done}/${goal.of}</small>` : '<b></b>';
     p.firstChild.textContent = goal ? t('cup.next', { metal: metal(goal.level) }) : t('cup.done');
     if (goal) p.children[1].textContent = t(`cup.${METALS[goal.level - 1]}`);
-    final.querySelector('.hms-stars').innerHTML = starsOf(level);
+    final.querySelector('.hms-stars').innerHTML = starRow(level);
     final.querySelector('p').textContent = level ? t('cup.name', { metal: metal(level) }) : '';
   }
   return {

@@ -40,6 +40,11 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms-diff .st .on{color:var(--sun)}
 .hms-diff button[aria-checked=true] .on{color:#e39a00}
 .hms-diff button[aria-checked=true] .st{color:#c9cfe6}
+/* mode "legend": purple, below the three others */
+.hms-diff{flex-wrap:wrap}
+.hms .hms-diff button[data-v=legend]{flex:1 0 100%;flex-direction:row;gap:.5em;min-height:36px;background:linear-gradient(100deg,#5a24b8,#a03be0);color:#fff}
+.hms .hms-diff button[data-v=legend][aria-checked=true]{background:linear-gradient(100deg,#8a45f0,#d45cff);box-shadow:inset 0 0 0 3px #fff}
+.hms .hms-screen svg.on.leg{color:#d58bff}.hms .hms-diff [data-v=legend] svg.on.leg{color:#ffe27a}.hms-stars .on.leg{filter:drop-shadow(0 .12em 0 #6a2bb8)}
 
 /* team editor: the controls on the left 60 %, the 3D preview on the right (FREE in view/camera.js) */
 .hms .crest{width:100%;height:100%;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}
@@ -168,6 +173,7 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms-rankpill svg{color:var(--sun)}
 .hms-total{position:absolute;left:var(--sl);bottom:calc(10px + var(--sb));display:flex;align-items:center;gap:5px;background:var(--panel);border-radius:14px;padding:6px 12px;font-size:18px;font-weight:900}
 .hms-total svg{color:var(--sun)}
+.hms-total .leg{display:flex;align-items:center;gap:5px;margin-left:7px}.hms-total .leg svg{color:#d58bff}
 .hms-place{width:37%;max-width:330px;flex:none;position:relative;z-index:1;background:linear-gradient(#1d2b6b,#101a42 55%);box-shadow:-8px 0 22px rgba(5,15,45,.5);padding:calc(12px + var(--st)) var(--sr) calc(12px + var(--sb)) 14px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;gap:5px;overflow-y:auto}
 .hms-place h2{font-size:26px;font-weight:900;line-height:1.05}
 .hms-place .who{align-self:stretch;display:flex;align-items:center;gap:10px;text-align:left;font-size:16px;line-height:1.1;background:linear-gradient(105deg,rgba(255,255,255,.22),rgba(255,255,255,0) 60%) var(--c);color:var(--ink);border-radius:14px;padding:8px 10px;box-shadow:0 4px 0 rgba(0,0,0,.28)}

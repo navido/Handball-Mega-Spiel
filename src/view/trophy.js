@@ -7,7 +7,7 @@ import { mark } from './paint.js';
 import { METALS } from '../shared/world.js';
 
 export { METALS };
-// stars 1..3 -> metal, everything else -> null (no cup)
+// stars 1..4 -> metal, everything else -> null (no cup)
 export const trophyLevel = (stars) => METALS[Math.round(stars) - 1] || null;
 
 // dark, metal, light
@@ -15,6 +15,7 @@ const COLORS = {
   bronze: ['#43180a', '#c0652c', '#ffc79a'],
   silver: ['#3d4a60', '#b4c0d0', '#ffffff'],
   gold: ['#6e3203', '#f2ab14', '#fff3ae'],
+  diamond: ['#1d2f8f', '#6fd8f5', '#ffffff'],
   shadow: ['#0a1030', '#24316b', '#5668b4'], // the World Cup before the child has won it
 };
 const DEPTH = 2.2; // metres in front of the camera: nearer than every player

@@ -3,6 +3,7 @@ import { BALL_RADIUS, COURT, GOAL, HOME } from '../shared/constants.js';
 import { clamp, dirOf, dist, goalDist, lerp, lineGap, smooth } from './geometry.js';
 import { blockers, passLane } from './lanes.js';
 import { faceTo, fieldPlayers, nearest, setAnim, startDive, startJump } from './movement.js';
+import { known, learnSave, learnShot } from './legend.js';
 import { TIME, WEAK } from './tuning.js';
 
 const G = 9.8;
@@ -91,7 +92,7 @@ function keeperChance(m, p, z, y) {
   const corner = clamp(0.8 * Math.abs(z) / 1.26 + 0.2 * Math.abs(y - 1) / 0.75, 0, 1);
   const cos = Math.abs(gx - p.x) / Math.hypot(gx - p.x, p.z);
   const save = lerp(m.diff.keeperCentre, m.diff.keeperCorner, smooth(0.25, 0.8, corner));
-  return clamp(save + 0.05 * Math.max(0, goalDist(p.x, p.z, gx) - 7) + 0.16 * (1 - cos), 0, 0.96);
+  return clamp(save + 0.05 * Math.max(0, goalDist(p.x, p.z, gx) - 7) + 0.16 * (1 - cos) + m.diff.memory * known(m, z, y), 0, 0.96);
 }
 
 // Chance of a goal for a HOME shot right now. The colour of the aim marker comes from here.
@@ -177,6 +178,9 @@ function releaseShot(m, w) {
 
   if (home && result === 'goal' && !block && rng.chance(keeperChance(m, p, z, y))) result = 'save';
 
+  const lesson = home && !block && result === 'save' && m.diff.memory > 0 && known(m, z, y) > 0.5; // saved because the keeper knew it
+  if (home && !block && !w.weak && result !== 'miss') learnShot(m, z, y);
+
   if (w.weak && result === 'goal' && !block && rng.chance(WEAK.hold)) result = 'save';
 
   const d = Math.hypot(gx - b.x, z - b.z);
@@ -187,7 +191,7 @@ function releaseShot(m, w) {
   b.vy = (y - b.y) / time + (G * time) / 2;
   m.windup = null;
   m.flight = {
-    kind: 'shot', shooter: p.id, team, t: 0, time, z, y, result, seven: w.seven, weak: w.weak, dived: false,
+    kind: 'shot', shooter: p.id, team, t: 0, time, z, y, result, seven: w.seven, weak: w.weak, lesson, dived: false,
     block: block ? { id: block.p.id, at: block.u } : null,
     auto: rng.next(), good: rng.next(), wrongWay: rng.chance(0.6),
   };
@@ -268,6 +272,7 @@ function moveShot(m, dt) {
   if (f.t < f.time && !atKeeper) return;
   if (!atKeeper) { b.x = dir * COURT.halfLength; b.z = f.z; b.y = f.y; }
   endShot(m);
+  if (f.team !== HOME && (result === 'goal' || result === 'save')) learnSave(m, f.z, result === 'goal');
   if (result === 'goal') {
     s.stats[f.team].goals++;
     s.score[f.team]++;
@@ -279,6 +284,7 @@ function moveShot(m, dt) {
   if (result === 'save') {
     s.stats[gk.team].saves++;
     m.emit('save', { team: gk.team, player: gk.id });
+    if (f.lesson) m.emit('tactic', { team: gk.team, plan: 'memory' });
     m.lastTouch = gk.team;
     // Sometimes the AWAY keeper only parries and there is a rebound.
     if (f.team === HOME && !f.weak && m.rng.chance(0.2)) {

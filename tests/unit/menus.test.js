@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { countUp } from '../../src/ui/logic.js';
 import { worldHtml } from '../../src/ui/world.js';
+import { ROUTE } from '../../src/shared/map.js';
+import { starRow } from '../../src/ui/stars.js';
 import { CSS } from '../../src/ui/css.js';
 import { COUNTRIES, STARS } from '../../src/shared/world.js';
 import { METALS, placeTrophy, trophyLevel } from '../../src/view/trophy.js';
@@ -20,9 +22,9 @@ test('the score counts up and ends at the right value', () => {
 });
 
 test('the stars of a win choose the metal of the cup', () => {
-  assert.deepEqual([0, 1, 2, 3].map(trophyLevel), [null, ...METALS]);
-  for (const bad of [undefined, null, NaN, -1, 4]) assert.equal(trophyLevel(bad), null);
-  assert.deepEqual(['easy', 'normal', 'hard'].map((d) => trophyLevel(STARS[d])), ['bronze', 'silver', 'gold']);
+  assert.deepEqual([0, 1, 2, 3, 4].map(trophyLevel), [null, ...METALS]);
+  for (const bad of [undefined, null, NaN, -1, 5]) assert.equal(trophyLevel(bad), null);
+  assert.deepEqual(['easy', 'normal', 'hard', 'legend'].map((d) => trophyLevel(STARS[d])), ['bronze', 'silver', 'gold', 'diamond']);
 });
 
 test('the cup stands inside the free part beside the card', () => {
@@ -38,8 +40,13 @@ test('the cup stands inside the free part beside the card', () => {
 test('the map shows every country once and a route between them', () => {
   const html = worldHtml('');
   for (const c of COUNTRIES) assert.equal(html.split(`data-land="${c.id}"`).length, 2, c.id);
-  assert.equal(html.split('data-leg=').length, COUNTRIES.length);
+  assert.deepEqual(ROUTE.map((l) => l.id), COUNTRIES.slice(1).map((c) => c.id));
   assert.ok(!/NaN|undefined/.test(html));
+});
+
+test('a legend win shows three stars in another colour', () => {
+  const on = (n) => [starRow(n).split('class="on').length - 1, starRow(n).includes('leg')];
+  assert.deepEqual([0, 1, 3, 4].map(on), [[0, false], [1, false], [3, false], [3, true]]);
 });
 
 test('every animation of the styles exists, and reduced motion switches all of them off', () => {
