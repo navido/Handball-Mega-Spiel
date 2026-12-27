@@ -71,8 +71,8 @@ export const TIME = {
   sixSeven: 3.6, // six seven gesture: 0.6 for the camera to arrive, then 3 seconds
   idle: 12, // seconds without a command until the HOME carrier acts alone
   idleNext: 3, // ... and until it acts again
-  passiveWarn: 22, // length of an attack until the referees raise an arm for passive play
-  passive: 30, // longest HOME attack before the shot is forced
+  passiveWarn: 12, // length of an attack until the referees raise an arm for passive play
+  passive: 18, // longest HOME attack before the shot is forced
   suspension: 20,
   windup: 0.28, // HOME: from lifting the finger to the release
   awayWindup: 0.45, // AWAY: longer, so that a child sees the shot coming
@@ -80,4 +80,7 @@ export const TIME = {
   still: 0.7, // a steered player stands this long before running alone again
   sevenAuto: 9, // HOME seven-metre throw without a command
 };
+// A shot that the child did not ask for: slow, towards the middle, and the keeper nearly always holds it.
+// Waiting must never be better than shooting.
+export const WEAK = { hold: 0.97, corner: 0.45, speed: 15 };
 export const AIM_SLOWMO = 0.45;

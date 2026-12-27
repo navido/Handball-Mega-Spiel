@@ -279,7 +279,7 @@ export function thinkHome(m) {
   if (m.holdT < 0.6) return;
   const c = shotChance(m, p);
   if (c.gd < 11 && (passive || c.value > 0.55 || a.autoPasses >= 2)) {
-    return startShot(m, p, (c.side || m.rng.sign()) * m.rng.range(0.3, 0.95), m.rng.next());
+    return startShot(m, p, (c.side || m.rng.sign()) * m.rng.range(0.3, 0.95), m.rng.next(), true);
   }
   const o = bestPass(m, p);
   if (!o) return;

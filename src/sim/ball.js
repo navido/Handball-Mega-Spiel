@@ -3,7 +3,7 @@ import { BALL_RADIUS, COURT, GOAL, HOME } from '../shared/constants.js';
 import { clamp, dirOf, dist, goalDist, lerp, lineGap, smooth } from './geometry.js';
 import { blockers, passLane } from './lanes.js';
 import { faceTo, fieldPlayers, nearest, setAnim, startDive, startJump } from './movement.js';
-import { TIME } from './tuning.js';
+import { TIME, WEAK } from './tuning.js';
 
 const G = 9.8;
 const keeperOf = (m, team) => m.state.players[team * 7];
@@ -101,13 +101,14 @@ export function goalChance(m, p, z, y, seven = false) {
   return free;
 }
 
-// The shooter starts the throw. The ball leaves the hand in releaseShot().
-export function startShot(m, p, z, h) {
+// The shooter starts the throw. The ball leaves the hand in releaseShot(). weak: see WEAK in tuning.js.
+export function startShot(m, p, z, h, weak = false) {
+  if (weak) z *= WEAK.corner;
   const seven = m.state.phase === 'seven';
   const gx = dirOf(p.team) * COURT.halfLength;
   const gd = goalDist(p.x, p.z, gx);
   const time = p.team === HOME ? TIME.windup : TIME.awayWindup;
-  m.windup = { id: p.id, z, h, t: 0, time, seven, wall: null };
+  m.windup = { id: p.id, z, h, t: 0, time, seven, weak, wall: null };
   // The lane counts at the moment the child lets go, just as the colour of the aim marker showed it.
   if (p.team === HOME && !seven) m.windup.wall = blockers(m, p, aimPoint(z, h).z);
   faceTo(m, p, gx, 0, time + 0.3);
@@ -176,15 +177,17 @@ function releaseShot(m, w) {
 
   if (home && result === 'goal' && !block && rng.chance(keeperChance(m, p, z, y))) result = 'save';
 
+  if (w.weak && result === 'goal' && !block && rng.chance(WEAK.hold)) result = 'save';
+
   const d = Math.hypot(gx - b.x, z - b.z);
-  const speed = home ? 21 : diff.awayShotSpeed;
+  const speed = w.weak ? WEAK.speed : home ? 21 : diff.awayShotSpeed;
   const time = Math.max(home ? 0.25 : 0.42, d / speed);
   b.vx = (gx - b.x) / time;
   b.vz = (z - b.z) / time;
   b.vy = (y - b.y) / time + (G * time) / 2;
   m.windup = null;
   m.flight = {
-    kind: 'shot', shooter: p.id, team, t: 0, time, z, y, result, seven: w.seven, dived: false,
+    kind: 'shot', shooter: p.id, team, t: 0, time, z, y, result, seven: w.seven, weak: w.weak, dived: false,
     block: block ? { id: block.p.id, at: block.u } : null,
     auto: rng.next(), good: rng.next(), wrongWay: rng.chance(0.6),
   };
@@ -278,7 +281,7 @@ function moveShot(m, dt) {
     m.emit('save', { team: gk.team, player: gk.id });
     m.lastTouch = gk.team;
     // Sometimes the AWAY keeper only parries and there is a rebound.
-    if (f.team === HOME && m.rng.chance(0.2)) {
+    if (f.team === HOME && !f.weak && m.rng.chance(0.2)) {
       const back = -dirOf(f.team);
       return dropBall(m, back * m.rng.range(7, 10), 3, m.rng.range(-3, 3));
     }

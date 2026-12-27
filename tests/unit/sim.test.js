@@ -50,13 +50,30 @@ test('passive play: one warning after a long attack, and it ends with the shot o
       m.command({ type: 'move', x: s.possession === 0 ? -0.2 : 0, z: 0.1 }); // the child only strolls about
       m.step(STEP); if (s.phase === 'play') since += STEP;
       const list = m.drainEvents(), now = list.filter((e) => e.type === 'passive');
-      if (now.length) { warned++; assert.equal(now.length, 1); assert.deepEqual([now[0].team, s.passive], [s.possession, true]); assert.ok(since > 21, `after ${since} s`); }
+      if (now.length) { warned++; assert.equal(now.length, 1); assert.deepEqual([now[0].team, s.passive], [s.possession, true]); assert.ok(since > 11, `after ${since} s`); }
       if (s.shot || s.phase !== 'play') assert.equal(s.passive, false);
-      if (list.some((e) => e.type === 'shot' && e.team === 0) && since > 29) shots++;
+      if (list.some((e) => e.type === 'shot' && e.team === 0) && since > 17) shots++;
     }
   }
   assert.ok(warned > 3, `${warned} warnings`);
   assert.ok(shots > 0, 'the shot is forced in the end');
+});
+
+test('a shot that the child did not ask for almost never goes in', () => {
+  let shots = 0, goals = 0;
+  for (const difficulty of LEVELS) {
+    for (let seed = 1; seed <= 60; seed++) {
+      let auto = false;
+      playMatch({ seed, difficulty, skill: 'idle', onStep: ({ state: s }, events) => {
+        for (const e of events) {
+          if (e.type === 'shot') { auto = e.team === 0 && s.phase === 'play'; if (auto) shots++; }
+          if (e.type === 'goal' && e.team === 0 && auto) goals++;
+        }
+      } });
+    }
+  }
+  console.log(`# ${goals} goals from ${shots} automatic shots`);
+  assert.ok(shots > 200 && goals / shots < 0.05, `${goals} of ${shots}`);
 });
 
 test('4 against 4 plus keepers, and all seven players of a team play', () => {
