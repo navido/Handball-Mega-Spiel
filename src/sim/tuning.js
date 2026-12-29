@@ -104,5 +104,6 @@ export const WEAK = { hold: 0.97, corner: 0.45, speed: 15 };
 // Part of the saves where the ball bounces off the keeper, [HOME, AWAY]. Then both teams can get it.
 export const PARRY = [0.45, 0.2];
 export const AIM_SLOWMO = 0.45;
-// The super throw: after `streak` goals of HOME in a row the child has one. A turn in the air, then a burning ball that almost always goes in.
-export const SUPER = { streak: 3, windup: 0.5, speed: 25, save: 0.06, slowmo: 0.55 };
+// A team burns after `streak` goals in a row, until the other team scores. Then every throw is a spin throw:
+// the ball flies faster, more shots go in (factor on the chance of a goal), passes are faster, and HOME may shoot from further away.
+export const FIRE = { streak: 3, windup: [0.36, 0.45], speed: 1.2, goal: 1.2, pass: 1.1, range: 20 };

@@ -11,7 +11,7 @@
 import { AWAY, COURT, HALF_SECONDS, HOME, ROLES } from '../shared/constants.js';
 import { clamp, dist, goalDist } from './geometry.js';
 import { createRng } from './rng.js';
-import { AIM_SLOWMO, SUPER, TIME, tune } from './tuning.js';
+import { AIM_SLOWMO, FIRE, TIME, tune } from './tuning.js';
 import { fieldPlayers, goTo, movePlayers, nearest } from './movement.js';
 import { aimPoint, canCatch, commandSave, goalChance, moveBall, moveWindup, startShot, throwPass } from './ball.js';
 import { awayTackles, chaseLoose, moveAttack, moveDefence, moveKeeper, passList, thinkAway, thinkHome } from './ai.js';
@@ -45,7 +45,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     phase: 'kickoff', phaseT: 0, half: 1, clock: halfSeconds, score: [0, 0], possession: HOME, slowmo: 1, passive: false,
     controlled: null, players,
     ball: { x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, owner: null, mode: 'held', target: null, fire: false },
-    passOptions: [], super: { streak: 0, ready: false, can: false }, shot: null, seven: null, aim: null,
+    passOptions: [], fire: null, shot: null, seven: null, aim: null,
     stats: [0, 1].map(() => ({ shots: 0, goals: 0, saves: 0, steals: 0 })),
     drill: DRILLS[drill] ? { id: drill, done: 0, need: DRILLS[drill].need, misses: 0, t: 0, target: null } : null,
   };
@@ -61,7 +61,8 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     })),
     attack: null, // timers and plans of the current attack
     windup: null, // a throw that has started but not left the hand
-    hot: false, fireNews: false, // the ball of a super throw burns, and a new super throw is not announced yet
+    row: { team: null, n: 0 }, // who has scored the last goals, and how many in a row
+    hot: false, fireNews: false, // the ball of a spin throw burns, and a new fire is not announced yet
     flight: null, // private details of the current pass or shot
     still: 0, steeredId: null, // the player just steered stands still for a moment after the thumb is lifted
     move: null, // { x, z } direction of the child's thumb, length 0..1
@@ -157,8 +158,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     state.passOptions = phase === 'play' && state.possession === HOME && ball.owner !== null && !m.windup
       ? passList(m, players[ball.owner]) : [];
     state.aim = publicAim();
-    state.super.can = canSuper();
-    ball.fire = m.hot || (state.super.ready && state.possession === HOME && carrier !== null);
+    ball.fire = m.hot || (state.fire === state.possession && carrier !== null);
     // Passive play: the referees raise an arm until the shot or the end of the attack.
     const passive = phase === 'play' && !state.shot && m.attack.t > TIME.passiveWarn;
     if (passive && !m.attack.warned) { m.attack.warned = true; m.emit('passive', { team: state.possession }); }
@@ -171,13 +171,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     if (state.possession !== HOME || m.windup || state.shot) return null;
     if (phase === 'seven') return seven.ready ? players[seven.shooter] : null;
     const p = phase === 'play' && ball.owner !== null ? players[ball.owner] : null;
-    return p && p.role !== 'GK' && goalDist(p.x, p.z, COURT.halfLength) <= SHOT_RANGE ? p : null;
-  }
-
-  // May the child throw the super throw now? During a pass the catcher throws it.
-  function canSuper() {
-    const { ball, phase, possession, super: v } = state, p = players[ball.owner ?? ball.target];
-    return v.ready && phase === 'play' && possession === HOME && !m.windup && !!p && p.team === HOME && p.role !== 'GK' && goalDist(p.x, p.z, COURT.halfLength) <= SHOT_RANGE;
+    return p && p.role !== 'GK' && goalDist(p.x, p.z, COURT.halfLength) <= (state.fire === HOME ? FIRE.range : SHOT_RANGE) ? p : null;
   }
 
   function publicAim() {
@@ -194,7 +188,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     if (state.ball.owner !== null && m.aimFor !== state.ball.owner) { m.aimFor = state.ball.owner; m.aimT = 0; }
     const slow = state.phase === 'play' && state.aim && m.aimT < TIME.aimSlow;
     if (slow) m.aimT += dt;
-    state.slowmo = m.windup?.hot ? SUPER.slowmo : slow ? AIM_SLOWMO : 1;
+    state.slowmo = slow ? AIM_SLOWMO : 1;
   }
 
   function step(dt) {
@@ -283,17 +277,6 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
       m.attack.autoPasses = 0;
       m.attack.lastPasser = p.id;
       throwPass(m, p, to);
-      return true;
-    }
-    if (cmd.type === 'super') {
-      if (!canSuper()) return false;
-      m.aim = null; state.aim = null; m.idleT = 0;
-      if (ball.owner === null || m.freeThrow > 0.35) { m.queued = { cmd: { type: 'super' }, at: m.time }; return true; }
-      const p = players[ball.owner], chance = (z) => { const at = aimPoint(z, 0.95); return goalChance(m, p, at.z, at.y); };
-      m.freeThrow = 0;
-      startShot(m, p, chance(-1) > chance(1) ? -0.95 : 0.95, 0.95, false, true);
-      m.hot = true;
-      Object.assign(state.super, { streak: 0, ready: false, can: false }); // nothing can stop the throw any more, so it is used up
       return true;
     }
     if (cmd.type === 'defend') {

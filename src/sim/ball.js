@@ -4,9 +4,11 @@ import { clamp, dirOf, dist, goalDist, lerp, lineGap, smooth } from './geometry.
 import { blockers, passLane } from './lanes.js';
 import { faceTo, fieldPlayers, nearest, setAnim, startDive, startJump } from './movement.js';
 import { known, learnSave, learnShot } from './legend.js';
-import { PARRY, SUPER, TIME, WEAK } from './tuning.js';
+import { FIRE, PARRY, TIME, WEAK } from './tuning.js';
 
 const G = 9.8;
+const burns = (m, team) => m.state.fire === team;
+const hotter = (chance) => Math.min(0.97, chance * FIRE.goal); // chance of a goal for a burning team
 const keeperOf = (m, team) => m.state.players[team * 7];
 
 function setBall(m, mode, owner, target) {
@@ -33,7 +35,7 @@ export function giveBall(m, p) {
 export function throwPass(m, from, to, quiet = false) {
   const s = m.state, b = s.ball;
   const d = Math.hypot(to.x - b.x, to.z - b.z);
-  const speed = quiet ? 19 : d > 14 ? 22 : 18;
+  const speed = (quiet ? 19 : d > 14 ? 22 : 18) * (from && !quiet && burns(m, from.team) ? FIRE.pass : 1);
   const f = { kind: 'pass', from: from ? from.id : null, to: to.id, quiet, t: 0, time: Math.max(0.16, d / speed), x: b.x, y: b.y, z: b.z, arc: 0.1 + d * 0.035, rival: null, at: 0 };
   if (from) {
     setAnim(from, 'pass');
@@ -97,35 +99,36 @@ function keeperChance(m, p, z, y) {
 }
 
 // Chance of a goal for a HOME shot right now. The colour of the aim marker comes from here.
-export function goalChance(m, p, z, y, seven = false) {
+export function goalChance(m, p, z, y, seven = false, hot = burns(m, p.team)) {
   let free = 1 - keeperChance(m, p, z, y);
   if (!seven) for (const c of blockers(m, p, z)) free *= 1 - clamp(c.chance * m.diff.wall, 0, 0.95);
-  return free;
+  return hot ? hotter(free) : free;
 }
 
-// The shooter starts the throw. The ball leaves the hand in releaseShot(). weak: see WEAK, hot = super throw: see SUPER in tuning.js.
-export function startShot(m, p, z, h, weak = false, hot = false) {
+// The shooter starts the throw. The ball leaves the hand in releaseShot(). weak: see WEAK in tuning.js.
+// A burning team throws a spin throw (hot), see FIRE.
+export function startShot(m, p, z, h, weak = false) {
+  const hot = !weak && burns(m, p.team);
   if (weak) z *= WEAK.corner;
   const seven = m.state.phase === 'seven';
   const gx = dirOf(p.team) * COURT.halfLength;
   const gd = goalDist(p.x, p.z, gx);
-  const time = hot ? SUPER.windup : p.team === HOME ? TIME.windup : TIME.awayWindup;
+  const time = hot && !seven ? FIRE.windup[p.team] : p.team === HOME ? TIME.windup : TIME.awayWindup;
   m.windup = { id: p.id, z, h, t: 0, time, seven, weak, hot, wall: null };
   // The lane counts at the moment the child lets go, just as the colour of the aim marker showed it.
   if (p.team === HOME && !seven) m.windup.wall = blockers(m, p, aimPoint(z, h).z);
   faceTo(m, p, gx, 0, time + 0.3);
-  if (!hot && (seven || gd > 11)) {
+  if (seven || (!hot && gd > 11)) {
     setAnim(p, 'shoot');
     m.goTo(p, p.x, p.z, 1);
   } else {
     setAnim(p, hot ? 'spinshot' : 'jumpshot');
     const b = m.body[p.id];
     const len = Math.hypot(gx - p.x, p.z);
-    const v = hot ? 2.1 : 2.9;
-    b.vx = ((gx - p.x) / len) * v;
-    b.vz = (-p.z / len) * v;
+    b.vx = ((gx - p.x) / len) * 2.9;
+    b.vz = (-p.z / len) * 2.9;
     b.landing = true;
-    startJump(m, p, hot ? 0.85 : 0.55 * (p.team === HOME ? 1 : m.diff.jump), time * 2.1);
+    startJump(m, p, (hot ? 0.7 : 0.55) * (p.team === HOME ? 1 : m.diff.jump), time * 2.1);
   }
 }
 
@@ -151,8 +154,8 @@ function releaseShot(m, w) {
   if (home) {
     const sigma = diff.aimNoise + 0.012 * Math.max(0, gd - 7) + 0.03 * pressure;
     const at = aimPoint(w.z, w.h);
-    z = at.z + (w.hot ? 0 : rng.noise(sigma));
-    y = at.y + (w.hot ? 0 : rng.noise(sigma * 0.7));
+    z = at.z + rng.noise(sigma);
+    y = at.y + rng.noise(sigma * 0.7);
   } else {
     z = clamp(w.z, -1, 1) * GOAL.halfWidth * 0.88;
     y = 0.25 + clamp(w.h, 0, 1) * 1.45;
@@ -164,7 +167,7 @@ function releaseShot(m, w) {
 
   // Defenders in the lane.
   let block = null;
-  if (!w.seven && !w.hot) { // a super throw goes over every block
+  if (!w.seven) {
     const list = w.wall || blockers(m, p, z);
     const tapped = m.tackle && m.tackle.block ? s.players[m.tackle.id] : null;
     if (tapped && !list.some((c) => c.p === tapped)) {
@@ -178,7 +181,12 @@ function releaseShot(m, w) {
     }
   }
 
-  if (home && result === 'goal' && !block && rng.chance(w.hot ? SUPER.save : keeperChance(m, p, z, y))) result = 'save';
+  if (home && result === 'goal' && !block && rng.chance(keeperChance(m, p, z, y))) result = 'save';
+  // The fire: some shots that would be blocked or saved go in, so that the chance is the one of the aim marker.
+  if (home && w.hot && (block || result === 'save')) {
+    const plain = goalChance(m, p, z, y, w.seven, false);
+    if (rng.chance((hotter(plain) - plain) / (1 - plain))) { block = null; result = 'goal'; }
+  }
 
   const lesson = home && !block && result === 'save' && m.diff.memory > 0 && known(m, z, y) > 0.5; // saved because the keeper knew it
   if (home && !block && !w.weak && result !== 'miss') learnShot(m, z, y);
@@ -186,7 +194,7 @@ function releaseShot(m, w) {
   if (w.weak && result === 'goal' && !block && rng.chance(WEAK.hold)) result = 'save';
 
   const d = Math.hypot(gx - b.x, z - b.z);
-  const speed = w.weak ? WEAK.speed : w.hot ? SUPER.speed : home ? 21 : diff.awayShotSpeed;
+  const speed = w.weak ? WEAK.speed : (home ? 21 : diff.awayShotSpeed) * (w.hot ? FIRE.speed : 1);
   const time = Math.max(home ? 0.25 : 0.42, d / speed);
   b.vx = (gx - b.x) / time;
   b.vz = (z - b.z) / time;
@@ -194,7 +202,7 @@ function releaseShot(m, w) {
   m.windup = null;
   m.hot = w.hot;
   m.flight = {
-    kind: 'shot', shooter: p.id, team, t: 0, time, z, y, result, seven: w.seven, weak: w.weak, lesson, dived: false,
+    kind: 'shot', shooter: p.id, team, hot: w.hot, t: 0, time, z, y, result, seven: w.seven, weak: w.weak, lesson, dived: false,
     block: block ? { id: block.p.id, at: block.u } : null,
     auto: rng.next(), good: rng.next(), wrongWay: rng.chance(0.6),
   };
@@ -216,6 +224,9 @@ function releaseShot(m, w) {
   if (!home && early && m.time - early.at < (w.seven ? 2 : 1) && isRightSave(m, early)) commandSave(m, early);
 }
 
+// Chance that the HOME keeper holds the ball. A burning opponent scores more often.
+const holds = (m, save) => (m.flight.hot ? 1 - hotter(1 - save) : save);
+
 function isRightSave(m, cmd) {
   const { diff, flight: f } = m;
   const at = f.z / GOAL.halfWidth, height = f.y / GOAL.height;
@@ -232,7 +243,7 @@ export function commandSave(m, cmd) {
   const right = isRightSave(m, cmd);
   f.command = right ? 'right' : 'wrong';
   f.dived = true;
-  const reach = right ? (f.good < m.diff.goodSave ? 1 : 0.6) : 0;
+  const reach = right ? (f.good < holds(m, m.diff.goodSave) ? 1 : 0.6) : 0;
   const z = right ? f.z * reach : clamp(cmd.z, -1, 1) * 1.2;
   startDive(m, gk, z, right ? f.y : 0.3 + cmd.h * 1.5, left * 0.85);
   return true;
@@ -260,14 +271,14 @@ function moveShot(m, dt) {
   // Keeper without a command (AWAY keeper always): reacts during the flight.
   if (!f.dived && f.t > f.time * (f.team === HOME ? 0.2 : 0.6)) {
     f.dived = true;
-    if (f.team !== HOME && !f.command && f.auto < m.diff.autoSave && f.result === 'goal') f.result = 'save';
+    if (f.team !== HOME && !f.command && f.auto < holds(m, m.diff.autoSave) && f.result === 'goal') f.result = 'save';
     const left = Math.max(0.1, f.time - f.t);
     if (f.result === 'save') startDive(m, gk, f.z, f.y, left);
     else startDive(m, gk, f.wrongWay ? -f.z * 0.6 : f.z * 0.45, 0.8, left * 1.3);
   }
   let result = f.result;
   if (result !== 'miss' && result !== 'post' && f.command) {
-    result = f.command === 'right' && f.good < m.diff.goodSave ? 'save' : 'goal';
+    result = f.command === 'right' && f.good < holds(m, m.diff.goodSave) ? 'save' : 'goal';
   }
   // A save happens where the keeper is, everything else on the goal line.
   const dir = dirOf(f.team);
