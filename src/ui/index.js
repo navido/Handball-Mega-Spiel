@@ -44,7 +44,7 @@ export function createUI(root, options) {
     `<button type="button" role="radio" data-act="difficulty" data-v="${d}"><span class="st">${starRow(n)}</span><span data-t="difficulty.${d}"></span></button>`).join('')}</div>`;
 
   const ui = doc.createElement('div');
-  ui.className = 'hms guard';
+  ui.className = 'hms';
   ui.dataset.ui = '';
   ui.innerHTML = `
 <div class="hms-hud" data-screen="match" hidden>
@@ -119,7 +119,7 @@ ${linkHtml(btn, crest)}
   const school = createSchool(ui, { task: $('.hms-task'), tasks: $('.hms-hud .hms-tasks') });
   const link = createLinkUi(screens, show, (text) => on.take?.(text));
   const hints = createHints($('.hms-hint'), { project, win });
-  let screen = null, shown = {}, lastState = null, message = null, messageTimer = 0, guardTimer = 0;
+  let screen = null, shown = {}, lastState = null, message = null, messageTimer = 0, shownAt = -Infinity, guard = 0; // guard: ms after shownAt in which no tap counts
 
   // Runs fn only when the value for this key changed.
   function changed(key, value, fn) { if (shown[key] !== value) { shown[key] = value; fn(value); } }
@@ -176,9 +176,8 @@ ${linkHtml(btn, crest)}
     screens.match.inert = name !== 'match';
     if (name !== 'match') { hints.hide(); clearMessage(); hud.glow.classList.remove('on'); hud.turn.hidden = true; shown.turn = undefined; }
     // A child who still swipes when a card appears must not press a button by accident.
-    clearTimeout(guardTimer);
-    ui.classList.toggle('guard', name !== 'match');
-    guardTimer = setTimeout(() => ui.classList.remove('guard'), name === 'menu' || name === 'team' || name === 'world' || name === 'rank' || name === 'school' || name === 'link' ? 150 : 500);
+    shownAt = performance.now();
+    guard = name === 'match' ? 0 : name === 'menu' || name === 'team' || name === 'world' || name === 'rank' || name === 'school' || name === 'link' ? 150 : 500;
     if (name !== 'match') [...screens[name].querySelectorAll('.go,.hms-skip')].find((b) => !b.hidden && !b.disabled)?.focus({ preventScroll: true });
     else if (ui.contains(doc.activeElement)) doc.activeElement.blur();
   }
@@ -285,11 +284,14 @@ ${linkHtml(btn, crest)}
     difficulty: (v) => set({ difficulty: v }),
     language: (v) => { api.setLanguage(v); set({ language: v }); },
   };
+  // One press = one action, also for a double tap on a button that opens another screen. The time of the tap decides, not a
+  // timer: on a slow device a timer comes late, and then a good tap would be lost.
+  ui.addEventListener('click', (e) => {
+    if (e.detail > 0 && e.timeStamp - shownAt < guard && e.target.closest('button')) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
   ui.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]');
     if (!b) return;
-    // one press = one action, also for a double tap on a button that opens another screen
-    if (screen !== 'match' && ui.classList.contains('guard') && e.detail > 0) return;
     actions[b.dataset.act](b.dataset.v);
   });
   ui.addEventListener('keydown', (e) => { // arrow keys inside a radio group
@@ -308,6 +310,7 @@ ${linkHtml(btn, crest)}
   if (upright.addEventListener) upright.addEventListener('change', onUpright); else upright.addListener?.(onUpright);
 
   const api = {
+    get ready() { return performance.now() - shownAt >= guard; }, // taps count again after a new screen
     showMenu() { lastState = null; show('menu'); },
     showTeam() { editor.open(); show('team'); },
     showWelcome() { show('welcome'); },

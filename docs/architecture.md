@@ -383,6 +383,8 @@ What a gesture means depends on the state:
     ui.setLanguage('de'|'en')
     ui.link.link(step) / ui.link.warn(key) / ui.link.copied() / ui.link.lobby({ hall, host, choice }) // two phones (link.js). onLink and on.<action>() report the buttons
 
+After a new screen no tap counts for a moment (0.15 or 0.5 seconds), so that a child who still swipes presses nothing by accident. The time of the tap decides, not a timer: on a slow device a timer comes late. `ui.ready` says whether taps count.
+
 The training is `src/ui/school.js`. The team editor is `src/ui/team.js`. It covers the left 60 % of the screen; the preview is the view on the right.
 
 `settings` = `{ sound: bool, language: 'de'|'en', difficulty }`. `main.js` stores them. Texts live in `src/shared/i18n.js`: `t(key, vars)`, `setLanguage(lang)`, `getLanguage()`.

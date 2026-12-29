@@ -1,8 +1,10 @@
 // The ceremony of the World Cup: podium, cup, and the way back to the game.
 import { test as base, expect } from '@playwright/test';
+import { waitBeforeTaps } from './taps.js';
 
 const test = base.extend({
   page: async ({ page }, use) => {
+    waitBeforeTaps(page);
     const problems = [];
     page.on('pageerror', e => problems.push(e.stack || e.message));
     page.on('console', m => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
