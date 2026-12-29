@@ -312,7 +312,7 @@ test('the mode "legend" is hidden until the first win in the last country', asyn
     if (localStorage.getItem('handball-mega-spiel-world-1')) return;
     localStorage.setItem('handball-mega-spiel-world-1', JSON.stringify({ stars: Object.fromEntries(lands.map((l) => [l, 1])) }));
     localStorage.setItem('handball-mega-spiel-1', JSON.stringify({ difficulty: 'legend' })); // saved, but not open yet
-  }, ALL.slice(0, 8));
+  }, ALL.slice(0, 11));
   await open(page, '?seed=5&half=4');
   await openWorld(page);
   const legend = page.locator('[data-act=difficulty][data-v=legend]');
@@ -336,11 +336,11 @@ test('the mode "legend" is hidden until the first win in the last country', asyn
 });
 
 test('every hall opens without an error', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('handball-mega-spiel-world-1', '{"stars":{"germany":1,"australia":1,"usa":1,"japan":1,"brazil":1,"egypt":1,"norway":1,"france":1}}'));
+  await page.addInitScript(() => localStorage.setItem('handball-mega-spiel-world-1', '{"stars":{"germany":1,"australia":1,"usa":1,"japan":1,"brazil":1,"kenya":1,"egypt":1,"india":1,"iceland":1,"norway":1,"france":1}}'));
   await open(page);
   await page.evaluate(() => {
     __game.manual(true);
-    for (const id of ['germany', 'australia', 'usa', 'japan', 'brazil', 'egypt', 'norway', 'france', 'denmark']) {
+    for (const id of ['germany', 'australia', 'usa', 'japan', 'brazil', 'kenya', 'egypt', 'india', 'iceland', 'norway', 'france', 'denmark']) {
       document.querySelector('[data-screen=menu] [data-act=world]').click();
       document.querySelector(`[data-land=${id}]`).click();
       document.querySelector('[data-screen=world] [data-act=play]').click();
@@ -352,7 +352,7 @@ test('every hall opens without an error', async ({ page }) => {
 });
 
 test('the 3D map: no marker below the notch, and a chosen landmark stands still', async ({ page }) => {
-  await page.addInitScript((lands) => localStorage.setItem('handball-mega-spiel-world-1', JSON.stringify({ stars: Object.fromEntries(lands.map((l) => [l, 1])) })), ['germany', 'australia', 'usa', 'japan', 'brazil', 'egypt', 'norway', 'france']);
+  await page.addInitScript((lands) => localStorage.setItem('handball-mega-spiel-world-1', JSON.stringify({ stars: Object.fromEntries(lands.map((l) => [l, 1])) })), ['germany', 'australia', 'usa', 'japan', 'brazil', 'kenya', 'egypt', 'india', 'iceland', 'norway', 'france']);
   const phone = await page.context().newCDPSession(page);
   await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 59, right: 59, bottom: 21 } });
   await page.goto('/?intro=0&welcome=0');
@@ -386,7 +386,7 @@ test('the 3D map: every marker can be tapped, and the hall looks the same afterw
   const before = await picture();
   await page.evaluate(() => { __game.view.setMode('menu'); document.querySelector('[data-screen=menu] [data-act=world]').click(); for (let i = 0; i < 40; i++) __game.view.render(__game.state, 0.1); __game.run(0); });
   const spots = await page.evaluate(() => __game.view.mapSpots());
-  expect(spots.length).toBe(9);
+  expect(spots.length).toBe(ALL.length);
   for (const { id, x, y } of spots) {
     expect(x, id).toBeGreaterThan(24); expect(y, id).toBeGreaterThan(24); expect(y, id).toBeLessThan(375 - 24); expect(x, id).toBeLessThan(667 - 247 - 10);
     for (const o of spots) if (o.id !== id) expect(Math.hypot(o.x - x, o.y - y), `${id} and ${o.id}`).toBeGreaterThan(43);
@@ -501,7 +501,7 @@ test('the six seven joke on the boards comes and goes', async ({ page }) => {
   expect(seen).toEqual([false, true, false]);
 });
 
-const ALL = ['germany', 'australia', 'usa', 'japan', 'brazil', 'egypt', 'norway', 'france', 'denmark'];
+const ALL = ['germany', 'australia', 'usa', 'japan', 'brazil', 'kenya', 'egypt', 'india', 'iceland', 'norway', 'france', 'denmark'];
 const travel = (page, id) => page.evaluate((land) => {
   document.querySelector('[data-screen=menu] [data-act=world]').click();
   document.querySelector(`[data-land=${land}]`).click();
@@ -537,7 +537,7 @@ test('a tap ends the intro, and a second match starts without it', async ({ page
 });
 
 // The full picture of three countries per test: every shader has to compile, from outside and from inside.
-for (const lands of [ALL.slice(0, 3), ALL.slice(3, 6), ALL.slice(6)]) {
+for (const lands of [ALL.slice(0, 3), ALL.slice(3, 6), ALL.slice(6, 9), ALL.slice(9)]) {
   test(`the full picture works in ${lands.join(', ')}`, async ({ page }) => {
     await page.addInitScript((ids) => localStorage.setItem('handball-mega-spiel-world-1', JSON.stringify({ stars: Object.fromEntries(ids.map((id) => [id, 1])) })), ALL);
     await open(page, '?seed=5&half=20', '');

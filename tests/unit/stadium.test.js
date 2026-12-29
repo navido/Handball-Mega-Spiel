@@ -21,7 +21,7 @@ test('every country has a stadium, a mood and a name, and some are open air', ()
     assert.ok(TEXTS.de[`hall.${id}`] && TEXTS.en[`hall.${id}`], id);
     assert.equal(!PLACES[id].open, !!HALLS[id].roof, `${id}: a roof or open air`);
   }
-  assert.equal(Object.values(PLACES).filter((p) => p.open).length, 4);
+  assert.equal(Object.values(PLACES).filter((p) => p.open).length, 5);
 });
 
 test('the flight is smooth, stays out of the building and ends behind the first attack', () => {

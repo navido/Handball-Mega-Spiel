@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { along, PLACES, ROUND, ROUTE } from '../shared/map.js';
 import { COUNTRIES, isOpen, nextCountry } from '../shared/world.js';
 import { bakeLand, UNIT } from './atlas-data.js';
-import { common, drop, landMaterial, MAP_MOOD, propMaterial, ringMaterial, routeMaterial, SCALE, shadeMaterial } from './atlas-paint.js';
+import { common, drop, KINDS, landMaterial, MAP_MOOD, propMaterial, ringMaterial, routeMaterial, SCALE, shadeMaterial } from './atlas-paint.js';
 import { buildCloud, buildPlane, buildProps, buildShip } from './atlas-props.js';
 import { clamp, smooth } from './geo.js';
 import { makeNoise } from './noise.js';
@@ -41,8 +41,8 @@ export function createAtlas(renderer) {
 
   const sky = add(new THREE.SphereGeometry(300, 24, 16), skyMaterial(MAP_MOOD), -9); sky.scale.y = 0.13;
 
-  const uOpen = { value: new Array(10).fill(1) }, uPick = { value: new Array(10).fill(0) };
-  const uBase = { value: Array.from({ length: 10 }, (_, i) => { const p = PLACES[COUNTRIES[i]?.id] || [0, 0]; return new THREE.Vector3(X(p[0]), 0, Z(p[1])); }) };
+  const uOpen = { value: new Array(KINDS).fill(1) }, uPick = { value: new Array(KINDS).fill(0) };
+  const uBase = { value: Array.from({ length: KINDS }, (_, i) => { const p = PLACES[COUNTRIES[i]?.id] || [0, 0]; return new THREE.Vector3(X(p[0]), 0, Z(p[1])); }) };
   const things = propMaterial({ uOpen, uPick, uBase }), props = buildProps(land);
 
   // the shadows of all fixed things, drawn once from above
@@ -83,7 +83,7 @@ export function createAtlas(renderer) {
     sky.position.copy(cam.position); sky.rotation.x = -HORIZON;
   }
   const pixel = (p) => { v.set(p.x, p.y - drop(p.z), p.z).multiplyScalar(SCALE).project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; };
-  // The nearest camera that shows all nine markers beside the card.
+  // The nearest camera that shows all markers beside the card.
   function fit() {
     const free = W - panelOf(W), box = [Math.max(44, notch + 34), 70, free - 34, H - 80 - foot];
     for (rest.d = 6; rest.d < 26; rest.d += 0.25) {
@@ -91,7 +91,7 @@ export function createAtlas(renderer) {
       for (let n = 0; n < 6; n++) {
         place(rest.x, rest.z, rest.d);
         let l = 1e9, r = -1e9, t = 1e9, b = -1e9;
-        for (const q of uBase.value.slice(0, 9)) { const [x, y] = pixel(q); l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
+        for (const q of uBase.value.slice(0, COUNTRIES.length)) { const [x, y] = pixel(q); l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
         fits = r - l <= box[2] - box[0] && b - t <= box[3] - box[1];
         const metre = 2 * Math.tan(FOV * Math.PI / 360) * rest.d / H; // about one pixel in the middle of the picture
         rest.x += ((l + r) / 2 - (box[0] + box[2]) / 2) * metre; rest.z += ((t + b) / 2 - (box[1] + box[3]) / 2) * metre / Math.sin(PITCH);
@@ -129,7 +129,7 @@ export function createAtlas(renderer) {
     update(dt, calm) {
       age += dt; if (!calm) { time.value = (time.value + dt) % CLOCK; waited += dt; }
       // the chosen landmark grows once and then stands still: a size that never rests makes fine lattice flicker
-      for (let i = 0; i < 9; i++) uPick.value[i] += ((i === chosen ? 1 : 0) - uPick.value[i]) * (calm ? 1 : 1 - Math.exp(-dt * 11));
+      for (let i = 0; i < COUNTRIES.length; i++) uPick.value[i] += ((i === chosen ? 1 : 0) - uPick.value[i]) * (calm ? 1 : 1 - Math.exp(-dt * 11));
       const b = uBase.value[chosen]; ring.position.set(b.x, 0.03, b.z);
       for (const m of clouds) { const u = m.userData, x = cloudX(u, time.value); u.dark.position.x += x - m.position.x; m.position.x = x; m.position.y = u.up + 0.03 * Math.sin(time.value * 0.5 + u.i); }
       for (const s of ships) { const t = time.value * 0.05 + s.userData.turn; s.position.set(s.userData.x + Math.sin(t) * 0.32, 0.015 * Math.sin(time.value * 1.6 + s.userData.turn), s.userData.z + Math.cos(t * 0.8) * 0.1); s.rotation.set(0.07 * Math.sin(time.value * 1.3 + s.userData.turn), Math.cos(t) > 0 ? 0.15 : Math.PI - 0.15, 0.04 * Math.sin(time.value * 1.9)); }

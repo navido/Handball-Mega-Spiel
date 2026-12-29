@@ -37,6 +37,8 @@ function paintPattern(g, pattern, x, y) {
       else for (let q = 0; q < 10; q++) { const a = q * Math.PI / 5 - Math.PI / 2, s = q % 2 ? 8 : 19; g.lineTo(cx + Math.cos(a) * s, cy + Math.sin(a) * s); }
       g.fill();
     }
+  } else if (pattern === 'checks') {
+    for (let r = 0; r < 5; r++) for (let i = r % 2; i < 16; i += 2) g.fillRect(x + i * CW / 16, y + r * CH / 5, CW / 16, CH / 5);
   } else if (pattern === 'zigzag') {
     g.strokeStyle = g.fillStyle; g.lineWidth = 15; g.lineJoin = 'miter';
     for (const v of [0.2, 0.5, 0.8]) { g.beginPath(); for (let i = 0; i <= 16; i++) g.lineTo(x + i * CW / 16, y + v * CH + (i % 2 ? -14 : 14)); g.stroke(); }

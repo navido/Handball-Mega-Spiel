@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Builder, canvasTexture } from './geo.js';
 import { dimmed, walled } from './paint.js';
 import { MIRROR } from './post.js';
-import { beam, field, loft } from './shapes.js';
+import { beam, field, loft, post } from './shapes.js';
 
 const X = 34, Z = 24, H = 13; // inner side of the far wall, of the side walls, height
 const PI = Math.PI;
@@ -26,6 +26,24 @@ const ROOFS = {
     for (let x = -27; x <= 27; x += 9) for (const z of [-16, -5.5, 5.5, 16]) lantern(l, x, 10.6, z, z % 2 ? '#fff1cc' : '#ff9a7a');
     for (let z = -20; z <= 20; z += 5) lantern(l, X - 2.4, 6.3, z, '#ff8f70');
     pillars(b, '#c22c36', 0.9); b.box(0.9, 0.7, 48, { color: '#c22c36', at: [X - 0.6, 7.7, 0] });
+  },
+  // white arches, golden domes and coloured lamps
+  palace(b, l) {
+    for (let x = -27; x <= 30; x += 9.5) {
+      const n = 12, q = (k) => [x, 9.2 + Math.sin(k / n * PI) * 3.3, -Math.cos(k / n * PI) * 23.4];
+      for (let i = 0; i < n; i++) beam(b, q(i), q(i + 1), 0.8, i % 2 ? '#fff4e4' : '#ffd9c4');
+      for (const z of [-15, -5, 5, 15]) { b.box(0.08, 1.6, 0.08, { color: '#a8742a', at: [x, 11.7, z] }); l.ball(0.62, { color: z % 3 ? '#ffd98a' : '#ff9ac0', at: [x, 10.5, z], scale: [1, 1.25, 1] }, 9, 6); }
+    }
+    for (let z = -20; z <= 20; z += 10) b.box(0.5, 0.8, 9, { color: '#ffc23a', at: [X - 0.8, 7.9, z] });
+    pillars(b, '#fff4e4', 1.1);
+  },
+  // black columns of basalt, ribs of wood and lamps like embers
+  turf(b, l) {
+    for (let x = -30; x <= 33; x += 7) for (const s of [-1, 1]) { beam(b, [x, 9, s * 24], [x, 12.7, s * 9], 0.7, '#c08a58'); beam(b, [x, 12.6, s * 9], [x, 12.6, 0], 0.68, '#a87446'); }
+    for (const z of [-9, 9]) b.box(80, 0.45, 0.45, { color: '#8a5a3a', at: [0, 12.2, z] });
+    for (let x = -26.5; x <= 30; x += 7) for (const z of [-13, -4.5, 4.5, 13]) l.box(2.6, 0.2, 0.5, { color: z % 9 ? '#ffb27a' : '#ffe8c4', at: [x, 11, z] });
+    for (let z = -21; z <= 21; z += 2.1) post(b, X - 0.7, 0, z, 0.95, 5 + 2.2 * Math.abs(Math.sin(z * 1.7)), '#2c3040', 0.95, 6);
+    pillars(b, '#2c3040', 1.2);
   },
   // tree trunks and a roof of glass: the northern lights shine in
   timber(b, l) {
@@ -80,7 +98,7 @@ export function buildRoom(parent, look, glass) {
   }
   // hidden when the camera is higher, which happens on an iPad
   const beams = new Builder(), lamps = new Builder();
-  if (!glass) beams.box(90, 0.3, 50, { color: { pagoda: '#6b4a50', ship: '#6b4028' }[look.roof] || '#3b4d70', at: [0, H, 0] });
+  if (!glass) beams.box(90, 0.3, 50, { color: { palace: '#e8a8b0', turf: '#4a3a3a', pagoda: '#6b4a50', ship: '#6b4028' }[look.roof] || '#3b4d70', at: [0, H, 0] });
   ROOFS[look.roof](beams, lamps);
   add(roof, beams, lit); add(roof, lamps, dimmed(new THREE.MeshBasicMaterial({ vertexColors: true })));
   return { all, roof };

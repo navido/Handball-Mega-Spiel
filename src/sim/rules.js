@@ -2,8 +2,8 @@
 import { AREA, AWAY, COURT, HOME, LINEUP, isSixSeven, offCourt } from '../shared/constants.js';
 import { arcPoint, clamp, dirOf, dist, goalDist, lineGap } from './geometry.js';
 import { isClear } from './lanes.js';
-import { faceTo, fieldPlayers, goTo, isBusy, nearest, setAnim, startJump } from './movement.js';
-import { giveBall, startShot, throwPass } from './ball.js';
+import { faceTo, fieldPlayers, goTo, isBusy, movePlayers, nearest, setAnim, startJump } from './movement.js';
+import { giveBall, moveBall, startShot, throwPass } from './ball.js';
 import { SPEED, TIME } from './tuning.js';
 
 const KICKOFF = { GK: [-18.5, 0], LW: [-1, -6.5], CB: [0, 0], RW: [-1, 6.5], PV: [-1.6, 1.9] };
@@ -160,8 +160,23 @@ export function endHalf(m) {
   }
   m.setPhase('end');
   m.emit('end', { score: [...s.score] });
-  const [a, b] = s.score;
-  for (const p of s.players) if (!offCourt(p)) setAnim(p, a === b ? 'cheer' : (a > b) === (p.team === HOME) ? 'cheer' : 'sad');
+  settle(m, 0);
+}
+
+// After the whistle nobody stays in the air or in the goal area: jumps end, and who has landed there runs out.
+// Then everybody stands still. At the end of the match they are happy or sad.
+export function settle(m, dt) {
+  const s = m.state, [a, b] = s.score;
+  for (const p of s.players) if (!offCourt(p)) goTo(m, p, p.x, p.z, 1);
+  if (dt > 0) {
+    movePlayers(m, dt);
+    if (s.ball.mode === 'held') moveBall(m, dt);
+  }
+  if (s.phase !== 'end') return;
+  for (const p of s.players) {
+    if (offCourt(p) || m.body[p.id].landing || m.body[p.id].jump || p.anim === 'cheer' || p.anim === 'sad') continue;
+    setAnim(p, a === b || (a > b) === (p.team === HOME) ? 'cheer' : 'sad');
+  }
 }
 
 export function resume(m) {

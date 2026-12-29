@@ -2,6 +2,7 @@
 // The ink lines around the things come from post.js, as at the halls. Without post.js the picture is simpler, but complete.
 import * as THREE from 'three';
 import { ROUND } from '../shared/map.js';
+import { COUNTRIES } from '../shared/world.js';
 import { UNIT } from './atlas-data.js';
 
 export const SCALE = 14; // metres per unit of the map. post.js measures in metres, and so the map looks as large as a hall from outside
@@ -58,8 +59,9 @@ export const landMaterial = (uniforms) => new THREE.ShaderMaterial({
 });
 
 // Landmarks, mountains, trees, clouds, ships and the plane. uOpen: 0 = closed (cool and grey), 1 = open. uPick grows the chosen landmark.
-const PROP = 'attribute vec3 color; attribute float gloss; uniform float uOpen[10], uPick[10]; uniform vec3 uBase[10]; varying vec3 vC, vN, vP; varying float vOpen;';
-const GROW = `int i = int(gloss + .5); float pick = 0., open = 1.; vec3 base = vec3(0.); for (int k = 0; k < 10; k++) if (k == i) { pick = uPick[k]; open = uOpen[k]; base = uBase[k]; }
+export const KINDS = COUNTRIES.length + 1; // one number per country, and one for all other things
+const PROP = `attribute vec3 color; attribute float gloss; uniform float uOpen[${KINDS}], uPick[${KINDS}]; uniform vec3 uBase[${KINDS}]; varying vec3 vC, vN, vP; varying float vOpen;`;
+const GROW = `int i = int(gloss + .5); float pick = 0., open = 1.; vec3 base = vec3(0.); for (int k = 0; k < ${KINDS}; k++) if (k == i) { pick = uPick[k]; open = uOpen[k]; base = uBase[k]; }
   vec3 q = position; if (i < 9) q = base + (q - base) * vec3(1. + pick * .16, 1. + pick * .24, 1. + pick * .16);`;
 export const propMaterial = (uniforms) => new THREE.ShaderMaterial({
   uniforms: { ...common, ...uniforms }, side: THREE.DoubleSide,

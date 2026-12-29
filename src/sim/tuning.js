@@ -56,22 +56,30 @@ export const STYLES = {
   wall: { wall: 1.15, stepOut: 1.05, tackleRate: 1.2, awayShotSpeed: 0.95 }, // strong defence
   tempo: { awaySprint: 1.15, passTempo: 0.75, defSpeed: 1.15, awayShotSpeed: 0.92 }, // always fast, weaker shots
   passes: { passTempo: 0.55, patience: 1.1 }, // the ball never rests
+  sprint: { awaySprint: 1.25, defSpeed: 1.08, awayShotSpeed: 0.95 }, // run away from everybody
   counter: { awaySprint: 1.22, patience: 0.75 }, // fast breaks
-  keeper: { keeperCorner: 1.35, wall: 0.85 }, // great goalkeeper
+  catch: { intercept: 1.25 }, // jump into the passes
+  early: { patience: 0.7, awayShotSpeed: 1.05 }, // short attacks
+  keeper: { keeperCorner: 1.2, wall: 0.9 }, // great goalkeeper
   moves: { passTempo: 0.75, defSpeed: 1.12, homeBlock: 0.85 },
   power: { awayShotSpeed: 1.12, homeBlock: 0.9 }, // hard shots
 };
 const CHANCES = ['awayOff', 'autoSave', 'goodSave', 'keeperCorner', 'keeperCentre', 'intercept', 'tackleSteal', 'steal', 'tapBlock'];
-const GROWING = [...CHANCES, 'awayShotSpeed', 'aimNoise', 'wall', 'defSpeed', 'cover', 'stepOut', 'tackleRate'];
+const GROWING = [...CHANCES, 'awayShotSpeed', 'aimNoise', 'wall', 'defSpeed', 'cover', 'stepOut', 'tackleRate'], MORE = ['slowmo', 'clearWait', 'pressureMiss'];
+const GROWTH = 1.1, LEGEND_GROWTH = 0.6;
 
-// difficulty: the child's choice. level 0..1: strength of the country, 1 = 60 % of the way to the next difficulty.
+// difficulty: the child's choice. level 0..1: strength of the country, 1 = GROWTH steps towards the next difficulty.
+// The mode "legend" is hard from the start, so it grows more slowly (LEGEND_GROWTH) and only in GROWING, not in MORE.
 // help: a little easier after defeats.
 export function tune({ difficulty = 'normal', level = 0, style = 'balanced', help = false } = {}) {
   const d = { ...NEUTRAL, ...(DIFFICULTY[difficulty] || DIFFICULTY.normal) };
-  const k = 0.6 * level - (help ? 0.6 : 0);
-  for (const n of GROWING) d[n] += k * (DIFFICULTY.hard[n] - DIFFICULTY.easy[n]) / 2;
+  const legend = difficulty === 'legend', k = (legend ? LEGEND_GROWTH : GROWTH) * level - (help ? 0.6 : 0);
+  for (const n of legend ? GROWING : [...GROWING, ...MORE]) d[n] += k * (DIFFICULTY.hard[n] - DIFFICULTY.easy[n]) / 2;
   for (const [n, f] of Object.entries(STYLES[style] || {})) d[n] *= f;
   for (const n of CHANCES) d[n] = Math.min(0.97, Math.max(0.02, d[n]));
+  d.awayShotSpeed = Math.min(20.5, d.awayShotSpeed); // a child must still see the ball
+  d.clearWait = Math.max(0.15, d.clearWait);
+  d.pressureMiss = Math.max(0, d.pressureMiss);
   return d;
 }
 
@@ -93,4 +101,6 @@ export const TIME = {
 // A shot that the child did not ask for: slow, towards the middle, and the keeper nearly always holds it.
 // Waiting must never be better than shooting.
 export const WEAK = { hold: 0.97, corner: 0.45, speed: 15 };
+// Part of the saves where the ball bounces off the keeper, [HOME, AWAY]. Then both teams can get it.
+export const PARRY = [0.45, 0.2];
 export const AIM_SLOWMO = 0.45;

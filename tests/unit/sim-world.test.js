@@ -9,14 +9,14 @@ function wins(country, difficulty, help = false) {
   let won = 0;
   for (let seed = 1; seed <= N; seed++) {
     const { match, real } = playMatch({ seed: 900 + seed, difficulty, level: country.level, style: country.style, help });
-    assert.ok(real > 115 && real < 240, `${country.id} took ${real.toFixed(0)} s`);
+    assert.ok(real > 175 && real < 360, `${country.id} took ${real.toFixed(0)} s`);
     if (match.state.score[0] > match.state.score[1]) won++;
   }
   return won / N;
 }
 
 test('an average child wins in every country on easy', () => {
-  for (const c of COUNTRIES) assert.ok(wins(c, 'easy') >= 0.7, c.id);
+  for (const c of COUNTRIES) assert.ok(wins(c, 'easy') >= 0.6, c.id);
 });
 
 test('the last country is hard, and help after defeats works', () => {

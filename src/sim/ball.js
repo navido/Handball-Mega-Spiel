@@ -4,7 +4,7 @@ import { clamp, dirOf, dist, goalDist, lerp, lineGap, smooth } from './geometry.
 import { blockers, passLane } from './lanes.js';
 import { faceTo, fieldPlayers, nearest, setAnim, startDive, startJump } from './movement.js';
 import { known, learnSave, learnShot } from './legend.js';
-import { TIME, WEAK } from './tuning.js';
+import { PARRY, TIME, WEAK } from './tuning.js';
 
 const G = 9.8;
 const keeperOf = (m, team) => m.state.players[team * 7];
@@ -286,8 +286,8 @@ function moveShot(m, dt) {
     m.emit('save', { team: gk.team, player: gk.id });
     if (f.lesson) m.emit('tactic', { team: gk.team, plan: 'memory' });
     m.lastTouch = gk.team;
-    // Sometimes the AWAY keeper only parries and there is a rebound.
-    if (f.team === HOME && !f.weak && m.rng.chance(0.2)) {
+    // Often the keeper only parries and there is a rebound. In the training a save always ends the try.
+    if (!m.drill && !f.weak && m.rng.chance(PARRY[gk.team])) {
       const back = -dirOf(f.team);
       return dropBall(m, back * m.rng.range(7, 10), 3, m.rng.range(-3, 3));
     }

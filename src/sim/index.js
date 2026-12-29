@@ -20,7 +20,7 @@ import { newLessons, planOf } from './legend.js';
 import { DRILLS, drillAllows, holdDrill, onDrillEvent, startDrill, updateDrill, updateWalk } from './drills.js';
 import {
   commandDefend, endHalf, lineUp, onFoul, onGoal, onSteal, resume, shotFoul, updateGoal, updateKickoff,
-  updateSeven, updateSuspensions, updateTackle,
+  settle, updateSeven, updateSuspensions, updateTackle,
 } from './rules.js';
 
 const SHOT_RANGE = 14; // no shots from further away
@@ -192,7 +192,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     if (!(dt > 0)) return;
     if (state.phase === 'halftime' || state.phase === 'end') {
       state.phaseT += dt;
-      for (const p of players) { p.animT += dt; p.speed = 0; }
+      settle(m, dt);
       return;
     }
     m.time += dt;

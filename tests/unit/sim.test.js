@@ -34,9 +34,9 @@ test('initial state follows the contract', () => {
   assert.equal(s.slowmo, 1);
 });
 
-test('a half lasts one minute', () => {
-  assert.equal(HALF_SECONDS, 60);
-  assert.equal(createMatch({ teams }).state.clock, 60);
+test('a half lasts 90 seconds, a match three minutes', () => {
+  assert.equal(HALF_SECONDS, 90);
+  assert.equal(createMatch({ teams }).state.clock, 90);
 });
 
 test('passive play: one warning after a long attack, and it ends with the shot or the attack', () => {

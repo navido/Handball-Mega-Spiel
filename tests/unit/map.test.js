@@ -43,13 +43,13 @@ test('the same land comes out of every bake', () => {
 });
 
 test('mountains and trees leave the landmarks free, and the geometry has no broken numbers', () => {
-  const g = buildProps(land), p = g.attributes.position, gloss = g.attributes.gloss, high = new Array(10).fill(0);
+  const g = buildProps(land), p = g.attributes.position, gloss = g.attributes.gloss, N = COUNTRIES.length, high = new Array(N + 1).fill(0);
   assert.ok(p.array.every(Number.isFinite) && g.attributes.normal.array.every(Number.isFinite) && RANGES.length > 5);
   for (let i = 0; i < p.count; i++) {
     high[gloss.getX(i)] = Math.max(high[gloss.getX(i)], p.getY(i));
-    if (gloss.getX(i) === 9) for (const [x, y] of Object.values(PLACES)) assert.ok(away([p.getX(i) * 100 + 500, p.getZ(i) * 100 + 320], [x, y]) > 14);
+    if (gloss.getX(i) === N) for (const [x, y] of Object.values(PLACES)) assert.ok(away([p.getX(i) * 100 + 500, p.getZ(i) * 100 + 320], [x, y]) > 14);
   }
-  for (let i = 0; i < 9; i++) assert.ok(high[i] > 0.3 && high[i] < 1.6, `${COUNTRIES[i].id}: ${high[i]}`);
+  for (let i = 0; i < N; i++) assert.ok(high[i] > 0.3 && high[i] < 1.6, `${COUNTRIES[i].id}: ${high[i]}`);
 });
 
 test('the map bends away only at the back, and has its light in the form of the halls', () => {

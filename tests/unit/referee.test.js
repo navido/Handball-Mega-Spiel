@@ -6,7 +6,7 @@ import { PALETTE, cleanTeam, dressTeams } from '../../src/shared/team.js';
 import { TEAMS } from '../../src/shared/teams.js';
 import { colorDistance } from '../../src/shared/color.js';
 import { createRecorder } from '../../src/shared/replay.js';
-import { offCourt } from '../../src/shared/constants.js';
+import { HALF_SECONDS, offCourt } from '../../src/shared/constants.js';
 import { B, makeFigure } from '../../src/view/figure.js';
 import { animate, newMotion } from '../../src/view/anim.js';
 import { playMatch } from './sim-bots.js';
@@ -67,7 +67,7 @@ test('in whole matches the referees stay on their places and out of the way', ()
     const r = createReferees();
     playMatch({ seed, onStep: ({ state }, events) => {
       for (const e of events) r.event(e, state);
-      const old = r.list.map((p) => [p.x, p.z]), first = steps === 0 || state.clock === 60;
+      const old = r.list.map((p) => [p.x, p.z]), first = steps === 0 || state.clock === HALF_SECONDS;
       r.step(state, 1 / 60); steps++;
       r.list.forEach((p, i) => {
         assert.ok(Number.isFinite(p.x + p.z + p.face) && Math.abs(p.x) < 22 && Math.abs(p.z) < 10);

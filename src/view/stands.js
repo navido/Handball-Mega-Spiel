@@ -1,8 +1,8 @@
-// The stands: nine kinds, one per country. All leave the court, the boards and the stairs of the walking fans free.
+// The stands: one kind per country. All leave the court, the boards and the stairs of the walking fans free.
 // A kind returns the seats [x, y, z, face, random] and the height of its steps for the fans on the stairs.
 // d = metres behind the front edge of the stands. The long sides go from x = -16 to 25, the far side is behind the goal.
 import { CylinderGeometry } from 'three';
-import { beam, cone, fir, loft, palm, post, quad } from './shapes.js';
+import { acacia, beam, cone, fir, loft, onion, palm, post, quad } from './shapes.js';
 import { AISLES } from './fans.js';
 
 const L = 20, W = 10, X0 = -16, X1 = 25, FX = L + 5.18, FZ = W + 5.18, HALF = 15.1; // front edges
@@ -160,6 +160,57 @@ export function buildSeats(kind, b, glow, look, shirts) {
       }
     },
 
+    // Steps of red earth with coloured cloths, sunshades of grass, drums, and acacias in the corners.
+    savanna() {
+      rows = regular(6, 1.04, 0.6, 0.62);
+      const cloth = ['#b3202e', '#1f7a3a', '#ff9a2e', '#2f5fb0', '#ffd23f'];
+      rows.forEach(([d, w, h], i) => {
+        step(d, w, h, i % 2 ? '#c4804a' : '#b8733e');
+        along(d + 0.52, 2.05, (x, z, f, s) => { if (s && !free(x)) return; const c = Math.floor(rnd() * 5); b.box(s ? 1.7 : 0.8, 0.08, s ? 0.8 : 1.7, { color: cloth[c], at: [x, h + 0.04, z] }); b.box(s ? 0.3 : 0.84, 0.12, s ? 0.84 : 0.3, { color: cloth[(c + 2) % 5], at: [x, h + 0.06, z] }); });
+        sit(d + 0.5, h, 0.82, { space: 0.92 });
+      });
+      for (const [i, sp] of [[2, 8.2], [5, 5.9]]) along(rows[i][0] + 0.5, sp, (x, z, f, s) => { if (s && !free(x)) return; const y = rows[i][2]; post(b, x, y, z, 0.07, 2.7, '#6b4428', 0.06, 5); loft(b, [[2.3, 1.5, 1.5, '#d8b25a'], [2.65, 0.8, 0.8, '#c49a44'], [3.1, 0, 0]], { seg: 10, at: [x, y, z] }); });
+      for (const s of [-1, 1]) {
+        acacia(b, FX + 5.4, s * (HALF + 5.4), 0.85, 1.4); acacia(b, FX + 7.4, s * (HALF + 2.2), 0.7, 1.4);
+        for (let i = 0; i < 3; i++) { const x = FX - 0.35, z = s * (HALF - 0.9) - s * i * 1.1; post(b, x + 1.2, 1.2, z, 0.3, 0.85, cloth[i], 0.42, 10); post(b, x + 1.2, 2.05, z, 0.43, 0.06, '#fff2d8', 0.43, 10); }
+      }
+    },
+
+    // A palace: pink and white steps, a hall of arches behind the last row, small domes and strings of flowers.
+    palace() {
+      rows = regular(5, 0.98, 0.62, 0.62);
+      const pad = ['#e83e8c', '#ff8a2e', '#1f9a9a', '#7a3fc4', '#ffc23a'];
+      rows.forEach(([d, w, h], i) => { step(d, w, h, i % 2 ? '#f7dccb' : '#efb6bf'); along(d + 0.52, 0.98, (x, z, f, s) => { if (!s || free(x)) b.box(0.7, 0.14, 0.7, { color: pad[Math.floor(((s ? x : z) + 40) / 4.1) % 5], at: [x, h + 0.07, z] }); }); sit(d + 0.5, h, 0.84, { space: 0.98 }); });
+      const D = 5.5, foot = 3.1, top = 6.1; // the gallery
+      step(4.9, 1.7, foot + 0.18, '#fff4e4'); sit(5.95, foot + 0.18, 0.6, { corner: false, space: 1.1 });
+      along(D - 0.5, 2.05, (x, z) => { post(b, x, foot, z, 0.16, top - foot, '#fff4e4', 0.16, 8); });
+      along(D - 0.5, 4.1, (x, z, f, s) => { onion(b, s ? x + 2.05 : x, top + 0.42, s ? z : z + 2.05, 0.55, '#fffaf2', '#ffc23a', 10); });
+      rail(D - 0.5, top, '#fff4e4', b, 0.42); rail(D - 0.5, top + 0.3, '#ffc23a', b, 0.2); rail(D - 0.62, foot + 0.72, '#ffc23a', b, 0.12);
+      along(D - 0.72, 2.05, (x, z, f, s) => { // flowers hang between the columns
+        const at = (u) => (s ? [x + u, top - 0.3 - 0.45 * Math.sin((u / 2.05) * PI), z] : [x, top - 0.3 - 0.45 * Math.sin((u / 2.05) * PI), z + u]);
+        for (let k = 0; k < 5; k++) b.ball(0.15, { color: k % 2 ? '#ff8a2e' : '#ffc23a', at: at(0.2 + k * 0.41) }, 6, 4);
+        const [p, , q] = at(1.025); glow.ball(0.2, { color: '#ffe6a8', at: [p, top - 1.15, q], scale: [1, 1.3, 1] }, 7, 5);
+      });
+      for (const s of [-1, 1]) { const x = FX + 5.6, z = s * (HALF + 5.6); post(b, x, 0, z, 1.7, 7.4, '#fff4e4', 1.6, 12); post(b, x, 7.3, z, 2, 0.4, '#ffc23a', 2, 12); onion(b, x, 7.6, z, 1.7, '#fffaf2', '#ffc23a', 14); }
+    },
+
+    // Black columns of basalt with woollen blankets. Lava glows between the steps.
+    basalt() {
+      rows = regular(5, 1.24, 0.6, 0.72);
+      const stone = ['#3e4356', '#343848', '#4a4f64'], wool = ['#f0ede4', '#c8ccd8', '#d8362e', '#5f86b8', '#e8d8b8'];
+      rows.forEach(([d, w, h], i) => {
+        step(d + 0.25, w, h, i % 2 ? '#4a4f64' : '#42475a', { corner: false });
+        if (i) { step(d + 0.13, 0.1, h - 0.2, '#ff7a2e', { y0: h - 0.32, corner: false, to: glow }); }
+        along(d + 0.76, 1.37, (x, z, f, s) => { if (s && !free(x)) return; post(b, x, h - 0.1, z, 0.62, 0.18 + 0.1 * rnd(), stone[Math.floor(rnd() * 3)], 0.62, 6); if (rnd() < 0.6) b.box(0.74, 0.08, 0.74, { color: wool[Math.floor(rnd() * 5)], at: [x, h + 0.2, z] }); });
+        sit(d + 0.76, h + 0.12, 0.8, { space: 0.95, corner: false });
+      });
+      along(6.95, 1.37, (x, z) => post(b, x, 0, z, 0.72, 4.3 + 1.9 * rnd(), stone[Math.floor(rnd() * 3)], 0.72, 6));
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 6; i++) for (let k = 0; k < 6 - i; k++) { const n = i + k; post(b, FX + 0.8 + i * 1.12, 0, s * (HALF + 0.9 + k * 1.12 + (i % 2) * 0.4), 0.66, 1.2 + n * 0.75 + rnd() * 0.5, stone[(i * 2 + k) % 3], 0.66, 6); }
+        const x = FX + 1.4, z = s * (HALF + 1.6); post(b, x, 1.4, z, 0.5, 1.5, '#2b2b34', 0.8, 8); cone(glow, x, 2.8, z, 0.62, 1.7, '#ff7a2e', 8); cone(glow, x, 2.8, z, 0.36, 1.15, '#ffe27a', 8);
+      }
+    },
+
     // Benches of split logs in the snow, fir trees and fire baskets.
     logs() {
       rows = regular(5, 1.26, 0.55, 0.68);
@@ -206,7 +257,7 @@ export function buildSeats(kind, b, glow, look, shirts) {
   kinds[kind]();
   const heightAt = (d) => { let h = 0; for (const [q, , y] of rows) if (d >= q) h = y; return h; };
   // stairs
-  if (kind !== 'grass') for (const x of AISLES) for (const s of [-1, 1]) for (const [d, w, h] of rows) b.box(1.3, 0.05, w, { color: '#f0e2c0', at: [x, h + 0.03, s * (FZ + d + w / 2 + (kind === 'ships' ? 0.45 : 0))] });
+  if (kind !== 'grass') for (const x of AISLES) for (const s of [-1, 1]) for (const [d, w, h] of rows) b.box(1.3, 0.05, w, { color: '#f0e2c0', at: [x, h + 0.03, s * (FZ + d + w / 2 + ({ ships: 0.45, basalt: 0.25 }[kind] || 0))] });
   return { seats, heightAt };
 }
-export const STAND_OF = { germany: 'terrace', australia: 'grass', usa: 'arena', japan: 'gallery', brazil: 'wave', egypt: 'camp', norway: 'logs', france: 'opera', denmark: 'ships' };
+export const STAND_OF = { germany: 'terrace', australia: 'grass', usa: 'arena', japan: 'gallery', brazil: 'wave', kenya: 'savanna', egypt: 'camp', india: 'palace', iceland: 'basalt', norway: 'logs', france: 'opera', denmark: 'ships' };

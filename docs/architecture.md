@@ -36,18 +36,20 @@ A ready team is `{ id, name, short, pattern, crest, colors: { shirt, shorts, acc
 ## World trip: `src/shared/world.js`
 
 `COUNTRIES` is the route: `{ id, team, level, style, rewards: { symbols, patterns } }`. Texts are `country.<id>` and `style.<style>`, names of the stadiums are `hall.<id>`. The stadiums are in `src/view/`, see View.
-Progress is `{ stars: { id: 1..4 }, losses: { id: n } }`. `main.js` stores it on the device only.
+Progress is `{ stars: { id: 1..4 }, losses: { id: n }, cup?: 1..4 }`. `main.js` stores it on the device only.
 
     cleanProgress(anything), isOpen(progress, id), nextCountry(progress), lockedBy(progress, 'symbols' | 'patterns', value)
     recordResult(progress, id, score, difficulty) -> { progress, stars, next, rewards, finished, cup }  // cup = new level of the World Cup or 0
     worldCup(progress) -> 0..4, cupGoal(progress) -> { level, done, of } | null
-    ranking(progress) -> [10 x { place, id | null, team | null, wins, stars }], placeOf(progress)
+    ranking(progress) -> [13 x { place, id | null, team | null, wins, stars }], placeOf(progress)
     isLegendOpen(progress), playable(progress, difficulty), legendWins(progress)
 
 - A win opens the next country. Stars show the difficulty of the best win: easy 1, normal 2, hard 3, legend 4. The total counts at most 3 per country.
 - The first win in Denmark opens the mode "legend". `playable()` must clean a saved choice, because it can still be locked.
 - The World Cup is as good as the weakest win over all countries: bronze, silver, gold, diamond (`METALS`).
-- The ranking needs no data from outside. Every new country moves the child up by one place, from 10 to 1. `id: null` is the child.
+- The ranking needs no data from outside. Every new country moves the child up by one place, up to 1. `id: null` is the child.
+- Every country is stronger than the one before: `level` rises in equal steps. `tests/unit/sim-ladder.test.js` measures it with whole matches.
+- Kenya, India and Iceland came later (`ADDED` in `world.js`). They stand before Denmark, so Denmark stays the last country. `cup` keeps a World Cup that was won before.
 - Nothing is ever taken away. After two defeats in a country the opponent gets a little weaker until the next win.
 
 `src/shared/map.js` is the map: `PLACES`, `COAST`, `ROUTE` and `along(leg, t)`, in points of a 1000 x 640 picture. `src/shared/land.js` holds the coast lines.
@@ -70,7 +72,7 @@ For tests: `?welcome=0` leaves out the question to new players.
 
 Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands give the same match.
 
-    createMatch({ seed, difficulty: 'easy'|'normal'|'hard'|'legend', teams: [home, away], halfSeconds: 60, level: 0..1, style, help: bool, drill: null | lessonId }) -> match
+    createMatch({ seed, difficulty: 'easy'|'normal'|'hard'|'legend', teams: [home, away], halfSeconds: 90, level: 0..1, style, help: bool, drill: null | lessonId }) -> match
                            // level, style and help shape the opponent, see tune() in tuning.js
     match.state            // read-only for others, same object every step
     match.step(dt)         // main calls it with STEP (1/60); main already applied state.slowmo
@@ -148,10 +150,15 @@ Fouls, seven-metre throws and the end of a half also send 'whistle'.
 Passive play: after `TIME.passiveWarn` seconds of an attack `state.passive` is true until the shot or the end of the attack. After `TIME.passive` seconds HOME shoots alone.
 A shot that the child did not ask for, also a seven-metre throw, is weak (`WEAK` in `tuning.js`): the keeper nearly always holds it.
 
+Saves: in a part of them (`PARRY` in `tuning.js`) the ball bounces off the keeper, for HOME more often than for AWAY. Then both teams can get it. Weak shots are always held, and in the training a save ends the try.
+
+After the whistle at half-time and at the end `settle()` in `rules.js` ends all jumps, and who has landed in the goal area runs out. Only then everybody stands still.
+
 ### Legend: `src/sim/legend.js`
 
 The opponent learns during the match. The values in `tuning.js` switch every part on. With 0 no random number is used, so the other modes stay the same.
 
+- The mode is hard from the start, so the countries differ less than in the other modes (`LEGEND_GROWTH` in `tuning.js`).
 - `memory`: the keeper is stronger near the last four shots. `state.aim.chance` includes it, so the aim marker shows it.
 - `read`: AWAY shoots to the side where the child saves less.
 - `press`: in some attacks two defenders go to the ball. Then a team-mate is free.
@@ -253,7 +260,7 @@ The other files: `index.js` is the view itself, `figure.js` and `anim.js` build 
 
 ### Stands: `src/view/stands.js`
 
-`STAND_OF` gives every country its kind of stands. There are nine kinds and no kind is used twice.
+`STAND_OF` gives every country its kind of stands. No kind is used twice.
 
     buildSeats(kind, b, glow, look, shirts) -> { seats, heightAt }
       // b, glow = Builder of geo.js for the lit parts and for the lamps. buildSeats adds the shapes to them
