@@ -128,6 +128,11 @@ Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands
 - A defender in the way slows the ball carrier. With a free way AWAY waits `clearWait` seconds (tuning.js) before the shot, so the child can react.
 - AWAY defends with `moveDefence()` in `src/sim/ai.js`.
 
+### Attack of AWAY: `thinkAway()` in `src/sim/ai.js`
+
+- Fast break (`isBreak`): AWAY comes near the goal while at most two defenders are back. Then it runs straight on and shoots. One pass is allowed, only past a defender to somebody who is free.
+- With a free way at the goal area AWAY never passes. If a defender stands beside the shooter, the shot comes a little later, so the child can still tackle.
+
 ### Drills: `src/sim/drills.js`
 
 `DRILLS` says for every lesson who plays, where they stand, which commands count and how often the child has to do it.

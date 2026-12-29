@@ -74,3 +74,8 @@ test('audio without AudioContext is silent and does not throw', () => {
   const a = createAudio();
   a.unlock(); a.setOn(true); a.event({ type: 'goal', team: 0 }); a.update(base()); a.pause(true); a.setOn(false);
 });
+
+test('messages about fire and saves are gone quickly, so the court is free', () => {
+  for (const team of [0, 1]) assert.ok(messageFor({ type: 'fire', team }, teams).ms <= 1500);
+  assert.ok(messageFor({ type: 'save', team: 0, player: 0 }, teams).ms <= 900);
+});
