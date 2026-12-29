@@ -85,7 +85,7 @@ export function createLandings(count) {
 }
 
 // Sparks, stars and dust in a fixed pool. The newest takes the place of the oldest.
-export const DUST = 0, STAR = 1, SPARK = 2;
+export const DUST = 0, STAR = 1, SPARK = 2, FLAME = 3;
 const FLASH_GAP = 0.4; // seconds: never more than 3 flashes per second
 export function createSparks(size, random = Math.random) {
   const zeros = () => new Float32Array(size);
@@ -120,6 +120,11 @@ export function createSparks(size, random = Math.random) {
         vx[i] = Math.cos(a) * (0.7 + power); vz[i] = Math.sin(a) * (0.7 + power); vy[i] = 0.25 + random() * 0.3;
       }
     },
+    /** One tongue of fire at the burning ball. */
+    flame(px, py, pz, color) {
+      const a = random() * 6.28, i = add(FLAME, px + Math.cos(a) * 0.08, py + 0.04 + random() * 0.08, pz + Math.sin(a) * 0.08, 0.19 + random() * 0.12, 0.26 + random() * 0.2, color);
+      vx[i] = Math.cos(a) * 0.35; vz[i] = Math.sin(a) * 0.35; vy[i] = 1.3 + random();
+    },
     /** Moves everything and returns how many are alive. */
     update(dt) {
       wait = Math.max(0, wait - dt);
@@ -131,7 +136,7 @@ export function createSparks(size, random = Math.random) {
         vx[i] *= drag; vz[i] *= drag; vy[i] = vy[i] * drag - (f === SPARK ? dt * 7 : 0);
         x[i] += vx[i] * dt; y[i] = Math.max(0.04, y[i] + vy[i] * dt); z[i] += vz[i] * dt;
         at[m * 4] = x[i]; at[m * 4 + 1] = y[i]; at[m * 4 + 2] = z[i];
-        at[m * 4 + 3] = big[i] * (f === DUST ? 0.6 + 1.1 * Math.sqrt(u) : f === STAR ? 1.15 - 0.5 * (1 - u) * (1 - u) : 1 - 0.7 * u);
+        at[m * 4 + 3] = big[i] * (f === DUST ? 0.6 + 1.1 * Math.sqrt(u) : f === STAR ? 1.15 - 0.5 * (1 - u) * (1 - u) : f === FLAME ? 1.15 - u : 1 - 0.7 * u);
         look[m * 4] = rgb[i * 3]; look[m * 4 + 1] = rgb[i * 3 + 1]; look[m * 4 + 2] = rgb[i * 3 + 2];
         look[m * 4 + 3] = f === DUST ? 0.42 * (1 - u) * Math.min(1, u * 8) : 1 - u * u;
         kind[m * 2] = f; kind[m * 2 + 1] = angle[i];

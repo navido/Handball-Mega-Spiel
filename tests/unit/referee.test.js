@@ -6,7 +6,6 @@ import { PALETTE, cleanTeam, dressTeams } from '../../src/shared/team.js';
 import { TEAMS } from '../../src/shared/teams.js';
 import { colorDistance } from '../../src/shared/color.js';
 import { createRecorder } from '../../src/shared/replay.js';
-import { HALF_SECONDS, offCourt } from '../../src/shared/constants.js';
 import { B, makeFigure } from '../../src/view/figure.js';
 import { animate, newMotion } from '../../src/view/anim.js';
 import { playMatch } from './sim-bots.js';
@@ -61,22 +60,30 @@ test('the raised hand is above the head, the whistle is at the mouth', () => {
   assert.ok(hands('freethrow').left.x > 0.6);
 });
 
-test('in whole matches the referees stay on their places and out of the way', () => {
-  let close = 0, steps = 0;
+test('in whole matches the referees never touch a player, never jump and never tremble', () => {
+  let turns = 0, minutes = 0, near = 9;
   for (let seed = 1; seed <= 6; seed++) {
-    const r = createReferees();
-    playMatch({ seed, onStep: ({ state }, events) => {
+    const r = createReferees(), way = [0, 0];
+    playMatch({ seed, skill: seed % 2 ? 'average' : 'runner', onStep: ({ state }, events) => {
       for (const e of events) r.event(e, state);
-      const old = r.list.map((p) => [p.x, p.z]), first = steps === 0 || state.clock === HALF_SECONDS;
-      r.step(state, 1 / 60); steps++;
+      const old = r.list.map((p) => [p.x, p.z]), first = old[0][0] === 0;
+      r.step(state, 1 / 60); minutes += 1 / 3600;
       r.list.forEach((p, i) => {
-        assert.ok(Number.isFinite(p.x + p.z + p.face) && Math.abs(p.x) < 22 && Math.abs(p.z) < 10);
-        if (!first) assert.ok(Math.hypot(p.x - old[i][0], p.z - old[i][1]) < 0.13, 'no jumps');
-        if (state.players.some((q) => !offCourt(q) && Math.hypot(q.x - p.x, q.z - p.z) < 0.5)) close++;
+        assert.ok(Number.isFinite(p.x + p.z + p.face) && Math.abs(p.x) < 22 && Math.abs(p.z) < 11);
+        assert.ok(Math.abs(p.x) > 20 || Math.abs(p.z) > 10, 'outside the court');
+        if (first) return;
+        const dx = p.x - old[i][0], dz = p.z - old[i][1];
+        assert.ok(Math.hypot(dx, dz) < 0.13, 'no jumps');
+        const dir = Math.abs(dx) > 1e-4 ? Math.sign(dx) : way[i]; // how often somebody turns round
+        if (way[i] && dir !== way[i]) turns++;
+        way[i] = dir;
+        for (const q of state.players) if (!q.bench && q.out === 0 && Math.abs(q.z) <= 9.71) near = Math.min(near, Math.hypot(q.x - p.x, q.z - p.z));
       });
     } });
   }
-  assert.ok(close / steps < 0.01, `${close} of ${steps}`);
+  console.log(`# the referees turn round ${(turns / minutes).toFixed(1)} times a minute, nearest player ${near.toFixed(2)} m`);
+  assert.ok(near > 0.5);
+  assert.ok(turns / minutes < 30);
 });
 
 test('the shirt of the referees differs from everybody on the court', () => {

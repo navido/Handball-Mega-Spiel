@@ -4,7 +4,7 @@ import { clamp, dirOf, dist, goalDist, lerp, lineGap, smooth } from './geometry.
 import { blockers, passLane } from './lanes.js';
 import { faceTo, fieldPlayers, nearest, setAnim, startDive, startJump } from './movement.js';
 import { known, learnSave, learnShot } from './legend.js';
-import { PARRY, TIME, WEAK } from './tuning.js';
+import { PARRY, SUPER, TIME, WEAK } from './tuning.js';
 
 const G = 9.8;
 const keeperOf = (m, team) => m.state.players[team * 7];
@@ -20,6 +20,7 @@ export function giveBall(m, p) {
   setBall(m, 'held', p.id, null);
   m.flight = null;
   m.restart = null;
+  m.hot = false;
   m.holdT = 0;
   if (s.possession !== p.team || !m.attack) m.newAttack(p.team);
   s.possession = p.team;
@@ -102,28 +103,29 @@ export function goalChance(m, p, z, y, seven = false) {
   return free;
 }
 
-// The shooter starts the throw. The ball leaves the hand in releaseShot(). weak: see WEAK in tuning.js.
-export function startShot(m, p, z, h, weak = false) {
+// The shooter starts the throw. The ball leaves the hand in releaseShot(). weak: see WEAK, hot = super throw: see SUPER in tuning.js.
+export function startShot(m, p, z, h, weak = false, hot = false) {
   if (weak) z *= WEAK.corner;
   const seven = m.state.phase === 'seven';
   const gx = dirOf(p.team) * COURT.halfLength;
   const gd = goalDist(p.x, p.z, gx);
-  const time = p.team === HOME ? TIME.windup : TIME.awayWindup;
-  m.windup = { id: p.id, z, h, t: 0, time, seven, weak, wall: null };
+  const time = hot ? SUPER.windup : p.team === HOME ? TIME.windup : TIME.awayWindup;
+  m.windup = { id: p.id, z, h, t: 0, time, seven, weak, hot, wall: null };
   // The lane counts at the moment the child lets go, just as the colour of the aim marker showed it.
   if (p.team === HOME && !seven) m.windup.wall = blockers(m, p, aimPoint(z, h).z);
   faceTo(m, p, gx, 0, time + 0.3);
-  if (seven || gd > 11) {
+  if (!hot && (seven || gd > 11)) {
     setAnim(p, 'shoot');
     m.goTo(p, p.x, p.z, 1);
   } else {
-    setAnim(p, 'jumpshot');
+    setAnim(p, hot ? 'spinshot' : 'jumpshot');
     const b = m.body[p.id];
     const len = Math.hypot(gx - p.x, p.z);
-    b.vx = ((gx - p.x) / len) * 2.9;
-    b.vz = (-p.z / len) * 2.9;
+    const v = hot ? 2.1 : 2.9;
+    b.vx = ((gx - p.x) / len) * v;
+    b.vz = (-p.z / len) * v;
     b.landing = true;
-    startJump(m, p, 0.55 * (p.team === HOME ? 1 : m.diff.jump), time * 2.1);
+    startJump(m, p, hot ? 0.85 : 0.55 * (p.team === HOME ? 1 : m.diff.jump), time * 2.1);
   }
 }
 
@@ -149,8 +151,8 @@ function releaseShot(m, w) {
   if (home) {
     const sigma = diff.aimNoise + 0.012 * Math.max(0, gd - 7) + 0.03 * pressure;
     const at = aimPoint(w.z, w.h);
-    z = at.z + rng.noise(sigma);
-    y = at.y + rng.noise(sigma * 0.7);
+    z = at.z + (w.hot ? 0 : rng.noise(sigma));
+    y = at.y + (w.hot ? 0 : rng.noise(sigma * 0.7));
   } else {
     z = clamp(w.z, -1, 1) * GOAL.halfWidth * 0.88;
     y = 0.25 + clamp(w.h, 0, 1) * 1.45;
@@ -162,7 +164,7 @@ function releaseShot(m, w) {
 
   // Defenders in the lane.
   let block = null;
-  if (!w.seven) {
+  if (!w.seven && !w.hot) { // a super throw goes over every block
     const list = w.wall || blockers(m, p, z);
     const tapped = m.tackle && m.tackle.block ? s.players[m.tackle.id] : null;
     if (tapped && !list.some((c) => c.p === tapped)) {
@@ -176,7 +178,7 @@ function releaseShot(m, w) {
     }
   }
 
-  if (home && result === 'goal' && !block && rng.chance(keeperChance(m, p, z, y))) result = 'save';
+  if (home && result === 'goal' && !block && rng.chance(w.hot ? SUPER.save : keeperChance(m, p, z, y))) result = 'save';
 
   const lesson = home && !block && result === 'save' && m.diff.memory > 0 && known(m, z, y) > 0.5; // saved because the keeper knew it
   if (home && !block && !w.weak && result !== 'miss') learnShot(m, z, y);
@@ -184,12 +186,13 @@ function releaseShot(m, w) {
   if (w.weak && result === 'goal' && !block && rng.chance(WEAK.hold)) result = 'save';
 
   const d = Math.hypot(gx - b.x, z - b.z);
-  const speed = w.weak ? WEAK.speed : home ? 21 : diff.awayShotSpeed;
+  const speed = w.weak ? WEAK.speed : w.hot ? SUPER.speed : home ? 21 : diff.awayShotSpeed;
   const time = Math.max(home ? 0.25 : 0.42, d / speed);
   b.vx = (gx - b.x) / time;
   b.vz = (z - b.z) / time;
   b.vy = (y - b.y) / time + (G * time) / 2;
   m.windup = null;
+  m.hot = w.hot;
   m.flight = {
     kind: 'shot', shooter: p.id, team, t: 0, time, z, y, result, seven: w.seven, weak: w.weak, lesson, dived: false,
     block: block ? { id: block.p.id, at: block.u } : null,
@@ -200,7 +203,7 @@ function releaseShot(m, w) {
   if (s.seven) s.seven.ready = false;
   s.stats[team].shots++;
   m.lastTouch = team;
-  m.emit('shot', { team, player: p.id });
+  m.emit('shot', { team, player: p.id, ...(w.hot && { fire: true }) });
   if (!home) s.slowmo = diff.slowmo;
   if (block) {
     setAnim(block.p, 'block', 0);

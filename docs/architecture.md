@@ -85,20 +85,22 @@ Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands
     phaseT                 // seconds in this phase
     half: 1|2, clock       // clock = seconds left in this half, runs only in 'play' and 'seven'
     score: [n, n], possession: 0|1
-    slowmo                 // 1 = normal, smaller while an opponent shot flies, and for a short time while the child aims
+    slowmo                 // 1 = normal, smaller while an opponent shot flies, for a short time while the child aims, and during a super throw
     passive                // true = passive play: the attack takes too long. The referees raise an arm
     controlled             // id of the ball carrier (attack) or the active defender (defence), or null.
                            // The active defender steps out to the ball, or follows the thumb of the child
     players[14]            // index = id. 0-6 HOME, 7-13 AWAY, each in ROLES order (0 and 7 = GK)
       { id, team, role, nr, name, x, z, y, face, speed, anim, animT, out, bench, side }
       // y = jump height of the feet; face = rotation about y, 0 looks to +z, PI/2 looks to +x
-      // anim: 'idle'|'run'|'dribble'|'pass'|'shoot'|'jumpshot'|'block'|'tackle'|'save'|'cheer'|'sad'|'sixseven'
+      // anim: 'idle'|'run'|'dribble'|'pass'|'shoot'|'jumpshot'|'block'|'tackle'|'save'|'cheer'|'sad'|'sixseven'|'spinshot'
       // animT = seconds since anim started; side = -1|0|1, direction of a save/block in z
       // out = seconds of suspension left. The player first runs to the side line and sits there at z = 11.
       // bench = true: does not play in this half, sits at z = 11 with out = 0
     ball { x, y, z, vx, vy, vz, owner, mode: 'held'|'pass'|'shot'|'loose', target }
       // owner = player id or null; target = receiver id during a pass
     passOptions: [{ id, open }]  // HOME attack only; open 0..1, 1 = safe
+    super: { streak: 0..3, ready, can }  // HOME goals in a row; a super throw is there; it may be thrown right now
+    ball.fire              // true = the ball burns: HOME has a super throw, or it is flying
     aim: null | { z, y, chance }  // the child aims: spot in the goal plane, chance of a goal 0..1 right now
     shot: null | { team, y, z, t, eta }  // where (goal plane) and when the current shot arrives. t = seconds since release, eta = seconds left
     seven: null | { team, shooter, ready }  // seven-metre throw; ready = shooter may throw
@@ -109,6 +111,7 @@ Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands
 
     { type: 'pass', to: id }                 // HOME has the ball
     { type: 'shoot', z: -1..1, h: 0..1 }     // aim: -1/1 = left/right post, 0/1 = floor/crossbar. Also for a seven-metre throw
+    { type: 'super' }                        // the super throw, only while state.super.can. The sim picks the better corner
     { type: 'aim', z: -1..1, h: 0..1 }       // shows where 'shoot' with the same values would go. z: null ends it.
                                              // Accepted (true) only while a HOME player could shoot
     { type: 'move', x: -1..1, z: -1..1 }     // thumb stick, stays until the next 'move'. Steers the HOME ball carrier or the
@@ -139,6 +142,7 @@ A tackle from the front always wins the ball, and a correct swipe always saves. 
     'stop' {team, player} = a tackle without a steal or a foul: the attacker has to stop for a moment,
     'passive' {team} = the warning for passive play, once per attack,
     'tactic' {team: 1, plan: 'press' | 'memory'} = only in "legend": a second defender comes, or the keeper has learned from a shot,
+    'fire' {team: 0} = HOME has a new super throw, told with the next kick-off. 'shot' and 'goal' of a super throw have fire: true,
     'drill' {id, good, done} = a try of the training was right or wrong,
     'halftime', 'end' {score}, 'bounce' {player? = dribble}
 
@@ -151,6 +155,8 @@ Passive play: after `TIME.passiveWarn` seconds of an attack `state.passive` is t
 A shot that the child did not ask for, also a seven-metre throw, is weak (`WEAK` in `tuning.js`): the keeper nearly always holds it.
 
 Saves: in a part of them (`PARRY` in `tuning.js`) the ball bounces off the keeper, for HOME more often than for AWAY. Then both teams can get it. Weak shots are always held, and in the training a save ends the try.
+
+Super throw (`SUPER` in `tuning.js`): three goals of HOME in a row bring one. It stays until it is used, also when AWAY scores and after half-time. The player turns once in the air (anim 'spinshot'), no block stops the ball, and the keeper almost never does. Then the count starts again. AWAY and the drills have none.
 
 After the whistle at half-time and at the end `settle()` in `rules.js` ends all jumps, and who has landed in the goal area runs out. Only then everybody stands still.
 
@@ -282,7 +288,7 @@ The other files: `index.js` is the view itself, `figure.js` and `anim.js` build 
 The two referees belong to the picture only. The sim does not know them, so they never touch the ball and nobody can tap them.
 
 - They are the figures 14 and 15. Each one keeps one half: in the half of the attack a referee stands beside the goal, the other one follows the play at the opposite side line.
-- They make room for players along the side line, and they never stand in front of the camera at 7:6.
+- Each one runs on a track outside the court (`track()`): behind the goal line, round the corner and along the side line. So they never meet a player and never have to dodge. They start only when the ball has moved a real distance. They never stand in front of the camera at 7:6.
 - Signals come from the events: foul = arm in the direction of the attack, seven = arm to the mark, goal, suspension and end of a half = arm up with a whistle. `state.passive` = arm up without a whistle.
 - `refereeShirt(teams)` picks a colour that nobody on the court wears.
 - They have only the soft shadow and no reflection on the floor. This keeps a frame inside the budget.

@@ -4,7 +4,7 @@ import { ANKLE, B, HIP } from './figure.js';
 import { clamp, smooth, num } from './geo.js';
 import { COUNT, FIRST_LEG, J, arms, legDown, legs, limit, mix } from './anim-pose.js';
 import { styleOf } from './anim-style.js';
-import { WINDUP, passPose, shotPose } from './anim-throw.js';
+import { SPIN, WINDUP, passPose, shotPose } from './anim-throw.js';
 import { benchPose, cheerPose, idlePose, refereePose, sadPose } from './anim-mood.js';
 import { airLegs, brake, brakeArms, landing, lean, readMovement, walk } from './anim-move.js';
 
@@ -61,9 +61,9 @@ export function animate(fig, m, p, c, dt) {
       break;
     }
     case 'pass': passPose(P, t, m.look, still); up = 40; head = 0.9; break;
-    case 'shoot': case 'jumpshot': {
-      const jump = p.anim === 'jumpshot', W = WINDUP[p.team ? 1 : 0];
-      shotPose(P, t + 0.02 * m.rateNow, p.team, jump, still); // a little early, because the pose follows with a delay
+    case 'shoot': case 'jumpshot': case 'spinshot': {
+      const jump = p.anim !== 'shoot', W = p.anim === 'spinshot' ? SPIN : WINDUP[p.team ? 1 : 0];
+      shotPose(P, t + 0.02 * m.rateNow, p.team, jump, still, W); // a little early, because the pose follows with a delay
       up = t < W * 0.6 ? 24 : 48; leg = jump ? 22 : 0; body = jump ? 0.3 : 0.5; head = 0.7 * smooth(W + 0.12, W + 0.35, t);
       break;
     }

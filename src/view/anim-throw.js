@@ -4,6 +4,9 @@ import { clamp, smooth } from './geo.js';
 
 // Seconds from the start of a shot until the ball leaves the hand, per team. Same values as TIME.windup and TIME.awayWindup in the sim; a test compares them.
 export const WINDUP = [0.28, 0.45];
+export const SPIN = 0.5; // the same for the super throw, SUPER.windup in the sim
+// Turn of the whole body during a super throw: once around until the ball leaves the hand.
+export const spinOf = (t) => -2 * Math.PI * smooth(0.02, SPIN * 0.92, t);
 const AIR = 2.1; // a jump shot is in the air for this many wind-ups, see startShot() in the sim
 const UNIT = 0.28; // seconds per unit after the release
 
@@ -68,8 +71,8 @@ export function passPose(P, t, look, still) {
   legs(P, 0.25, 0.1, 0.4, -0.45, 0.1, 0.45, still * w * smooth(0, 0.3, s));
 }
 
-export function shotPose(P, t, team, jump, still) {
-  const W = WINDUP[team ? 1 : 0], s = t < W ? t / W - 1 : (t - W) / UNIT, w = 1 - smooth(jump ? 1.2 : 0.8, jump ? 1.9 : 1.15, s);
+export function shotPose(P, t, team, jump, still, W = WINDUP[team ? 1 : 0]) {
+  const s = t < W ? t / W - 1 : (t - W) / UNIT, w = 1 - smooth(jump ? 1.2 : 0.8, jump ? 1.9 : 1.15, s);
   play(P, SHOT_ARMS, ARMS, s, w); play(P, SHOT_BODY, BODY, s, w);
   if (jump) {
     const a = t / (W * AIR);

@@ -5,7 +5,7 @@
 //   ui.hint(kind, ok)            from createInput's onHint
 import { t, setLanguage, getLanguage } from '../shared/i18n.js';
 import { CSS } from './css.js';
-import { ICONS, rewardIcon } from './icons.js';
+import { ICONS, symbolIcon, rewardIcon } from './icons.js';
 import { turnOf, chooseHint, resultOf, clockText, countUp, messageFor } from './logic.js';
 import { createHints } from './hints.js';
 import { createWorld, worldHtml } from './world.js';
@@ -20,7 +20,7 @@ import { crestSvg } from '../shared/crest.js';
 import { inkOn } from '../shared/color.js';
 
 export function createUI(root, options) {
-  const { onTeamOpen, onTeam, onTeamFocus, onTeamDone, onStart, onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings, onWorld, onSkip, onReplay, onReplayDone, onRank, onFinal, onChoose, onSchool, onLesson, project } = options;
+  const { onTeamOpen, onTeam, onTeamFocus, onTeamDone, onStart, onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings, onWorld, onSkip, onReplay, onReplayDone, onRank, onFinal, onChoose, onSchool, onLesson, onSuper, project } = options;
   let teams = options.teams, progress = options.progress || cleanProgress(null);
   const doc = root.ownerDocument, win = doc.defaultView;
   const settings = { sound: true, difficulty: 'easy', language: getLanguage(), ...options.settings };
@@ -48,6 +48,8 @@ export function createUI(root, options) {
   ui.innerHTML = `
 <div class="hms-hud" data-screen="match" hidden>
   <div class="hms-glow"></div>
+  <button type="button" class="hms-super" data-act="super" hidden>${symbolIcon('flame')}<span class="ink" data-t="super.throw"></span></button>
+  <div class="hms-streak" role="img" hidden>${symbolIcon('flame').repeat(3)}</div>
   <div class="hms-hint" aria-hidden="true" hidden><div class="hms-spot"><div class="ring"></div><div class="trail"></div><div class="hand">${ICONS.hand}</div></div><p></p></div>
   <div class="hms-turn" hidden></div>
   <div class="hms-bar" role="img"><div class="tm" data-kit="0" data-short="0"></div><div class="sc" data-r="s0">0</div>
@@ -108,6 +110,7 @@ ${teamHtml}
     bar: $('.hms-bar'), s0: ref('match', 's0'), s1: ref('match', 's1'), clock: ref('match', 'clock'), half: ref('match', 'half'),
     ck: $('.hms-bar .ck'), turn: $('.hms-turn'), glow: $('.hms-glow'), out: [$('.hms-out.h'), $('.hms-out.a')], msg: $('.hms-msg'), live: $('.hms-live'),
   };
+  const superButton = $('.hms-super'), streak = $('.hms-streak');
   const wipeBand = $('.hms-wipe');
   const editor = createTeamEditor(screens.team, {
     team: options.team, onFocus: (i) => onTeamFocus?.(i),
@@ -115,7 +118,7 @@ ${teamHtml}
   });
   const world = createWorld(screens.world, (id) => onChoose?.(id)), rank = createRank(screens.final, screens.rank);
   const school = createSchool(ui, { task: $('.hms-task'), tasks: $('.hms-hud .hms-tasks') });
-  const hints = createHints($('.hms-hint'), { project, win });
+  const hints = createHints($('.hms-hint'), { project, win, superAt: () => { const r = superButton.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; } });
   let screen = null, shown = {}, lastState = null, message = null, messageTimer = 0, guardTimer = 0;
 
   // Runs fn only when the value for this key changed.
@@ -270,6 +273,7 @@ ${teamHtml}
     play: () => onStart?.({ country: world.chosen, difficulty: settings.difficulty }),
     team: () => onTeamOpen?.(),
     teamDone: () => onTeamDone?.(),
+    super: () => { if (onSuper?.()) hints.done('super', true); },
     pause: () => onPause?.(),
     resume: () => onResume?.(),
     restart: () => onRestart?.(),
@@ -370,6 +374,12 @@ ${teamHtml}
         if (!turn) return;
         hud.turn.className = `hms-turn ${turn}`;
         hud.turn.innerHTML = `${ICONS[{ throw: 'ball', ready: 'save' }[turn] || turn]}<span>${t(`turn.${turn}`)}</span>`;
+      });
+      const fire = state.super || {};
+      changed('super', turn === 'attack' && fire.ready ? (fire.can ? 'can' : 'far') : null, (v) => { superButton.hidden = !v; superButton.classList.toggle('can', v === 'can'); });
+      changed('streak', fire.streak || 0, (n) => {
+        streak.hidden = !n; streak.setAttribute('aria-label', t('super.streak', { n }));
+        [...streak.children].forEach((s, i) => s.classList.toggle('on', i < n));
       });
       hints.update(state, chooseHint);
     },
