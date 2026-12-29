@@ -5,9 +5,10 @@ const PORT = process.env.E2E_PORT || '8099'; // another port allows two runs at 
 export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: true,
-  timeout: process.env.CI ? 240_000 : 120_000,
-  expect: { timeout: 15_000 },
-  workers: process.env.CI ? 2 : 3,
+  // GitHub has two cores and no graphics card. The tests of the duel draw two pages, so nothing else may run beside them.
+  timeout: process.env.CI ? 300_000 : 120_000,
+  expect: { timeout: process.env.CI ? 30_000 : 15_000 },
+  workers: process.env.CI ? 1 : 3,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['github']] : 'list',
