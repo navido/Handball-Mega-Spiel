@@ -13,7 +13,7 @@ export function turnOf(state) {
   return state.possession === 1 ? 'defend' : 'attack';
 }
 
-export const HINTS = ['move', 'pass', 'shoot', 'defend', 'save', 'super'];
+export const HINTS = ['move', 'pass', 'shoot', 'defend', 'save'];
 const SHOOT_FROM = 8; // metres from the middle line
 
 // learned: { pass: bool, … }. waited: seconds the child has had the ball without a hint being followed.
@@ -23,9 +23,7 @@ export function chooseHint(state, learned, waited = 0) {
   if (turn === 'throw') return learned.shoot ? null : 'shoot';
   if (turn === 'defend') return learned.defend ? null : 'defend';
   if (turn !== 'attack') return null;
-  if (state.super?.can && !learned.super) return 'super';
   const carrier = state.players[state.controlled];
-  if (carrier?.anim === 'spinshot') return null; // watch!
   if (!carrier || state.ball.mode !== 'held') return null;
   const near = carrier.x >= SHOOT_FROM;
   if (!learned.pass && state.passOptions?.length && !(near && !learned.shoot && waited > 5)) return 'pass';
@@ -59,10 +57,9 @@ export function messageFor(ev, teams) {
   switch (ev.type) {
     case 'goal':
       if (ev.score && isSixSeven(ev.score)) return m('msg.sixSeven', 'star', 9, 3500, us ? name && 'msg.goalBy' : 'msg.conceded', { team: teams[1].name });
-      if (ev.fire) return m('msg.superGoal', 'party', 9, 2400, name && 'msg.goalBy');
+      if (us && ev.fire) return m('msg.superGoal', 'party', 9, 2400, name && 'msg.goalBy');
       return us ? m('msg.goal', 'party', 9, 2200, name && 'msg.goalBy') : m('msg.conceded', 'calm', 9, 1900, 'msg.concededSub', { team: teams[1].name });
-    case 'fire': return m('msg.fire', 'party', 8, 2400, 'msg.fireSub');
-    case 'shot': return ev.fire ? m('msg.super', 'small', 8, 900) : null;
+    case 'fire': return us ? m('msg.fire', 'party', 8, 2600, 'msg.fireSub') : m('msg.fireThem', 'calm', 8, 2600, 'msg.fireThemSub', { team: teams[1].name });
     case 'save': return us ? m('msg.save', 'party', 7, 1500, name && 'msg.saveSub') : m('msg.saveAway', 'small', 5, 1100);
     case 'seven': return m('msg.seven', 'big', 8, 1800, us ? 'msg.sevenUs' : 'msg.sevenThem');
     case 'suspension': return m('msg.suspension', 'small', 7, 1800, name && 'msg.suspensionSub');

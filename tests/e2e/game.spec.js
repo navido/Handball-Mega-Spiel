@@ -761,26 +761,30 @@ test('the thumb runs to the star, and the texts of a lesson do not cover each ot
   expect(await page.evaluate(() => __game.state.players[3].x)).toBeCloseTo(x, 1); // stands still without the thumb
 });
 
-test('the super throw: a burning button with a finger, one tap, a turn and a goal', async ({ page }) => {
+test('on fire: a normal drag from far away becomes a spin throw, also while the left thumb steers', async ({ page }) => {
   await open(page, '?seed=5&half=60&replay=0', '&intro=0&quality=low');
   await start(page);
-  const button = page.locator('.hms-super');
-  await expect(button).toBeHidden();
   await page.evaluate(() => {
     const g = __game, s = g.state;
-    g.manual(true); Object.assign(s.super, { streak: 3, ready: true });
-    for (let i = 0; i < 1200 && !s.super.can; i++) g.run(0.05);
+    g.manual(true); s.fire = 0;
+    for (let i = 0; i < 400 && !(s.phase === 'play' && s.possession === 0 && s.ball.owner > 0 && s.ball.x > 2); i++) g.run(0.02);
+    g.run(0.1); s.fire = 0;
   });
-  await expect(button).toBeVisible();
-  await expect(page.locator('.hms-hint p')).toHaveText('Tippe auf das Feuer: Drehwurf!');
-  const box = await button.boundingBox(); // it pulses, so tap() would wait for ever
-  expect(box.y + box.height).toBeLessThan(390);
-  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  // two fingers at once: the left one steers and stays down, the right one aims and lets go
+  const finger = (type, id, x, y) => page.evaluate(([kind, pointerId, clientX, clientY]) => {
+    document.querySelector('canvas').dispatchEvent(new PointerEvent(kind, { pointerId, clientX, clientY, pointerType: 'touch', bubbles: true, cancelable: true }));
+  }, [type, id, x, y]);
+  await finger('pointerdown', 11, 120, 260); await finger('pointermove', 11, 120, 215);
+  await finger('pointerdown', 12, 650, 280);
+  for (let i = 1; i < 5; i++) await finger('pointermove', 12, 650 + i * 15, 280 - i * 25);
+  const far = await page.evaluate(() => { const s = __game.state; return { aim: !!s.aim, x: s.players[s.ball.owner].x }; });
+  expect(far.aim).toBe(true); expect(far.x).toBeLessThan(6); // more than the normal 14 metres
+  await finger('pointerup', 12, 710, 180);
   const seen = await page.evaluate(() => {
-    const g = __game, s = g.state, before = s.score[0]; let spin = false, fire = false;
-    for (let i = 0; i < 200 && s.phase === 'play'; i++) { g.run(1 / 30); spin ||= s.players.some((p) => p.anim === 'spinshot'); fire ||= !!s.shot && s.ball.fire; }
-    return { spin, fire, goals: s.score[0] - before, ready: s.super.ready };
+    const g = __game, s = g.state; let spin = false, fire = false;
+    for (let i = 0; i < 60; i++) { spin ||= s.players.some((p) => p.anim === 'spinshot'); fire ||= !!s.shot && s.ball.fire; g.run(1 / 60); }
+    return { spin, fire };
   });
-  expect(seen).toEqual({ spin: true, fire: true, goals: 1, ready: false });
-  await expect(button).toBeHidden();
+  expect(seen).toEqual({ spin: true, fire: true });
+  await expect(page.locator('.hms-super, .hms-streak')).toHaveCount(0);
 });

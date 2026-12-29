@@ -85,7 +85,7 @@ Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands
     phaseT                 // seconds in this phase
     half: 1|2, clock       // clock = seconds left in this half, runs only in 'play' and 'seven'
     score: [n, n], possession: 0|1
-    slowmo                 // 1 = normal, smaller while an opponent shot flies, for a short time while the child aims, and during a super throw
+    slowmo                 // 1 = normal, smaller while an opponent shot flies, and for a short time while the child aims
     passive                // true = passive play: the attack takes too long. The referees raise an arm
     controlled             // id of the ball carrier (attack) or the active defender (defence), or null.
                            // The active defender steps out to the ball, or follows the thumb of the child
@@ -99,8 +99,8 @@ Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands
     ball { x, y, z, vx, vy, vz, owner, mode: 'held'|'pass'|'shot'|'loose', target }
       // owner = player id or null; target = receiver id during a pass
     passOptions: [{ id, open }]  // HOME attack only; open 0..1, 1 = safe
-    super: { streak: 0..3, ready, can }  // HOME goals in a row; a super throw is there; it may be thrown right now
-    ball.fire              // true = the ball burns: HOME has a super throw, or it is flying
+    fire: null | 0 | 1     // the team that burns after three goals in a row, until the other team scores
+    ball.fire              // true = the ball burns: the burning team has it, or a spin throw is flying
     aim: null | { z, y, chance }  // the child aims: spot in the goal plane, chance of a goal 0..1 right now
     shot: null | { team, y, z, t, eta }  // where (goal plane) and when the current shot arrives. t = seconds since release, eta = seconds left
     seven: null | { team, shooter, ready }  // seven-metre throw; ready = shooter may throw
@@ -111,7 +111,6 @@ Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands
 
     { type: 'pass', to: id }                 // HOME has the ball
     { type: 'shoot', z: -1..1, h: 0..1 }     // aim: -1/1 = left/right post, 0/1 = floor/crossbar. Also for a seven-metre throw
-    { type: 'super' }                        // the super throw, only while state.super.can. The sim picks the better corner
     { type: 'aim', z: -1..1, h: 0..1 }       // shows where 'shoot' with the same values would go. z: null ends it.
                                              // Accepted (true) only while a HOME player could shoot
     { type: 'move', x: -1..1, z: -1..1 }     // thumb stick, stays until the next 'move'. Steers the HOME ball carrier or the
@@ -142,7 +141,7 @@ A tackle from the front always wins the ball, and a correct swipe always saves. 
     'stop' {team, player} = a tackle without a steal or a foul: the attacker has to stop for a moment,
     'passive' {team} = the warning for passive play, once per attack,
     'tactic' {team: 1, plan: 'press' | 'memory'} = only in "legend": a second defender comes, or the keeper has learned from a shot,
-    'fire' {team: 0} = HOME has a new super throw, told with the next kick-off. 'shot' and 'goal' of a super throw have fire: true,
+    'fire' {team} = this team burns now, told with the next kick-off. 'shot' and 'goal' of a spin throw have fire: true,
     'drill' {id, good, done} = a try of the training was right or wrong,
     'halftime', 'end' {score}, 'bounce' {player? = dribble}
 
@@ -156,7 +155,7 @@ A shot that the child did not ask for, also a seven-metre throw, is weak (`WEAK`
 
 Saves: in a part of them (`PARRY` in `tuning.js`) the ball bounces off the keeper, for HOME more often than for AWAY. Then both teams can get it. Weak shots are always held, and in the training a save ends the try.
 
-Super throw (`SUPER` in `tuning.js`): three goals of HOME in a row bring one. It stays until it is used, also when AWAY scores and after half-time. The player turns once in the air (anim 'spinshot'), no block stops the ball, and the keeper almost never does. Then the count starts again. AWAY and the drills have none.
+Fire (`FIRE` in `tuning.js`): after three goals in a row a team burns until the other team scores, also after half-time. Both teams can burn. Every throw is then a spin throw (anim 'spinshot', a seven-metre throw without the turn): 20 % faster and with a 20 % higher chance of a goal. Passes are 10 % faster. HOME may shoot from 20 instead of 14 metres, but the keeper is much stronger against far shots. `state.aim.chance` includes all of this. The drills have no fire.
 
 After the whistle at half-time and at the end `settle()` in `rules.js` ends all jumps, and who has landed in the goal area runs out. Only then everybody stands still.
 

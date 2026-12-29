@@ -194,7 +194,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   function pose(f, p, i, dt) {
     ctx.vx = f.vx; ctx.vz = f.vz; ctx.face = f.face;
     animate(f, f.motion, p, ctx, dt);
-    f.mesh.position.set(f.x, f.y, f.z); f.mesh.rotation.y = f.face + (p.anim === 'spinshot' ? spinOf(num(p.animT)) : 0);
+    f.mesh.position.set(f.x, f.y, f.z); f.mesh.rotation.y = f.face + (p.anim === 'spinshot' ? spinOf(num(p.animT), p.team) : 0);
     f.mesh.updateMatrixWorld(true);
     shadows.set(i, f.x, f.z, f.y);
   }

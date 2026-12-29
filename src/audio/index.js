@@ -258,7 +258,7 @@ export function createAudio() {
     intercept: (e) => { sfx.catch(); if (e.team === 0) sfx.nice(); },
     steal: (e) => { sfx.catch(); if (e.team === 0) sfx.nice(); },
     shot: (e) => { sfx.shot(); if (e.fire) sfx.blaze(0.5); },
-    fire: () => { sfx.blaze(1.1); sfx.cheer(0.7); },
+    fire: (e) => { sfx.blaze(1.1); if (e.team === 0) sfx.cheer(0.7); },
     save: (e) => { sfx.slap(); if (e.team === 0) sfx.cheer(0.6); else sfx.sigh(); },
     stop: () => sfx.slap(),
     block: (e) => { sfx.slap(); if (e.team === 0) sfx.nice(); },

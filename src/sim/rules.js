@@ -4,7 +4,7 @@ import { arcPoint, clamp, dirOf, dist, goalDist, lineGap } from './geometry.js';
 import { isClear } from './lanes.js';
 import { faceTo, fieldPlayers, goTo, isBusy, movePlayers, nearest, setAnim, startJump } from './movement.js';
 import { giveBall, moveBall, startShot, throwPass } from './ball.js';
-import { SPEED, SUPER, TIME } from './tuning.js';
+import { FIRE, SPEED, TIME } from './tuning.js';
 
 const KICKOFF = { GK: [-18.5, 0], LW: [-1, -6.5], CB: [0, 0], RW: [-1, 6.5], PV: [-1.6, 1.9] };
 const WAIT = { GK: [-18.5, 0], LW: [-7, -5], CB: [-6, -1.4], RW: [-7, 5], PV: [-6, 1.4] };
@@ -60,7 +60,7 @@ function startKickoff(m, team) {
   m.setPhase('kickoff');
   m.state.possession = team;
   m.newAttack(team);
-  if (m.fireNews) { m.fireNews = false; m.emit('fire', { team: HOME }); }
+  if (m.fireNews) { m.fireNews = false; m.emit('fire', { team: m.state.fire }); }
 }
 
 export function updateKickoff(m) {
@@ -84,13 +84,13 @@ export function updateKickoff(m) {
 
 // ---- Goals ----------------------------------------------------------------
 
-// Goals of HOME in a row lead to a super throw. It stays until it is used, whatever AWAY does.
+// Goals in a row set a team on fire. A goal of the other team puts it out.
 function countStreak(m, team) {
-  const v = m.state.super;
-  if (m.drill || v.ready || m.hot) return;
-  v.streak = team === HOME ? v.streak + 1 : 0;
-  if (v.streak < SUPER.streak) return;
-  v.ready = true;
+  if (m.drill) return;
+  m.row = { team, n: m.row.team === team ? m.row.n + 1 : 1 };
+  if (m.state.fire === 1 - team) m.state.fire = null;
+  if (m.row.n < FIRE.streak || m.state.fire === team) return;
+  m.state.fire = team;
   m.fireNews = true; // told with the next kick-off, when the message of the goal is over
 }
 
