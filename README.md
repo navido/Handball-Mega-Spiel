@@ -19,6 +19,7 @@ This is an open source hobby project that I build for my nephews. It has no ads,
 - **World trip:** twelve countries from Germany to Denmark, and every opponent is stronger than the one before. Each win opens the next country and unlocks a crest symbol or shirt pattern. The trip starts on a 3D world map.
 - **World Cup:** a world ranking, a golden cup and a ceremony on a Viking podium.
 - **Twelve stadiums:** each country has its own stands, light and weather. A TV camera flies in before the match.
+- **Duel:** two phones in the same Wi-Fi or hotspot connect directly with two QR codes, without a server. Each child plays with the own team.
 - **Own team:** choose the name, crest, kit and players. Everything stays on the device.
 - **Two languages:** German and English.
 
@@ -51,6 +52,7 @@ The build creates `dist/index.html` and `dist/single.html`, which is the same ga
 
 - Written with [Claude](https://claude.com/claude-code).
 - [three.js](https://threejs.org) r128, MIT License.
+- [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator), MIT License, and [jsQR](https://github.com/cozmo/jsQR), Apache License 2.0, for the QR codes.
 - Parts of the figures and the sound come from Kick Manager, MIT License.
 - The world map comes from [Natural Earth](https://www.naturalearthdata.com), public domain.
 

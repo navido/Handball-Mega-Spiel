@@ -4,18 +4,18 @@
 //   tuning.js    all balance numbers          ball.js    passes, shots, loose balls
 //   geometry.js  distances, 6 m area          ai.js      positions and decisions
 //   movement.js  running, jumping, facing     rules.js   phases, fouls, seven metres
-//   defence.js   defence of HOME              legend.js   the opponent that learns
+//   defence.js   defence of a child           legend.js   the opponent that learns
 //   drills.js    the tasks of the training
 //
 // `m` is the match with everything that is not public; `m.state` is public.
 import { AWAY, COURT, HALF_SECONDS, HOME, ROLES } from '../shared/constants.js';
-import { clamp, dist, goalDist } from './geometry.js';
+import { clamp, dirOf, dist, goalDist } from './geometry.js';
 import { createRng } from './rng.js';
-import { AIM_SLOWMO, FIRE, TIME, tune } from './tuning.js';
+import { AIM_SLOWMO, DUEL, FIRE, TIME, tune } from './tuning.js';
 import { fieldPlayers, goTo, movePlayers, nearest } from './movement.js';
 import { aimPoint, canCatch, commandSave, goalChance, moveBall, moveWindup, startShot, throwPass } from './ball.js';
-import { awayTackles, chaseLoose, moveAttack, moveDefence, moveKeeper, passList, thinkAway, thinkHome } from './ai.js';
-import { moveHomeDefence } from './defence.js';
+import { awayTackles, chaseLoose, moveAttack, moveDefence, moveKeeper, passList, thinkAway, thinkChild } from './ai.js';
+import { moveChildDefence } from './defence.js';
 import { newLessons, planOf } from './legend.js';
 import { DRILLS, drillAllows, holdDrill, onDrillEvent, startDrill, updateDrill, updateWalk } from './drills.js';
 import {
@@ -26,7 +26,7 @@ import {
 const SHOT_RANGE = 14; // no shots from further away
 const number = (v, fallback) => (Number.isFinite(v) ? v : fallback);
 
-export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style = 'balanced', help = false, teams = [], halfSeconds = HALF_SECONDS, drill = null } = {}) {
+export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style = 'balanced', help = false, teams = [], halfSeconds = HALF_SECONDS, drill = null, duel = false } = {}) {
   const rng = createRng(seed);
   let events = [];
 
@@ -47,11 +47,13 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     ball: { x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, owner: null, mode: 'held', target: null, fire: false },
     passOptions: [], fire: null, shot: null, seven: null, aim: null,
     stats: [0, 1].map(() => ({ shots: 0, goals: 0, saves: 0, steals: 0 })),
+    duel, away: duel ? { controlled: null, passOptions: [], aim: null } : null,
     drill: DRILLS[drill] ? { id: drill, done: 0, need: DRILLS[drill].need, misses: 0, t: 0, target: null } : null,
   };
 
   const m = {
-    state, rng, diff: tune({ difficulty, level, style, help }), halfSeconds,
+    state, rng, diff: duel ? { ...tune(), ...DUEL } : tune({ difficulty, level, style, help }), halfSeconds,
+    human: [true, duel], // which teams are played by a child
     time: 0,
     drill: state.drill && { def: DRILLS[drill], info: state.drill, tries: 0, wait: null }, // wait: seconds until the next try, null = this one runs
     place: [], // place on the court of each player in this half, null = bench
@@ -64,13 +66,15 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     row: { team: null, n: 0 }, // who has scored the last goals, and how many in a row
     hot: false, fireNews: false, // the ball of a spin throw burns, and a new fire is not announced yet
     flight: null, // private details of the current pass or shot
-    still: 0, steeredId: null, // the player just steered stands still for a moment after the thumb is lifted
-    move: null, // { x, z } direction of the child's thumb, length 0..1
-    aim: null, // { z, h } while the child aims
+    // The left thumb of each child. move: { x, z } direction, length 0..1.
+    // still, steeredId: the player just steered stands still for a moment after the thumb is lifted
+    orders: duel ? [players, [...players.slice(7), ...players.slice(0, 7)]] : null, turn: 0, // who moves first, see movePlayers()
+    hand: [0, 1].map(() => ({ move: null, still: 0, steeredId: null })),
+    aim: null, // { z, h } while the child with the ball aims
     aimT: 0, aimFor: null, // slow motion already used, and by which ball carrier
     out: [null, null], // the defender of each team who steps out to the ball
-    outFor: null, helper: null, marks: [], // HOME defence: whose ball, who closes the gap, who marks whom
-    tackle: null, // HOME defender who steps out by command
+    outFor: null, helper: null, marks: [], // defence of a child: whose ball, who closes the gap, who marks whom
+    tackle: null, // defender who steps out by command
     restart: null, // ball was out: who gets it, and when
     queued: null, // command during a pass, done after the catch
     saveWish: null, // save command shortly before the shot
@@ -107,23 +111,23 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
   function updatePlay(dt) {
     const team = state.possession;
     m.attack.t += dt;
-    m.idleT = m.move || m.aim ? 0 : m.idleT + dt;
+    m.idleT = m.hand[team].move || m.aim ? 0 : m.idleT + dt;
     m.freeThrow = Math.max(0, m.freeThrow - dt);
-    m.still = Math.max(0, m.still - dt);
+    for (const h of m.hand) h.still = Math.max(0, h.still - dt);
     m.safeT = Math.max(0, m.safeT - dt);
     m.heat = Math.max(0, m.heat - dt * 0.22);
     runQueued();
     moveAttack(m, team, dt);
-    if (team === HOME) moveDefence(m);
-    else moveHomeDefence(m);
+    if (m.human[1 - team]) moveChildDefence(m, 1 - team);
+    else moveDefence(m);
     moveKeeper(m, HOME);
     moveKeeper(m, AWAY);
     chaseLoose(m);
     updateTackle(m, dt);
     if (state.phase !== 'play') return; // the tackle led to a seven-metre throw
-    awayTackles(m, dt);
+    if (!m.human[AWAY]) awayTackles(m, dt);
     if (state.phase !== 'play') return;
-    if (state.possession === HOME) thinkHome(m);
+    if (m.human[state.possession]) thinkChild(m);
     else thinkAway(m, dt);
   }
 
@@ -134,48 +138,55 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     if (!q || state.ball.owner === null) return;
     if (m.holdT < 0.06 || m.freeThrow > 0.35) return;
     m.queued = null;
-    if (m.time - q.at < 1.6) command(q.cmd);
+    if (m.time - q.at < 1.6) command(q.cmd, q.team);
   }
 
   function updatePublic() {
     const { ball, phase } = state;
-    const carrier = ball.owner ?? ball.target;
-    if (phase !== 'play' && phase !== 'seven') {
-      state.controlled = phase === 'kickoff' && state.possession === HOME ? carrier : null;
-    } else if (state.possession === HOME) state.controlled = carrier;
-    else if (m.tackle) state.controlled = m.tackle.id;
-    else if (phase === 'seven') state.controlled = 0; // the keeper
-    else {
-      const mine = fieldPlayers(m, HOME);
-      const active = ball.mode === 'loose' ? null : mine.find((p) => p.id === m.out[HOME]);
-      const near = nearest(mine, carrier === null ? ball : players[carrier]) || players[0]; // a drill with nobody but the keeper
-      const old = players[state.controlled];
-      const point = carrier === null ? ball : players[carrier];
-      // Stay with the same defender unless another one is clearly closer.
-      if (active) state.controlled = active.id;
-      else if (!old || !mine.includes(old) || dist(near, point) < dist(old, point) - 0.7) state.controlled = near.id;
-    }
-    state.passOptions = phase === 'play' && state.possession === HOME && ball.owner !== null && !m.windup
-      ? passList(m, players[ball.owner]) : [];
-    state.aim = publicAim();
-    ball.fire = m.hot || (state.fire === state.possession && carrier !== null);
+    updateSide(HOME, state);
+    if (duel) updateSide(AWAY, state.away);
+    ball.fire = m.hot || (state.fire === state.possession && (ball.owner ?? ball.target) !== null);
     // Passive play: the referees raise an arm until the shot or the end of the attack.
     const passive = phase === 'play' && !state.shot && m.attack.t > TIME.passiveWarn;
     if (passive && !m.attack.warned) { m.attack.warned = true; m.emit('passive', { team: state.possession }); }
     state.passive = passive;
   }
 
-  // Who could shoot right now, or null.
-  function shooter() {
-    const { ball, phase, seven } = state;
-    if (state.possession !== HOME || m.windup || state.shot) return null;
-    if (phase === 'seven') return seven.ready ? players[seven.shooter] : null;
-    const p = phase === 'play' && ball.owner !== null ? players[ball.owner] : null;
-    return p && p.role !== 'GK' && goalDist(p.x, p.z, COURT.halfLength) <= (state.fire === HOME ? FIRE.range : SHOT_RANGE) ? p : null;
+  // What the child of this team controls and may do. out = state for HOME, state.away for AWAY
+  function updateSide(team, out) {
+    const { ball, phase } = state;
+    const carrier = ball.owner ?? ball.target;
+    if (phase !== 'play' && phase !== 'seven') {
+      out.controlled = phase === 'kickoff' && state.possession === team ? carrier : null;
+    } else if (state.possession === team) out.controlled = carrier;
+    else if (m.tackle) out.controlled = m.tackle.id;
+    else if (phase === 'seven') out.controlled = team * 7; // the keeper
+    else {
+      const mine = fieldPlayers(m, team);
+      const active = ball.mode === 'loose' ? null : mine.find((p) => p.id === m.out[team]);
+      const near = nearest(mine, carrier === null ? ball : players[carrier]) || players[team * 7]; // a drill with nobody but the keeper
+      const old = players[out.controlled];
+      const point = carrier === null ? ball : players[carrier];
+      // Stay with the same defender unless another one is clearly closer.
+      if (active) out.controlled = active.id;
+      else if (!old || !mine.includes(old) || dist(near, point) < dist(old, point) - 0.7) out.controlled = near.id;
+    }
+    out.passOptions = phase === 'play' && state.possession === team && ball.owner !== null && !m.windup
+      ? passList(m, players[ball.owner]) : [];
+    out.aim = publicAim(team);
   }
 
-  function publicAim() {
-    const p = m.aim && shooter();
+  // Who could shoot right now, or null.
+  function shooter(team = HOME) {
+    const { ball, phase, seven } = state;
+    if (state.possession !== team || m.windup || state.shot) return null;
+    if (phase === 'seven') return seven.ready ? players[seven.shooter] : null;
+    const p = phase === 'play' && ball.owner !== null ? players[ball.owner] : null;
+    return p && p.role !== 'GK' && goalDist(p.x, p.z, dirOf(team) * COURT.halfLength) <= (state.fire === team ? FIRE.range : SHOT_RANGE) ? p : null;
+  }
+
+  function publicAim(team) {
+    const p = m.aim && shooter(team);
     if (!p) return null;
     const { z, y } = aimPoint(m.aim.z, m.aim.h);
     return { z, y, chance: goalChance(m, p, z, y, state.phase === 'seven') };
@@ -183,10 +194,11 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
 
   // Slow motion gives the child time to aim, but only for a moment.
   function updateAim(dt) {
-    if (state.possession !== HOME) m.aim = null;
+    const side = state.possession === HOME ? state : state.away;
+    if (!side || state.possession !== m.aim?.team) m.aim = null;
     if (state.shot) return;
     if (state.ball.owner !== null && m.aimFor !== state.ball.owner) { m.aimFor = state.ball.owner; m.aimT = 0; }
-    const slow = state.phase === 'play' && state.aim && m.aimT < TIME.aimSlow;
+    const slow = state.phase === 'play' && side?.aim && m.aimT < TIME.aimSlow;
     if (slow) m.aimT += dt;
     state.slowmo = slow ? AIM_SLOWMO : 1;
   }
@@ -222,10 +234,11 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     updateAim(dt);
   }
 
-  function command(cmd) {
-    if (!cmd || typeof cmd !== 'object') return false;
+  // team: whose child sends it. Without a duel only HOME has one.
+  function command(cmd, team = HOME) {
+    if (!cmd || typeof cmd !== 'object' || !m.human[team]) return false;
     if (m.drill && !drillAllows(m, cmd)) return false;
-    const { ball, phase } = state;
+    const { ball, phase } = state, own = team === HOME ? state : state.away, hand = m.hand[team];
     if (cmd.type === 'resume') {
       if (phase !== 'halftime') return false;
       resume(m);
@@ -234,18 +247,20 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     }
     if (cmd.type === 'move') {
       const x = number(cmd.x, 0), z = number(cmd.z, 0), len = Math.hypot(x, z);
-      if (m.move && len < 0.15) m.still = TIME.still;
-      m.move = len < 0.15 ? null : { x: x / Math.max(1, len), z: z / Math.max(1, len) };
+      if (hand.move && len < 0.15) hand.still = TIME.still;
+      hand.move = len < 0.15 ? null : { x: x / Math.max(1, len), z: z / Math.max(1, len) };
       return true;
     }
     if (cmd.type === 'aim') {
-      m.aim = Number.isFinite(cmd.z) && state.possession === HOME ? { z: clamp(cmd.z, -1, 1), h: clamp(number(cmd.h, 0.5), 0, 1) } : null;
-      state.aim = publicAim();
-      return state.aim !== null;
+      if (state.possession !== team) return false;
+      m.aim = Number.isFinite(cmd.z) ? { team, z: clamp(cmd.z, -1, 1), h: clamp(number(cmd.h, 0.5), 0, 1) } : null;
+      own.aim = publicAim(team);
+      return own.aim !== null;
     }
-    if (cmd.type === 'shoot') { m.aim = null; state.aim = null; }
     if (cmd.type === 'pass' || cmd.type === 'shoot') {
-      if (state.possession !== HOME || m.windup) return false;
+      if (state.possession !== team) return false;
+      if (cmd.type === 'shoot') { m.aim = null; own.aim = null; }
+      if (m.windup) return false;
       const isShot = cmd.type === 'shoot';
       const z = clamp(number(cmd.z, 0), -1, 1), h = clamp(number(cmd.h, 0.5), 0, 1);
       if (phase === 'seven') {
@@ -255,17 +270,17 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
       }
       if (phase !== 'play') return false;
       const to = isShot ? null : players[cmd.to];
-      if (!isShot && (!to || !canCatch(m, HOME).includes(to))) return false;
+      if (!isShot && (!to || !canCatch(m, team).includes(to))) return false;
       if ((ball.mode === 'pass' && !m.flight.quiet) || (ball.owner !== null && m.freeThrow > 0.35)) {
         if (!isShot && (cmd.to === ball.target || cmd.to === ball.owner)) return false;
-        m.queued = { cmd: { ...cmd }, at: m.time };
+        m.queued = { cmd: { ...cmd }, at: m.time, team };
         m.idleT = 0;
         return true;
       }
       if (ball.owner === null) return false;
       const p = players[ball.owner];
       if (isShot) {
-        if (shooter() !== p) return false;
+        if (shooter(team) !== p) return false;
         m.idleT = 0;
         m.freeThrow = 0;
         if (!shotFoul(m, p)) startShot(m, p, z, h);
@@ -280,14 +295,14 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
       return true;
     }
     if (cmd.type === 'defend') {
-      return phase === 'play' && state.possession === AWAY && commandDefend(m, cmd.target);
+      return phase === 'play' && state.possession !== team && commandDefend(m, cmd.target, team);
     }
     if (cmd.type === 'save') {
-      if (state.possession !== AWAY || (phase !== 'play' && phase !== 'seven')) return false;
+      if (state.possession === team || (phase !== 'play' && phase !== 'seven')) return false;
       const wish = { z: clamp(number(cmd.z, 0), -1, 1), h: clamp(number(cmd.h, 0.5), 0, 1), at: m.time };
       if (state.shot) return commandSave(m, wish);
       // Early swipe: remember it for a moment if a shot may come.
-      if (phase === 'play' && (goalDist(ball.x, ball.z, -COURT.halfLength) > 13 || ball.mode === 'loose')) return false;
+      if (phase === 'play' && (goalDist(ball.x, ball.z, -dirOf(team) * COURT.halfLength) > 13 || ball.mode === 'loose')) return false;
       m.saveWish = wish;
       return true;
     }

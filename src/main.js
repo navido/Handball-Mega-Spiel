@@ -1,7 +1,7 @@
 // Owns the loop and connects sim, view, ui, input and audio. See docs/architecture.md.
 import { HALF_SECONDS, STEP } from './shared/constants.js';
-import { cleanTeam, dressTeams } from './shared/team.js';
-import { cleanProgress, countryOf, isOpen, needsHelp, nextCountry, playable, recordResult, worldCup } from './shared/world.js';
+import { cleanTeam, dressTeams, rivalTeam } from './shared/team.js';
+import { COUNTRIES, cleanProgress, countryOf, isOpen, needsHelp, nextCountry, playable, recordResult, worldCup } from './shared/world.js';
 import { LESSONS, PRACTICE, PRACTICE_HALF, cleanSchool, createTasks, drillStars, lessonOf, recordLesson } from './shared/school.js';
 import { detectLanguage, setLanguage } from './shared/i18n.js';
 import { createPlayer, createRecorder } from './shared/replay.js';
@@ -12,6 +12,8 @@ import { createView } from './view/index.js';
 import { createUI } from './ui/index.js';
 import { createInput } from './input/index.js';
 import { createAudio } from './audio/index.js';
+import { createDuel } from './duel.js';
+import { guestMatch, hostMatch } from './net/remote.js';
 
 const KEY = 'handball-mega-spiel-1';
 const TEAM_KEY = 'handball-mega-spiel-team-1';
@@ -51,6 +53,7 @@ let myTeam = loadTeam();
 let progress = loadProgress();
 let school = loadSchool();
 let country = nextCountry(progress); // where the next or current match takes place
+let rival = null; // team of the child on the other phone
 let teams = dressTeams(myTeam, countryOf(country).team);
 const settings = loadSettings();
 settings.difficulty = playable(progress, settings.difficulty);
@@ -59,16 +62,18 @@ const audio = createAudio();
 audio.setOn(settings.sound);
 const view = createView(canvas, { teams, hall: country });
 
-let mode = 'menu'; // 'menu' | 'welcome' | 'world' | 'school' | 'team' | 'intro' | 'match' | 'replay' | 'pause' | 'halftime' | 'end' | 'final' | 'rank'
+let mode = 'menu'; // 'menu' | 'welcome' | 'world' | 'school' | 'team' | 'link' | 'lobby' | 'intro' | 'match' | 'replay' | 'pause' | 'halftime' | 'end' | 'final' | 'rank'
 let match = null;
 let lesson = null; // id of the running lesson of the training, null = a normal match
 let tasks = null; // of the practice match
+let dueling = null; // 'host' | 'guest' while a match of two phones runs
 let rest = 0; // time that is not simulated yet
 let recorder = null, clip = null, player = null, back = 'match'; // goal replay: last goal, running replay, mode after it
 
 // A lesson is always easy, no matter what the child chose for the matches.
+const seed = () => Number(params.get('seed')) || (Math.random() * 2 ** 31) | 0;
 const newMatch = () => createMatch({
-  seed: Number(params.get('seed')) || (Math.random() * 2 ** 31) | 0,
+  seed: seed(),
   teams,
   ...(lesson
     ? { difficulty: 'easy', help: true, drill: lesson === PRACTICE ? null : lesson }
@@ -83,20 +88,24 @@ function setMode(next) {
 }
 
 function dress() {
-  teams = dressTeams(myTeam, countryOf(country).team);
+  teams = dressTeams(myTeam, rival || countryOf(country).team);
   view.setTeams(teams);
   ui.setTeams(teams);
 }
 
 function travel(id) {
-  if (id === country || !isOpen(progress, id)) return;
+  if (id !== country && isOpen(progress, id)) moveTo(id);
+}
+function moveTo(id) {
+  const other = id !== country;
   country = id;
   dress();
-  view.setHall(id);
+  if (other) view.setHall(id);
 }
 
 function finish() {
   if (lesson) { finishLesson(); return; }
+  if (dueling) { setMode('end'); ui.showEnd(match.state, { duel: dueling }); return; } // counts for nothing but the fun
   const result = recordResult(progress, country, match.state.score, settings.difficulty);
   progress = result.progress;
   saveProgress();
@@ -168,7 +177,7 @@ function start() {
 }
 function kickoff() {
   rest = 0;
-  recorder = createRecorder(); clip = null;
+  recorder = dueling ? null : createRecorder(); clip = null; // two phones cannot wait for a replay
   tasks = lesson === PRACTICE ? createTasks() : null;
   view.setMode('match');
   ui.startLesson(lesson);
@@ -203,11 +212,79 @@ function runReplay(dt) {
   if (player.done) endReplay();
 }
 
+// Two phones, see duel.js. The host runs the sim and chooses the hall, the guest sees the match mirrored (net/mirror.js).
+let hall = COUNTRIES[0].id;
+const duel = createDuel({
+  ui: { link: o => ui.link.link(o), warn: key => ui.link.warn(key), copied: () => ui.link.copied(), get video() { return ui.link.video; } },
+  getTeam: () => myTeam,
+  onHello(team) { rival = rivalTeam(team, myTeam.name); if (!isOpen(progress, hall)) hall = COUNTRIES[0].id; showLobby(); },
+  onLost() { endDuel(); view.setMode('menu'); setMode('link'); },
+  onMessage(d) {
+    const host = duel.role === 'host';
+    if (d.t === 'pause') { if (mode === 'match') { setMode('pause'); ui.showPause(true); } } else if (d.t === 'resume') resume();
+    else if (host) {
+      if (d.t === 'c' && dueling) match.remote(d.c, mode === 'match');
+      if (d.t === 'next') nextHalf();
+      if (d.t === 'again' && dueling && mode === 'end') startDuel();
+    } else if (d.t === 'lobby') {
+      hall = countryOf(d.hall)?.id || COUNTRIES[0].id; // a hall may be closed on this phone
+      showLobby();
+    } else if (d.t === 'start') {
+      hall = countryOf(d.hall)?.id || COUNTRIES[0].id;
+      lesson = null; moveTo(hall);
+      const next = guestMatch(d.s, teams, duel);
+      if (next) { dueling = 'guest'; match = next; kickoff(); }
+    } else if (dueling) {
+      if (d.t === 'next') { if (match.set(d.s)) { ui.showMatch(); setMode('match'); } } else match.receive(d);
+    }
+  },
+});
+function showLobby() {
+  dueling = null; lesson = null;
+  moveTo(hall);
+  match = newMatch();
+  view.setMode('menu'); setMode('lobby');
+  const host = duel.role === 'host';
+  ui.link.lobby({ hall, host, choice: COUNTRIES.filter(c => isOpen(progress, c.id)).length > 1 });
+  if (host) duel.send({ t: 'lobby', hall });
+}
+function changeHall(step) {
+  if (mode !== 'lobby' || duel.role !== 'host') return;
+  const open = COUNTRIES.map(c => c.id).filter(id => isOpen(progress, id));
+  hall = open[(open.indexOf(hall) + step + open.length) % open.length];
+  showLobby();
+}
+function startDuel() {
+  if (duel.role !== 'host' || !rival) return;
+  audio.unlock();
+  dueling = 'host';
+  match = hostMatch(createMatch({ seed: seed(), teams, duel: true, halfSeconds: Number(params.get('half')) || HALF_SECONDS }), duel);
+  duel.send({ t: 'start', hall, s: match.snapshot() });
+  kickoff();
+}
+// Everything as it was before: the own world trip goes on.
+function endDuel() {
+  duel.close();
+  const was = rival;
+  dueling = null; rival = null;
+  if (was) { moveTo(nextCountry(progress)); goal = country; }
+  match = newMatch();
+}
+function resume() { if (mode === 'pause') { ui.showMatch(); setMode('match'); } }
+function nextHalf() {
+  if (mode !== 'halftime') return;
+  if (dueling === 'guest') { duel.send({ t: 'next' }); return; } // the host answers with a picture of the new half
+  match.command({ type: 'resume' });
+  if (dueling) duel.send({ t: 'next', s: match.snapshot() });
+  ui.showMatch(); setMode('match');
+}
+
 function pause() {
   if (mode === 'replay') { back = 'pause'; endReplay(); return; }
   if (mode !== 'match') return;
   setMode('pause');
-  ui.showPause();
+  ui.showPause(!!dueling);
+  if (dueling) duel.send({ t: 'pause' });
 }
 
 const ui = createUI(document.getElementById('ui'), {
@@ -259,10 +336,16 @@ const ui = createUI(document.getElementById('ui'), {
   onTeamFocus: index => view.showPlayer(index),
   onTeamDone() { view.setMode('menu'); ui.showMenu(); setMode('menu'); },
   onPause: pause,
-  onResume() { ui.showMatch(); setMode('match'); },
-  onRestart: start,
-  onQuit() { lesson = null; match = newMatch(); view.setMode('menu'); ui.showMenu(); setMode('menu'); },
-  onHalftimeDone() { match.command({ type: 'resume' }); ui.showMatch(); setMode('match'); },
+  onResume() { resume(); if (dueling) duel.send({ t: 'resume' }); },
+  onRestart() { if (dueling === 'host') startDuel(); else if (dueling) duel.send({ t: 'again' }); else start(); },
+  onQuit() { lesson = null; endDuel(); view.setMode('menu'); ui.showMenu(); setMode('menu'); },
+  onHalftimeDone: nextHalf,
+  onLink() { audio.unlock(); lesson = null; view.setMode('menu'); setMode('link'); duel.open(); },
+  on: {
+    host: () => duel.host(), join: () => duel.join(), answer: () => duel.answer(), copy: () => duel.copy(), take: code => duel.take(code),
+    lobby: () => { if (duel.role === 'host') showLobby(); }, kick: () => { if (mode === 'lobby') startDuel(); },
+    hallBefore: () => changeHall(-1), hallAfter: () => changeHall(1),
+  },
   onSettings(changed) {
     Object.assign(settings, changed);
     audio.unlock();
@@ -282,22 +365,28 @@ const input = createInput(canvas, {
 
 function advance(seconds) {
   if (mode !== 'match') return;
+  if (dueling === 'guest') { match.step(seconds); happen(); return; } // pictures of the host, already with its slow motion
   rest += seconds * (match.state.slowmo || 1);
   while (rest >= STEP && mode === 'match') {
     rest -= STEP;
     match.step(STEP);
-    const events = match.drainEvents(), goalClip = recorder.step(match.state, events);
-    for (const ev of events) {
-      if (ev.type === 'goal') clip = null; // the button must not show an older goal
-      view.event(ev);
-      ui.event(ev);
-      audio.event(ev);
-      if (tasks) { tasks.event(ev); ui.setTasks(tasks.list); }
-    }
-    if (goalClip && !match.state.drill) { clip = goalClip; if (clip.why && autoReplay && match.state.phase === 'goal') startReplay(clip.why); }
-    if (match.state.phase === 'halftime') { setMode('halftime'); ui.showHalftime(match.state); }
-    if (match.state.phase === 'end') finish();
+    happen();
   }
+  if (dueling && mode === 'match') match.tick(seconds);
+}
+// After every step: tells everybody what has happened.
+function happen() {
+  const events = match.drainEvents(), goalClip = recorder?.step(match.state, events);
+  for (const ev of events) {
+    if (ev.type === 'goal') clip = null; // the button must not show an older goal
+    view.event(ev);
+    ui.event(ev);
+    audio.event(ev);
+    if (tasks) { tasks.event(ev); ui.setTasks(tasks.list); }
+  }
+  if (goalClip && !match.state.drill) { clip = goalClip; if (clip.why && autoReplay && match.state.phase === 'goal') startReplay(clip.why); }
+  if (match.state.phase === 'halftime') { setMode('halftime'); ui.showHalftime(match.state); }
+  if (match.state.phase === 'end') finish();
 }
 
 // Lowers the picture quality in up to two steps when the device cannot keep up. '?quality=low' starts there.
@@ -320,7 +409,7 @@ function frame(now) {
   watchSpeed(real);
   const dt = Math.min(0.05, real);
   if (mode === 'replay') runReplay(dt);
-  else advance(dt * view.timeScale());
+  else advance(dueling ? Math.min(0.25, real) : dt * view.timeScale()); // two phones keep the same time
   draw(mode === 'pause' ? 0 : dt);
   if (mode === 'match') { ui.update(match.state); audio.update(match.state); }
 }
@@ -350,6 +439,11 @@ resize();
 view.setMode('menu');
 ui.showMenu();
 setMode('menu');
+if (location.hash.length > 10) { // the camera app has opened the link of an invitation
+  const given = location.hash.slice(1);
+  history.replaceState(null, '', location.pathname + location.search);
+  setMode('link'); duel.join(given);
+}
 requestAnimationFrame(t => { last = t; frame(t); });
 
 // For tests and for looking into a running game from the console.
@@ -360,6 +454,7 @@ window.__game = {
   get country() { return country; },
   get progress() { return progress; },
   get school() { return school; },
+  get duel() { return { role: duel.role, code: duel.code, running: dueling, hall }; },
   view,
   command: cmd => match.command(cmd),
   manual(on) { manual = on; last = performance.now(); },

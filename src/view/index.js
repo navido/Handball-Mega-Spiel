@@ -117,7 +117,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   const editorPlayers = new Array(14).fill(null), editorView = { ...editor, players: editorPlayers };
   let shownPlayer = null, editorT = 0;
   // what animate() has to know about a player, see anim.js
-  const ctx = { hasBall: false, defending: false, side: 0, vx: 0, vz: 0, face: 0, seven: false, sitting: false, keeper: false, asks: false, look: 0, lookUp: 0, sees: 0, goals: 0, star: false, joy: 0, tense: false };
+  const ctx = { hasBall: false, defending: false, side: 0, vx: 0, vz: 0, face: 0, seven: false, sitting: false, keeper: false, asks: false, look: 0, lookUp: 0, sees: 0, goals: 0, star: false, joy: 0, tense: false, duel: false };
   let thrower = null; // had the ball last. In the phase 'goal' this is the scorer
   const ballPos = new THREE.Vector3(0, 1, 0), lastBall = new THREE.Vector3(0, 1, 0), offset = new THREE.Vector3();
   let W = 0, H = 0, quality = 'high', mode = 'match', lastOwner = null, last = null, ballStarted = false;
@@ -130,7 +130,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     if (mode !== 'replay' && score) ctx.goals = num(score[0]) + num(score[1]); // a replay has no score, and shows the same celebration again
     // the team that has a reason to be happy: 0, 1, 2 = both, -1 = none
     const winner = state.phase === 'goal' && thrower !== null ? (thrower < 7 ? HOME : AWAY) : state.phase === 'end' && score ? (score[0] === score[1] ? 2 : score[0] > score[1] ? HOME : AWAY) : -1;
-    ctx.tense = !!state.shot;
+    ctx.tense = !!state.shot; ctx.duel = !!state.duel;
     for (let i = 0; i < 14; i++) {
       const f = figures[i], p = list[i];
       f.mesh.visible = f.shown = !!p;
@@ -194,7 +194,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   function pose(f, p, i, dt) {
     ctx.vx = f.vx; ctx.vz = f.vz; ctx.face = f.face;
     animate(f, f.motion, p, ctx, dt);
-    f.mesh.position.set(f.x, f.y, f.z); f.mesh.rotation.y = f.face + (p.anim === 'spinshot' ? spinOf(num(p.animT), p.team) : 0);
+    f.mesh.position.set(f.x, f.y, f.z); f.mesh.rotation.y = f.face + (p.anim === 'spinshot' ? spinOf(num(p.animT), p.team || ctx.duel) : 0);
     f.mesh.updateMatrixWorld(true);
     shadows.set(i, f.x, f.z, f.y);
   }

@@ -3,6 +3,7 @@
 import { createMatch } from '../../src/sim/index.js';
 import { HALF_SECONDS, STEP } from '../../src/shared/constants.js';
 import { TEAMS } from '../../src/shared/teams.js';
+import { mirrorCommand, mirrorState } from '../../src/net/mirror.js';
 
 export const teams = [TEAMS.blitz, TEAMS.germany];
 
@@ -118,4 +119,23 @@ export function playMatch({ seed, difficulty = 'easy', skill = 'average', halfSe
     if (++steps > 60 * 900) throw new Error(`match ${seed} never ends`);
   }
   return { match, events, real, steps };
+}
+
+// Two simple children. The second one sees the match in the mirror, just as on the other phone.
+export function playDuel({ seed, skills = ['average', 'average'], halfSeconds = 90, onStep }) {
+  const match = createMatch({ seed, teams, duel: true, halfSeconds }), s = match.state;
+  const seen = mirrorState(s), guest = { state: seen, command: (c) => match.command(mirrorCommand(c) || c, 1) };
+  const bots = [createBot(match, skills[0], seed), createBot(guest, skills[1], seed + 500)];
+  const events = [];
+  for (let i = 0; s.phase !== 'end'; i++) {
+    if (i > 60 * 900) throw new Error(`match ${seed} never ends`);
+    const dt = STEP / s.slowmo;
+    Object.assign(seen, mirrorState(s));
+    for (const k of i % 2 ? [0, 1] : [1, 0]) bots[k](dt);
+    match.step(STEP);
+    const now = match.drainEvents();
+    events.push(...now);
+    onStep?.(match, now);
+  }
+  return { state: s, events };
 }

@@ -69,7 +69,8 @@ const starter = (m) => m.drill.def.starter?.(m.drill.info.done) ?? m.drill.def.s
 // Everybody runs to the places of the next try. The ball flies to the player who starts.
 function walk(m) {
   const s = m.state, p = s.players[starter(m)];
-  Object.assign(m, { windup: null, tackle: null, queued: null, restart: null, saveWish: null, aim: null, freeThrow: 0, safeT: 0, heat: 0, still: 0 });
+  Object.assign(m, { windup: null, tackle: null, queued: null, restart: null, saveWish: null, aim: null, freeThrow: 0, safeT: 0, heat: 0 });
+  m.hand[HOME].still = 0;
   Object.assign(s, { shot: null, slowmo: 1 });
   m.drill.wait = null;
   for (const o of s.players) if (o.anim === 'cheer' || o.anim === 'sad') setAnim(o, 'idle');
@@ -100,7 +101,7 @@ export function holdDrill(m) {
   m.attack.t = 0;
   m.idleT = 0;
   if (m.state.seven?.team === HOME) m.readyT = 0;
-  if (m.drill.def.targets && !m.move) { m.still = 1; m.steeredId = m.state.ball.owner; }
+  if (m.drill.def.targets && !m.hand[HOME].move) Object.assign(m.hand[HOME], { still: 1, steeredId: m.state.ball.owner });
 }
 
 function count(m, good, wait) {

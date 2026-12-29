@@ -89,6 +89,18 @@ export function dressTeams(saved, opponent) {
   return [home, { ...opponent, colors: { ...away, keeper: keeperColor(away.keeper, [shirt, away.shirt, homeKeeper]) } }];
 }
 
+// The saved team of the child on the other phone as an opponent for dressTeams(). own = name of the team on this phone.
+export function rivalTeam(raw, own) {
+  const t = cleanTeam(raw), [shirt, accent, shorts] = [t.kit.shirt, t.kit.accent, t.kit.shorts].map((c) => PALETTE[c]);
+  const name = t.name === own ? `${t.name} 2` : t.name;
+  const kit = (s, a) => ({ shirt: s, shorts, accent: a, keeper: PALETTE.green });
+  return {
+    id: 'rival', name, short: name === t.name ? shortOf(name) : `${shortOf(name).slice(0, 2)}2`, pattern: t.kit.pattern,
+    crest: { ...t.crest, color: PALETTE[t.crest.color] }, players: t.players, colors: kit(shirt, accent),
+    spare: [...(accent === shirt ? [] : [kit(accent, shirt)]), kit(PALETTE.white, PALETTE.navy), kit(PALETTE.navy, PALETTE.white), kit(PALETTE.yellow, PALETTE.navy)],
+  };
+}
+
 // Dice. part: 'crest' | 'kit' | 'player'. names: possible team names. symbols, patterns: what is unlocked. random: () => 0..1
 export function shuffle(team, part, { index = 0, names = [], symbols = SYMBOLS, patterns = PATTERNS, random = Math.random } = {}) {
   const any = (list, not) => { const l = (Array.isArray(list) ? list : Object.keys(list)).filter((v) => v !== not); return l[Math.floor(random() * l.length)]; };

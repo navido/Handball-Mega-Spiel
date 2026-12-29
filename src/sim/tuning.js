@@ -48,6 +48,16 @@ export const DIFFICULTY = {
   },
 };
 
+// Two children against each other (`duel`). Both sides get the same numbers: these on top of 'normal'.
+export const DUEL = {
+  slowmo: 0.45, awayShotSpeed: 15.5, // every shot flies towards a child who has to swipe
+  keeperCorner: 0.32, keeperCentre: 0.9, // chance of a save by an average child. The aim marker shows it
+  wall: 0.9, steal: 0.2,
+};
+// The keeper of a child in a duel, from the chance above: a right swipe holds more, without a swipe only easy shots are held.
+export const swiped = (chance) => 1 - (1 - chance) * 0.6;
+export const unswiped = (chance) => Math.max(0, chance - 0.3);
+
 // How the teams of the world trip play. Numbers are factors on DIFFICULTY and on the values in NEUTRAL.
 const NEUTRAL = { awaySprint: 1, passTempo: 1, patience: 1, jump: 1, homeBlock: 0.3, memory: 0, read: 0, press: 0, rush: 0 };
 export const STYLES = {
@@ -101,7 +111,7 @@ export const TIME = {
 // A shot that the child did not ask for: slow, towards the middle, and the keeper nearly always holds it.
 // Waiting must never be better than shooting.
 export const WEAK = { hold: 0.97, corner: 0.45, speed: 15 };
-// Part of the saves where the ball bounces off the keeper, [HOME, AWAY]. Then both teams can get it.
+// Part of the saves where the ball bounces off the keeper, [child, computer]. Then both teams can get it.
 export const PARRY = [0.45, 0.2];
 export const AIM_SLOWMO = 0.45;
 // A team burns after `streak` goals in a row, until the other team scores. Then every throw is a spin throw:

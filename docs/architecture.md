@@ -4,7 +4,7 @@ ES modules, bundled by `build.mjs` into one `dist/index.html`. The parts talk on
 
     input --commands--> sim --state, events--> view, ui, audio
 
-`src/main.js` owns the loop and connects the parts. No part imports another part. All may import `src/shared/`.
+`src/main.js` owns the loop and connects the parts. `src/duel.js` and `src/net/` connect two phones, see Duel. No part imports another part. All may import `src/shared/`.
 
 ## Space
 
@@ -25,6 +25,7 @@ The child's team has a saved form with names of colours, shapes and symbols:
 
     { name, crest: { shape, symbol, color }, kit: { shirt, accent, shorts, pattern }, players: [7 x { name, nr, look }] }
 
+    rivalTeam(anything, ownName) -> opponent // the saved team of the child on the other phone, for dressTeams()
     cleanTeam(anything) -> saved form    // repairs old or broken data. Every change goes through it
     dressTeams(saved, opponent) -> teams // [home, away] for sim, view and ui
 
@@ -72,11 +73,11 @@ For tests: `?welcome=0` leaves out the question to new players.
 
 Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands give the same match.
 
-    createMatch({ seed, difficulty: 'easy'|'normal'|'hard'|'legend', teams: [home, away], halfSeconds: 90, level: 0..1, style, help: bool, drill: null | lessonId }) -> match
+    createMatch({ seed, difficulty: 'easy'|'normal'|'hard'|'legend', teams: [home, away], halfSeconds: 90, level: 0..1, style, help: bool, drill: null | lessonId, duel: bool }) -> match
                            // level, style and help shape the opponent, see tune() in tuning.js
     match.state            // read-only for others, same object every step
     match.step(dt)         // main calls it with STEP (1/60); main already applied state.slowmo
-    match.command(cmd)     // returns true if accepted
+    match.command(cmd, team = 0) // returns true if accepted. team 1 only in a duel
     match.drainEvents()    // returns and clears the events since the last call
 
 ### State
@@ -105,6 +106,7 @@ Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands
     shot: null | { team, y, z, t, eta }  // where (goal plane) and when the current shot arrives. t = seconds since release, eta = seconds left
     seven: null | { team, shooter, ready }  // seven-metre throw; ready = shooter may throw
     stats: [{ shots, goals, saves, steals }, {…}]
+    duel: bool, away: null | { controlled, passOptions, aim }  // two children: the same three things for the child of AWAY. Those above belong to HOME
     drill: null | { id, done, need, misses, t, target: null | { x, z } }  // a lesson of the training. target = the star to run to
 
 ### Commands
@@ -168,6 +170,28 @@ The opponent learns during the match. The values in `tuning.js` switch every par
 - `read`: AWAY shoots to the side where the child saves less.
 - `press`: in some attacks two defenders go to the ball. Then a team-mate is free.
 - `rush`: AWAY attacks faster while it is behind.
+
+## Duel: two phones
+
+Two phones in the same Wi-Fi or hotspot connect directly (WebRTC). There is no server: the two connection codes travel as QR codes. The phone that invites is the host and runs the sim. The other one is the guest.
+
+| File | What it does |
+|---|---|
+| `src/duel.js` | the way to the connection: codes, camera, version check. Then it hands the messages to `main.js` |
+| `src/net/code.js` | connection data <-> short text. Only known fields in a strict form reach the SDP |
+| `src/net/link.js` | WebRTC without STUN or TURN, so it works only in the same network. Channel `sure` is ordered, `fast` may lose data |
+| `src/net/qr.js` | draws and reads QR codes. The pictures of the camera stay on the phone |
+| `src/net/mirror.js` | the match from the side of AWAY |
+| `src/net/snapshot.js` | state <-> lists of numbers, and the picture between two snapshots |
+| `src/net/remote.js` | `hostMatch` and `guestMatch`: both look like the match of the sim |
+
+- **Mirror:** the guest gets the state with -x and with the teams swapped. So each child is HOME on the own phone, attacks +x and wears the own kit. View, ui, audio and input do not know which phone they are on. z stays, so left and right are the same on both.
+- **Sim:** `m.human` says which teams are played by a child. The decisions depend on it, not on HOME or AWAY. A new rule must treat both children alike; `tests/unit/sim-duel.test.js` measures it. `DUEL` in `tuning.js` has the numbers. Both throws need the longer wind-up of AWAY, both keepers get slow motion, and only a right swipe holds shots into the corners.
+- **Time:** the host sends 30 snapshots per second with its clock. The guest shows them 0.07 seconds later and moves softly between them. The slow motion is already in them.
+- **Messages:** `hi` (version, team), `lobby` (hall), `start` (hall, snapshot), `s` (snapshot), `e` (events), `c` (command), `pause`, `resume`, `next` (second half, with a snapshot from the host), `again`, `bye`. The number of a snapshot counts on over all matches of a connection, so late ones are ignored.
+- Everything from the other phone is checked: `unpack()`, `cleanEvent()`, `mirrorCommand()`, `cleanTeam()`.
+- The host chooses the hall from the countries that are open there. A duel has no replay, no TV intro and no stop after a hit, because both phones must keep the same time. It never changes the world trip.
+- The code is a link to the game, so the camera app of the other phone can open it. In a frame (previews) browsers block camera and connection, and the game says so.
 
 ## Goal replay: `src/shared/replay.js`
 
@@ -338,7 +362,7 @@ What a gesture means depends on the state:
 ## UI: `src/ui/index.js`
 
     createUI(root, { teams, team, progress, settings, onWorld, onTeamOpen, onTeam(saved team), onTeamFocus(index | null), onTeamDone, onStart({country, difficulty}), onChoose(countryId), onRank, onFinal, onSkip, onReplay, onReplayDone, onSchool, onLesson(id), onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings(settings), project }) -> ui
-    ui.showMenu() / ui.showWorld(countryId) / ui.showTeam() / ui.showIntro(countryId) / ui.showMatch() / ui.showPause() / ui.showHalftime(state) / ui.showEnd(state, result of recordResult)
+    ui.showMenu() / ui.showWorld(countryId) / ui.showTeam() / ui.showIntro(countryId) / ui.showMatch() / ui.showPause(duel) / ui.showHalftime(state) / ui.showEnd(state, result of recordResult)
     ui.showRank() / ui.showFinal() // world ranking, ceremony of the World Cup (rank.js)
     ui.moveMap(view.mapSpots())   // every frame of the map
     ui.showWelcome() / ui.showSchool() / ui.showLesson(state, { ...result of recordLesson, id, tasks })
@@ -352,6 +376,7 @@ What a gesture means depends on the state:
     ui.event(ev)              // short messages such as "TOR!"
     ui.hint(kind, ok)         // input reports a gesture, so the finger hints know what the child has learned
     ui.setLanguage('de'|'en')
+    ui.link.link(step) / ui.link.warn(key) / ui.link.copied() / ui.link.lobby({ hall, host, choice }) // two phones (link.js). onLink and on.<action>() report the buttons
 
 The training is `src/ui/school.js`. The team editor is `src/ui/team.js`. It covers the left 60 % of the screen; the preview is the view on the right.
 

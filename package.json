@@ -12,9 +12,11 @@
   "devDependencies": {
     "@playwright/test": "1.63.0",
     "esbuild": "^0.25.0",
+    "jsqr": "1.4.0",
+    "qrcode-generator": "2.0.4",
     "three": "0.128.0"
   },
-  "version": "5.1.0",
+  "version": "5.2.0",
   "license": "MIT",
   "description": "A 3D handball game for children, made as a hobby project"
 }
