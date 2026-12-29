@@ -113,7 +113,8 @@ function updateSixSeven(m) {
   for (const p of m.state.players) {
     if (p === star || offCourt(p)) continue;
     const dx = p.x - star.x, dz = p.z - star.z, b = m.body[p.id];
-    if (dx > -6 && dx < 1.2 && Math.abs(dz) < 2) {
+    if (dx > -6 && dx < (m.state.duel ? 6 : 1.2) && // in a duel the cameras stand on both sides
+         Math.abs(dz) < 2) {
       let side = Math.sign(dz) || 1;
       if (Math.abs(star.z + side * 2.4) > COURT.halfWidth - 0.4) side = -side;
       goTo(m, p, p.x, star.z + side * 2.4, 6);
@@ -247,21 +248,22 @@ export function updateSuspensions(m, dt, running) {
   }
 }
 
-// ---- HOME tackles by command ----------------------------------------------------
+// ---- A child tackles by command ----------------------------------------------------
 
-export function commandDefend(m, target) {
+export function commandDefend(m, target, team) {
   const s = m.state;
   if (m.tackle || s.ball.mode === 'shot' || s.ball.mode === 'loose') return false;
   const carrier = s.ball.owner !== null ? s.ball.owner : s.ball.target;
-  const rival = Number.isInteger(target) && s.players[target] && s.players[target].team === AWAY && !offCourt(s.players[target]) ? s.players[target] : s.players[carrier];
+  const rival = Number.isInteger(target) && s.players[target] && s.players[target].team !== team && !offCourt(s.players[target]) ? s.players[target] : s.players[carrier];
   if (!rival || rival.role === 'GK') return false;
-  const free = fieldPlayers(m, HOME).filter((p) => !(m.body[p.id].cool > 0) && !m.body[p.id].jump);
+  const free = fieldPlayers(m, team).filter((p) => !(m.body[p.id].cool > 0) && !m.body[p.id].jump);
   // The child steers a defender: this one tackles if the opponent is near.
-  const active = m.move && free.find((p) => p.id === m.out[HOME]);
+  const active = m.hand[team].move && free.find((p) => p.id === m.out[team]);
   // Somebody between the opponent and the goal is better than somebody behind.
+  const dir = dirOf(team);
   let d = null, best = 9;
   for (const p of free) {
-    const v = dist(p, rival) + (p.x > rival.x + 0.3 ? 1.5 : 0);
+    const v = dist(p, rival) + (dir * p.x > dir * rival.x + 0.3 ? 1.5 : 0);
     if (v < best) { best = v; d = p; }
   }
   if (active && dist(active, rival) < 4.5) d = active;
@@ -276,12 +278,12 @@ export function updateTackle(m, dt) {
   const s = m.state, { rng, diff } = m;
   const d = s.players[k.id], p = s.players[k.target], b = m.body[d.id];
   k.t += dt;
-  if (s.possession !== AWAY || offCourt(d) || k.t > 1.6) { m.tackle = null; b.cool = 0.3; return; }
+  if (s.possession === d.team || offCourt(d) || k.t > 1.6) { m.tackle = null; b.cool = 0.3; return; }
   if (s.ball.mode === 'shot') return; // endShot() clears a block
   const hasBall = s.ball.owner === p.id;
   // The ball has gone to somebody else: stop, do not run after a player without the ball.
   if (!k.marks && !hasBall && s.ball.target !== p.id) { m.tackle = null; return; }
-  const gx = -COURT.halfLength;
+  const dir = dirOf(d.team), gx = -dir * COURT.halfLength;
   // Run to the goal side of the opponent.
   const gd = Math.hypot(gx - p.x, p.z) || 1;
   goTo(m, d, p.x + ((gx - p.x) / gd) * 0.85, p.z - (p.z / gd) * 0.85, SPEED.step);
@@ -314,7 +316,7 @@ export function updateTackle(m, dt) {
   const fresh = m.holdT < 0.6 || p.anim === 'dribble' ? 1.2 : 0.9;
   // From the front it is clean, from behind it is often a foul. Every contact has an effect:
   // the ball is won, a foul, or the attacker is stopped for a moment.
-  const front = d.x < p.x + 0.3;
+  const front = dir * d.x < dir * p.x + 0.3;
   // In the training it is no luck: from the front the child wins the ball, from behind not.
   const steal = m.drill ? Number(front) : diff.steal * fresh * (front ? 1.15 : 0.6) * 0.62 ** m.heat;
   const foul = m.drill ? 0 : clamp((front ? 0.05 : 0.4) + 0.25 * m.heat, 0, 0.75);
@@ -325,7 +327,7 @@ export function updateTackle(m, dt) {
   else {
     m.freeThrow = 0.5;
     m.safeT = 1.2;
-    m.emit('stop', { team: HOME, player: d.id });
+    m.emit('stop', { team: d.team, player: d.id });
   }
 }
 
@@ -365,8 +367,8 @@ export function updateSeven(m, dt) {
     return;
   }
   m.readyT += dt;
-  const auto = v.team === AWAY ? m.sevenWait : TIME.sevenAuto;
-  if (m.readyT > auto) startShot(m, shooter, m.rng.sign() * m.rng.range(0.5, 1), m.rng.next(), v.team === HOME); // the child did not throw: weak
+  const auto = m.human[v.team] ? TIME.sevenAuto : m.sevenWait;
+  if (m.readyT > auto) startShot(m, shooter, m.rng.sign() * m.rng.range(0.5, 1), m.rng.next(), m.human[v.team]); // the child did not throw: weak
 }
 
 // A defender next to the shooter sometimes fouls at the last moment.

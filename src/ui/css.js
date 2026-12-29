@@ -340,6 +340,23 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms-stats b{font-size:1.25em;font-weight:900}
 .hms-stats svg{color:var(--sky)}
 
+/* two phones: the code or the camera on the left, what to do on the right */
+.hms-link .hms-card{flex-direction:row;gap:1.2em;padding:1em 1.3em;max-width:44em}
+.hms-link .pic{width:min(76vh,42vw);aspect-ratio:1;flex:none;border-radius:.7em;overflow:hidden;background:#000}
+.hms-link .pic svg,.hms-link video{display:block;width:100%;height:100%;object-fit:cover}
+.hms-link .side-by{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6em;min-width:0;flex:1}
+.hms-link h2{font-size:1.7em}.hms-link p{font-size:1.05em}.hms-link .warn{color:var(--sun)}.hms-link .warn:empty{display:none}
+.hms-link .go{font-size:1.3em}.hms-link button:not(.go){background:rgba(255,255,255,.16)}
+.hms-link input{pointer-events:auto;width:100%;min-width:0;flex:none;height:44px;border:0;border-radius:.6em;padding:0 .7em;font:inherit;font-size:16px;color:var(--navy);background:#fff;-webkit-user-select:text;user-select:text}
+.hms-hallrow{display:flex;align-items:center;gap:.6em;font-size:1.15em}.hms-hallrow b{min-width:13em}
+.hms-hallrow small{display:block;font-size:.8em;opacity:.85}.hms-hallrow [data-act=hallBefore] svg{transform:scaleX(-1)}
+.hms-pair{display:flex;align-items:center;gap:.4em;font-weight:800;font-size:1.05em}.hms-pair i{font-style:normal;margin:0 .15em}
+.hms-pair .cr{width:2.6em;height:2.6em}
+/* four buttons: they stay in one line down to the smallest phone */
+.hms-menu .hms-row{gap:min(.8em,1.4vw)}
+@media (max-width:860px){.hms-menu .go{font-size:1.75em}.hms .hms-mine{font-size:1.06em;white-space:nowrap}}
+@media (max-width:720px){.hms-menu .go{font-size:1.5em}.hms .hms-mine{font-size:.98em}.hms-version{bottom:auto;top:calc(76px + var(--st))}}
+
 /* portrait phones */
 .hms-rotate{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:1.4em;background:var(--navy);pointer-events:auto;text-align:center;font-size:1.5em;font-weight:900;padding:1em;z-index:5}
 .hms-rotate svg{width:5em;height:5em;color:var(--sun);animation:hms-turn 2.4s infinite}

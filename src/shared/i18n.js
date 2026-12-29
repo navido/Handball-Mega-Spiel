@@ -73,6 +73,13 @@ export const TEXTS = {
     'tip.defend': 'Stell dich vor den Gegner!', 'tip.save': 'Wische zum roten Kreis!', 'tip.seven': 'Ziel in die Ecke!',
     'more.shoot': 'Doch nicht? Zieh nach unten!', 'more.defend': 'Der linke Daumen lenkt die Abwehr!', 'more.seven': 'Wische zum roten Kreis!',
     'tip.match': 'Wirf nicht zu spät: Arm hoch heißt Zeitspiel!',
+    'menu.duel': 'Duell', 'link.title': 'Zwei Handys', 'link.host': 'Einladen', 'link.join': 'Mitspielen',
+    'link.intro': 'Ihr braucht das gleiche WLAN oder einen Hotspot. Die Kamera liest nur den Code. Kein Bild wird gespeichert.', 'link.wait': 'Einen Moment …', 'link.show1': '1. Das andere Handy tippt auf „Mitspielen“ und scannt diesen Code.', 'link.next': 'Weiter: Antwort scannen',
+    'link.scan1': 'Halte die Kamera auf den Code vom anderen Handy!', 'link.scan2': '2. Scanne jetzt den Code auf dem anderen Handy!', 'link.show2': 'Zeig diesen Code dem anderen Handy. Gleich geht es los!', 'link.copy': 'Code kopieren',
+    'link.copied': 'Kopiert!', 'link.paste': 'Code einfügen', 'link.bad': 'Das ist nicht der richtige Code.', 'link.noCamera': 'Keine Kamera. Füge den Code unten ein.',
+    'link.lost': 'Die Verbindung ist weg.', 'link.failed': 'Das hat nicht geklappt. Seid ihr im gleichen WLAN?', 'link.none': 'Dieser Browser kann das leider nicht.', 'link.frame': 'In dieser Vorschau geht das nicht. Öffne die richtige Seite vom Spiel!',
+    'link.version': 'Ihr braucht die gleiche Version. Ladet das Spiel neu!', 'lobby.title': 'Verbunden!', 'lobby.hall': 'Halle', 'lobby.before': 'Vorige Halle',
+    'lobby.after': 'Nächste Halle', 'lobby.wait': 'Das andere Handy startet das Spiel.', 'lobby.change': 'Andere Halle',
   },
   en: {
     'title.a': 'Handball', 'title.b': 'Mega Spiel',
@@ -146,6 +153,13 @@ export const TEXTS = {
     'tip.defend': 'Get in front of the opponent!', 'tip.save': 'Swipe to the red circle!', 'tip.seven': 'Aim for the corner!',
     'more.shoot': 'Changed your mind? Pull down!', 'more.defend': 'Your left thumb steers the defender!', 'more.seven': 'Swipe to the red circle!',
     'tip.match': 'Shoot in time: arm up means too slow!',
+    'menu.duel': 'Duel', 'link.title': 'Two phones', 'link.host': 'Invite', 'link.join': 'Join',
+    'link.intro': 'You need the same Wi-Fi or a hotspot. The camera only reads the code. No picture is stored.', 'link.wait': 'One moment …', 'link.show1': '1. The other phone taps “Join” and scans this code.', 'link.next': 'Next: scan the answer',
+    'link.scan1': 'Point the camera at the code on the other phone!', 'link.scan2': '2. Now scan the code on the other phone!', 'link.show2': 'Show this code to the other phone. Here we go!', 'link.copy': 'Copy code',
+    'link.copied': 'Copied!', 'link.paste': 'Paste code', 'link.bad': 'This is not the right code.', 'link.noCamera': 'No camera. Paste the code below.',
+    'link.lost': 'The connection is gone.', 'link.failed': 'That did not work. Are you in the same Wi-Fi?', 'link.none': 'Sorry, this browser cannot do that.', 'link.frame': 'This preview cannot do that. Open the real page of the game!',
+    'link.version': 'You need the same version. Reload the game!', 'lobby.title': 'Connected!', 'lobby.hall': 'Hall', 'lobby.before': 'Previous hall',
+    'lobby.after': 'Next hall', 'lobby.wait': 'The other phone starts the match.', 'lobby.change': 'Other hall',
   },
 };
 

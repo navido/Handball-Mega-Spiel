@@ -29,6 +29,7 @@ export const ICONS = {
   seven: line('<path stroke-width="3.400" d="M4 5h8L7.500 19"/><path d="M14.500 19v-6.500m0 2c0-2.300 3-2.300 3 0V19m0-4.500c0-2.300 3-2.300 3 0V19"/>'),
   whistle: solid('<path d="M9.500 8H21v4h-5.200A6.500 6.500 0 1 1 9.500 8z"/><path fill="none" stroke-width="2.200" d="M12 5V2.500M8 5 6.800 3M16 5l1.200-2"/>'),
   school: solid('<path d="M12 4 1.500 9.500 12 15l10.500-5.500z"/><path fill="none" stroke-width="2.400" d="M6 12.500v4.700c3.500 2.700 8.500 2.700 12 0v-4.700M21.500 10v5.500"/>'),
+  duel: line('<rect x="2.500" y="5" width="7.500" height="14" rx="1.800"/><rect x="14" y="5" width="7.500" height="14" rx="1.800"/><path d="M6.200 16h.01M17.800 16h.01"/>'),
   phone: '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="19" y="8" width="26" height="48" rx="5"/><path d="M29 49h6"/></svg>',
   hand: '<svg viewBox="0 0 64 72" aria-hidden="true" focusable="false"><path d="M25 9a7 7 0 0 1 14 0v19.500l13 3.300a8 8 0 0 1 6 9L55.500 55A13 13 0 0 1 43 66H34a13 13 0 0 1-9.500-4L10.300 46.300a6 6 0 0 1 8.200-8.700L25 43z" fill="#fff" stroke="#101a42" stroke-width="4" stroke-linejoin="round"/><path d="M39 29v9M47.500 31.500V40" stroke="#101a42" stroke-width="3" stroke-linecap="round" opacity=".35"/></svg>',
 };

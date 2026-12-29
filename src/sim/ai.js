@@ -68,15 +68,16 @@ function stopNow(m, p) {
   goTo(m, p, p.x, p.z, 1);
   m.body[p.id].steered = true;
 }
-const steers = (m, p) => m.move || (m.still > 0 && m.steeredId === p.id);
+const steers = (m, p) => m.human[p.team] && (m.hand[p.team].move || (m.hand[p.team].still > 0 && m.hand[p.team].steeredId === p.id));
 
 // The child steers this player with the left thumb.
 function steerBy(m, p, speed) {
-  if (!m.move) return stopNow(m, p);
-  const { x, z } = m.move;
+  const hand = m.hand[p.team];
+  if (!hand.move) return stopNow(m, p);
+  const { x, z } = hand.move;
   goTo(m, p, p.x + x * 4, p.z + z * 4, speed * Math.min(1, Math.hypot(x, z)));
   m.body[p.id].steered = true;
-  m.steeredId = p.id;
+  hand.steeredId = p.id;
 }
 
 function moveCarrier(m, p, dt) {
@@ -84,15 +85,15 @@ function moveCarrier(m, p, dt) {
   const b = m.body[p.id], a = m.attack;
   if (m.freeThrow > 0) return goTo(m, p, p.x, p.z, 1);
   if (p.role === 'GK') return goTo(m, p, -dir * 16.8, clamp(p.z, -1.5, 1.5), 3);
-  if (p.team === HOME && steers(m, p)) return steerBy(m, p, SPEED.ball);
+  if (steers(m, p)) return steerBy(m, p, SPEED.ball);
   const gd = goalDist(p.x, p.z, gx);
   if (isClear(m, p) && Math.abs(thetaOf(p, gx)) < 1.15) {
     // Free way: run to the 6 m line.
     const t = arcPoint(thetaOf(p, gx) * 0.8, 6.3, gx);
     return goTo(m, p, t.x, t.z, SPEED.ball);
   }
-  // A HOME defender in the way slows the opponent down.
-  const slow = p.team === AWAY && fieldPlayers(m, HOME).some((d) => inTheWay(d, p, 1.5)) ? 0.55 : 1;
+  // A defender of the child in the way slows the computer down.
+  const slow = !m.human[p.team] && fieldPlayers(m, HOME).some((d) => inTheWay(d, p, 1.5)) ? 0.55 : 1;
   if (gd > 11) {
     const [x, z] = ATTACK[b.slot];
     return goTo(m, p, dir * Math.min(x, 12), dir * z, SPEED.ball * (p.team === AWAY ? m.diff.awaySprint : 1) * slow);
@@ -140,7 +141,7 @@ export function moveAttack(m, team, dt) {
 
 // ---- Defence --------------------------------------------------------------
 
-// The defence of AWAY. HOME has its own in defence.js.
+// The defence of the computer. A child has its own in defence.js.
 // Everybody stands on the 6 m line between ball and goal. Each defender
 // follows an attacker a little; the one at the ball steps out.
 export function moveDefence(m) {
@@ -274,9 +275,9 @@ const nearestWithin = (m, p, d) => {
   return o && dist(o, p) < d;
 };
 
-// HOME acts alone only if the child does nothing for a long time, or if the
+// The team of a child acts alone only if the child does nothing for a long time, or if the
 // attack takes too long (passive play). The keeper always throws out alone.
-export function thinkHome(m) {
+export function thinkChild(m) {
   const s = m.state, a = m.attack;
   if (m.drill || s.ball.owner === null || m.windup || m.freeThrow > 0) return;
   const p = s.players[s.ball.owner];

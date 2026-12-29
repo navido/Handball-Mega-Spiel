@@ -1,10 +1,10 @@
 // The ball: holding, passes, shots and loose balls.
-import { BALL_RADIUS, COURT, GOAL, HOME } from '../shared/constants.js';
+import { AWAY, BALL_RADIUS, COURT, GOAL } from '../shared/constants.js';
 import { clamp, dirOf, dist, goalDist, lerp, lineGap, smooth } from './geometry.js';
 import { blockers, passLane } from './lanes.js';
 import { faceTo, fieldPlayers, nearest, setAnim, startDive, startJump } from './movement.js';
 import { known, learnSave, learnShot } from './legend.js';
-import { FIRE, PARRY, TIME, WEAK } from './tuning.js';
+import { FIRE, PARRY, TIME, WEAK, swiped, unswiped } from './tuning.js';
 
 const G = 9.8;
 const burns = (m, team) => m.state.fire === team;
@@ -45,7 +45,7 @@ export function throwPass(m, from, to, quiet = false) {
     const lane = passLane(m, from, to);
     const marked = m.tackle && m.tackle.target === to.id && lane.rival && lane.rival.id === m.tackle.id;
     let risk = clamp((0.6 - lane.open) / 0.6, 0, 1);
-    risk *= from.team === HOME ? m.diff.intercept : 0.12;
+    risk *= m.human[from.team] ? m.diff.intercept : 0.12;
     if (marked) risk = Math.max(risk, 0.6);
     if (lane.rival && m.rng.chance(risk)) { f.rival = lane.rival.id; f.at = lane.at; }
     m.emit('pass', { team: from.team, player: from.id, to: to.id });
@@ -86,10 +86,11 @@ function movePass(m, dt) {
 
 // ---- Shots --------------------------------------------------------------
 
-// Where a HOME aim ends in the goal plane. The aim marker shows the same point.
+// Where the aim of a child ends in the goal plane. The aim marker shows the same point.
 export const aimPoint = (z, h) => ({ z: clamp(z, -1, 1) * GOAL.halfWidth * 0.84, y: 0.22 + clamp(h, 0, 1) * 1.5 });
 
-// Chance that the AWAY keeper saves a shot at (z, y): strong at the body, weak in the corners.
+// Chance that the keeper saves a shot of a child at (z, y): strong at the body, weak in the corners.
+// In a duel the other child swipes, so there it is only a base, see holdChance().
 function keeperChance(m, p, z, y) {
   const gx = dirOf(p.team) * COURT.halfLength;
   const corner = clamp(0.8 * Math.abs(z) / 1.26 + 0.2 * Math.abs(y - 1) / 0.75, 0, 1);
@@ -98,7 +99,7 @@ function keeperChance(m, p, z, y) {
   return clamp(save + 0.05 * Math.max(0, goalDist(p.x, p.z, gx) - 7) + 0.16 * (1 - cos) + m.diff.memory * known(m, z, y), 0, 0.96);
 }
 
-// Chance of a goal for a HOME shot right now. The colour of the aim marker comes from here.
+// Chance of a goal for a shot of a child right now. The colour of the aim marker comes from here.
 export function goalChance(m, p, z, y, seven = false, hot = burns(m, p.team)) {
   let free = 1 - keeperChance(m, p, z, y);
   if (!seven) for (const c of blockers(m, p, z)) free *= 1 - clamp(c.chance * m.diff.wall, 0, 0.95);
@@ -113,10 +114,11 @@ export function startShot(m, p, z, h, weak = false) {
   const seven = m.state.phase === 'seven';
   const gx = dirOf(p.team) * COURT.halfLength;
   const gd = goalDist(p.x, p.z, gx);
-  const time = hot && !seven ? FIRE.windup[p.team] : p.team === HOME ? TIME.windup : TIME.awayWindup;
+  const slow = p.team === AWAY || m.state.duel; // the other child has to see the shot coming
+  const time = hot && !seven ? FIRE.windup[slow ? 1 : 0] : slow ? TIME.awayWindup : TIME.windup;
   m.windup = { id: p.id, z, h, t: 0, time, seven, weak, hot, wall: null };
   // The lane counts at the moment the child lets go, just as the colour of the aim marker showed it.
-  if (p.team === HOME && !seven) m.windup.wall = blockers(m, p, aimPoint(z, h).z);
+  if (m.human[p.team] && !seven) m.windup.wall = blockers(m, p, aimPoint(z, h).z);
   faceTo(m, p, gx, 0, time + 0.3);
   if (seven || (!hot && gd > 11)) {
     setAnim(p, 'shoot');
@@ -128,7 +130,7 @@ export function startShot(m, p, z, h, weak = false) {
     b.vx = ((gx - p.x) / len) * 2.9;
     b.vz = (-p.z / len) * 2.9;
     b.landing = true;
-    startJump(m, p, (hot ? 0.7 : 0.55) * (p.team === HOME ? 1 : m.diff.jump), time * 2.1);
+    startJump(m, p, (hot ? 0.7 : 0.55) * (m.human[p.team] ? 1 : m.diff.jump), time * 2.1);
   }
 }
 
@@ -139,19 +141,19 @@ export function moveWindup(m, dt) {
   if (w.t >= w.time) releaseShot(m, w);
 }
 
-// Decides at the moment of the throw what the shot will do. A HOME save
-// command can still change the end of an AWAY shot.
+// Decides at the moment of the throw what the shot will do. If a child is in goal,
+// a save command can still change the end.
 function releaseShot(m, w) {
   const s = m.state, b = s.ball, { rng, diff } = m;
   const p = s.players[w.id];
-  const team = p.team, home = team === HOME;
+  const team = p.team, child = m.human[team], guarded = m.human[1 - team]; // a child throws, a child is in goal
   const gx = dirOf(team) * COURT.halfLength;
   const gd = goalDist(p.x, p.z, gx);
   const rival = nearest(fieldPlayers(m, 1 - team), p);
   const pressure = rival && !w.seven ? clamp(1.6 - dist(rival, p), 0, 1) : 0;
 
   let z, y, result = 'goal';
-  if (home) {
+  if (child) {
     const sigma = diff.aimNoise + 0.012 * Math.max(0, gd - 7) + 0.03 * pressure;
     const at = aimPoint(w.z, w.h);
     z = at.z + rng.noise(sigma);
@@ -175,27 +177,27 @@ function releaseShot(m, w) {
       if (u > 0 && gap < 1.4) list.push({ p: tapped, u, chance: 0 });
     }
     for (const c of list) {
-      let chance = c.chance * (home ? diff.wall : diff.homeBlock);
+      let chance = c.chance * (child ? diff.wall : diff.homeBlock);
       if (c.p === tapped) chance = Math.max(chance, diff.tapBlock);
       if (rng.chance(clamp(chance, 0, 0.95))) { block = c; break; }
     }
   }
 
-  if (home && result === 'goal' && !block && rng.chance(keeperChance(m, p, z, y))) result = 'save';
+  if (!guarded && result === 'goal' && !block && rng.chance(keeperChance(m, p, z, y))) result = 'save';
   // The fire: some shots that would be blocked or saved go in, so that the chance is the one of the aim marker.
-  if (home && w.hot && (block || result === 'save')) {
+  if (!guarded && w.hot && (block || result === 'save')) {
     const plain = goalChance(m, p, z, y, w.seven, false);
     if (rng.chance((hotter(plain) - plain) / (1 - plain))) { block = null; result = 'goal'; }
   }
 
-  const lesson = home && !block && result === 'save' && m.diff.memory > 0 && known(m, z, y) > 0.5; // saved because the keeper knew it
-  if (home && !block && !w.weak && result !== 'miss') learnShot(m, z, y);
+  const lesson = !guarded && !block && result === 'save' && m.diff.memory > 0 && known(m, z, y) > 0.5; // saved because the keeper knew it
+  if (!guarded && !block && !w.weak && result !== 'miss') learnShot(m, z, y);
 
   if (w.weak && result === 'goal' && !block && rng.chance(WEAK.hold)) result = 'save';
 
   const d = Math.hypot(gx - b.x, z - b.z);
-  const speed = w.weak ? WEAK.speed : (home ? 21 : diff.awayShotSpeed) * (w.hot ? FIRE.speed : 1);
-  const time = Math.max(home ? 0.25 : 0.42, d / speed);
+  const speed = w.weak ? WEAK.speed : (guarded ? diff.awayShotSpeed : 21) * (w.hot ? FIRE.speed : 1);
+  const time = Math.max(guarded ? 0.42 : 0.25, d / speed);
   b.vx = (gx - b.x) / time;
   b.vz = (z - b.z) / time;
   b.vy = (y - b.y) / time + (G * time) / 2;
@@ -204,6 +206,7 @@ function releaseShot(m, w) {
   m.flight = {
     kind: 'shot', shooter: p.id, team, hot: w.hot, t: 0, time, z, y, result, seven: w.seven, weak: w.weak, lesson, dived: false,
     block: block ? { id: block.p.id, at: block.u } : null,
+    skill: m.state.duel ? keeperChance(m, p, z, y) : null, // see holdChance()
     auto: rng.next(), good: rng.next(), wrongWay: rng.chance(0.6),
   };
   setBall(m, 'shot', null, null);
@@ -212,7 +215,7 @@ function releaseShot(m, w) {
   s.stats[team].shots++;
   m.lastTouch = team;
   m.emit('shot', { team, player: p.id, ...(w.hot && { fire: true }) });
-  if (!home) s.slowmo = diff.slowmo;
+  if (guarded) s.slowmo = diff.slowmo;
   if (block) {
     setAnim(block.p, 'block', 0);
     startJump(m, block.p, 0.4, 0.55);
@@ -221,11 +224,15 @@ function releaseShot(m, w) {
   // is forgotten, so the child is not punished for being early.
   const early = m.saveWish;
   m.saveWish = null;
-  if (!home && early && m.time - early.at < (w.seven ? 2 : 1) && isRightSave(m, early)) commandSave(m, early);
+  if (guarded && early && m.time - early.at < (w.seven ? 2 : 1) && isRightSave(m, early)) commandSave(m, early);
 }
 
-// Chance that the HOME keeper holds the ball. A burning opponent scores more often.
-const holds = (m, save) => (m.flight.hot ? 1 - hotter(1 - save) : save);
+// Chance that the keeper of a child holds the ball, with a right swipe or without any. A burning opponent scores more often.
+function holdChance(m, right) {
+  const { skill, hot } = m.flight, { goodSave, autoSave } = m.diff;
+  const save = skill === null ? (right ? goodSave : autoSave) : right ? swiped(skill) : unswiped(skill);
+  return hot ? 1 - hotter(1 - save) : save;
+}
 
 function isRightSave(m, cmd) {
   const { diff, flight: f } = m;
@@ -235,15 +242,15 @@ function isRightSave(m, cmd) {
   return (near || side) && Math.abs(cmd.h - height) <= diff.saveHeight;
 }
 
-// A swipe while the AWAY shot flies. The last swipe counts.
+// A swipe while the shot of the opponent flies. The last swipe counts.
 export function commandSave(m, cmd) {
-  const f = m.flight, gk = keeperOf(m, HOME);
+  const f = m.flight, gk = keeperOf(m, 1 - f.team);
   const left = f.time - f.t;
   if (left < 0.04) return false;
   const right = isRightSave(m, cmd);
   f.command = right ? 'right' : 'wrong';
   f.dived = true;
-  const reach = right ? (f.good < holds(m, m.diff.goodSave) ? 1 : 0.6) : 0;
+  const reach = right ? (f.good < holdChance(m, true) ? 1 : 0.6) : 0;
   const z = right ? f.z * reach : clamp(cmd.z, -1, 1) * 1.2;
   startDive(m, gk, z, right ? f.y : 0.3 + cmd.h * 1.5, left * 0.85);
   return true;
@@ -257,7 +264,7 @@ function moveShot(m, dt) {
   b.vy -= G * dt;
   b.x += b.vx * dt; b.z += b.vz * dt;
   b.y = Math.max(BALL_RADIUS, b.y + b.vy * dt + (G * dt * dt) / 2);
-  const gk = keeperOf(m, 1 - f.team);
+  const gk = keeperOf(m, 1 - f.team), guarded = m.human[gk.team];
 
   if (f.block) {
     const o = s.players[f.block.id];
@@ -268,17 +275,17 @@ function moveShot(m, dt) {
       return dropBall(m, -b.vx * m.rng.range(0.15, 0.35), m.rng.range(1, 3.5), m.rng.range(-3.5, 3.5));
     }
   }
-  // Keeper without a command (AWAY keeper always): reacts during the flight.
-  if (!f.dived && f.t > f.time * (f.team === HOME ? 0.2 : 0.6)) {
+  // Keeper without a command (the keeper of the computer always): reacts during the flight.
+  if (!f.dived && f.t > f.time * (guarded ? 0.6 : 0.2)) {
     f.dived = true;
-    if (f.team !== HOME && !f.command && f.auto < holds(m, m.diff.autoSave) && f.result === 'goal') f.result = 'save';
+    if (guarded && !f.command && f.auto < holdChance(m, false) && f.result === 'goal') f.result = 'save';
     const left = Math.max(0.1, f.time - f.t);
     if (f.result === 'save') startDive(m, gk, f.z, f.y, left);
     else startDive(m, gk, f.wrongWay ? -f.z * 0.6 : f.z * 0.45, 0.8, left * 1.3);
   }
   let result = f.result;
-  if (result !== 'miss' && result !== 'post' && f.command) {
-    result = f.command === 'right' && f.good < holds(m, m.diff.goodSave) ? 'save' : 'goal';
+  if (result !== 'miss' && result !== 'post' && f.command && !f.weak) {
+    result = f.command === 'right' && f.good < holdChance(m, true) ? 'save' : 'goal';
   }
   // A save happens where the keeper is, everything else on the goal line.
   const dir = dirOf(f.team);
@@ -286,7 +293,7 @@ function moveShot(m, dt) {
   if (f.t < f.time && !atKeeper) return;
   if (!atKeeper) { b.x = dir * COURT.halfLength; b.z = f.z; b.y = f.y; }
   endShot(m);
-  if (f.team !== HOME && (result === 'goal' || result === 'save')) learnSave(m, f.z, result === 'goal');
+  if (guarded && (result === 'goal' || result === 'save')) learnSave(m, f.z, result === 'goal');
   if (result === 'goal') {
     s.stats[f.team].goals++;
     s.score[f.team]++;
@@ -301,7 +308,7 @@ function moveShot(m, dt) {
     if (f.lesson) m.emit('tactic', { team: gk.team, plan: 'memory' });
     m.lastTouch = gk.team;
     // Often the keeper only parries and there is a rebound. In the training a save always ends the try.
-    if (!m.drill && !f.weak && m.rng.chance(PARRY[gk.team])) {
+    if (!m.drill && !f.weak && m.rng.chance(PARRY[guarded ? 0 : 1])) {
       const back = -dirOf(f.team);
       return dropBall(m, back * m.rng.range(7, 10), 3, m.rng.range(-3, 3));
     }

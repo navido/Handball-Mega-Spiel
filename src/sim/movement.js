@@ -91,8 +91,7 @@ function keepInBounds(m, p, b) {
 
 const firm = (p) => p.role === 'GK' || p.bench;
 
-function separate(m) {
-  const ps = m.state.players;
+function separate(ps) {
   for (let i = 0; i < 14; i++) {
     for (let j = i + 1; j < 14; j++) {
       const a = ps[i], b = ps[j];
@@ -132,7 +131,9 @@ export function faceTo(m, p, x, z, time = 0.35) {
 }
 
 export function movePlayers(m, dt) {
-  const { players, ball } = m.state;
+  const { ball } = m.state;
+  // Whoever moves later already sees the new places of the others. In a duel the teams take turns, so that it is fair.
+  const players = m.orders ? m.orders[m.turn = 1 - m.turn] : m.state.players;
   for (const p of players) {
     const b = m.body[p.id];
     p.animT += dt;
@@ -165,7 +166,7 @@ export function movePlayers(m, dt) {
     p.z += b.vz * dt;
   }
   for (let i = 0; i < 3; i++) {
-    separate(m);
+    separate(players);
     for (const p of players) if (!p.bench) keepInBounds(m, p, m.body[p.id]);
   }
   for (const p of players) {

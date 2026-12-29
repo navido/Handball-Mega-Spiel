@@ -19,6 +19,7 @@ export default defineConfig({
     hasTouch: true,
     locale: 'de-DE',
     serviceWorkers: 'block',
-    launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
+    permissions: ['camera'], // the duel reads QR codes
+    launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
   },
 });
