@@ -132,7 +132,7 @@ export function createShadows(scene, count) {
 
 // Star and sparks at the contact point, dust on the floor. One draw call, and none while nothing flies.
 export function createImpacts(scene) {
-  const sparks = createSparks(48), g = new THREE.InstancedBufferGeometry();
+  const sparks = createSparks(80), g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
   const parts = [['aAt', sparks.at, 4], ['aLook', sparks.look, 4], ['aKind', sparks.kind, 2]].map(([name, list, n]) => {
     const a = new THREE.InstancedBufferAttribute(list, n).setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a;
@@ -142,7 +142,7 @@ export function createImpacts(scene) {
     void main() {
       vAt = position.xy; vLook = aLook; vKind = aKind.x;
       vec4 eye = modelViewMatrix * vec4(aAt.xyz, 1.); float c = cos(aKind.y), s = sin(aKind.y);
-      eye.xyz *= 1. - (aKind.x < .5 ? .3 : .7) / max(-eye.z, 2.); // closer to the camera, so neither the body nor the floor cuts it
+      eye.xyz *= 1. - (aKind.x < .5 ? .3 : aKind.x > 2.5 ? 0. : .7) / max(-eye.z, 2.); // closer to the camera, so neither the body nor the floor cuts it
       eye.xy += vec2(c * position.x - s * position.y, s * position.x + c * position.y) * aAt.w;
       gl_Position = projectionMatrix * eye;
     }`, `
@@ -154,13 +154,17 @@ export function createImpacts(scene) {
         float edge = mix(.45, 1., pow(abs(cos(atan(vAt.y, vAt.x + .0001) * 4.)), 3.));
         a = (1. - smoothstep(edge * .82, edge, r)) * mix(.25, 1., smoothstep(.12, .34, r));
         col = mix(vec3(1.), col, smoothstep(.3, .8, r / edge));
-      } else a = 1. - smoothstep(.6, 1., abs(vAt.x) + abs(vAt.y)); // spark
+      } else if (vKind < 2.5) a = 1. - smoothstep(.6, 1., abs(vAt.x) + abs(vAt.y)); // spark
+      else { a = 1. - smoothstep(.45, 1., r); col = mix(vec3(1., .93, .45), col, smoothstep(.0, .65, r + (1. - vLook.a) * .5)); } // flame: yellow inside, red when it ends
       gl_FragColor = vec4(col, a * vLook.a);
     }`));
   mesh.frustumCulled = false; mesh.renderOrder = 10; mesh.visible = false; scene.add(mesh);
-  const colors = [new THREE.Color('#ffd83a'), new THREE.Color('#ffffff'), new THREE.Color()], dust = new THREE.Color('#fff3df');
+  const colors = [new THREE.Color('#ffd83a'), new THREE.Color('#ffffff'), new THREE.Color()], dust = new THREE.Color('#fff3df'), fire = [new THREE.Color('#ff7a1a'), new THREE.Color('#ff3d12'), new THREE.Color('#ffb01f')];
+  let due = 0, lit = 0;
   return {
     hit(x, y, z, power, color, few) { colors[2].set(color); sparks.hit(x, y, z, power, few ? 5 : 12, colors); },
+    // the burning ball: about 75 flames per second, on slow devices 30
+    flame(p, dt, few) { for (due = Math.min(4, due + dt * (few ? 30 : 75)); due >= 1; due--) sparks.flame(p.x, p.y, p.z, fire[lit++ % 3]); },
     dust(x, z, power, few) { sparks.dust(x, z, power, few ? 3 : 5, dust); },
     update(dt) {
       const n = sparks.update(dt);

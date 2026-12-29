@@ -1,4 +1,5 @@
 // 3D view. Reads the match state, never changes it. See docs/architecture.md.
+import { spinOf } from './anim-throw.js';
 import { isSitting } from './bench.js';
 import * as THREE from 'three';
 import { AWAY, HOME, ROLES, offCourt } from '../shared/constants.js';
@@ -193,7 +194,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   function pose(f, p, i, dt) {
     ctx.vx = f.vx; ctx.vz = f.vz; ctx.face = f.face;
     animate(f, f.motion, p, ctx, dt);
-    f.mesh.position.set(f.x, f.y, f.z); f.mesh.rotation.y = f.face;
+    f.mesh.position.set(f.x, f.y, f.z); f.mesh.rotation.y = f.face + (p.anim === 'spinshot' ? spinOf(num(p.animT)) : 0);
     f.mesh.updateMatrixWorld(true);
     shadows.set(i, f.x, f.z, f.y);
   }
@@ -223,6 +224,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     const pace = owner !== null ? 0 : Math.hypot(num(b.vx), num(b.vy), num(b.vz));
     if (b.mode === 'shot') shotPace = pace;
     ball.update(ballPos, dt > 0 ? (ballPos.x - lastBall.x) / dt : 0, dt > 0 ? (ballPos.z - lastBall.z) / dt : 0, owner !== null ? 'held' : b.mode, dt, pace);
+    if (b.fire) { ball.tint('#ff4a12'); impacts.flame(ballPos, dt, quality === 'low' || rig.calm); }
     lastBall.copy(ballPos);
   }
 
@@ -364,7 +366,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
           smash('goal');
           const c = T[home ? 0 : 1].colors;
           confetti.burst(side * 19.4, 0, home ? [c.shirt, '#ffffff', '#ffe11a', '#ff4f8b', '#35d0ff'] : [c.shirt, '#ffffff', c.keeper], few);
-          hall.crowd.cheer(home ? 1 : 0.8, ev.team); rig.shake(home ? 0.8 : 0.5);
+          hall.crowd.cheer(home ? 1 : 0.8, ev.team); rig.shake(ev.fire ? 1.1 : home ? 0.8 : 0.5);
           break;
         }
         case 'save': smash('save', shirt); hall.crowd.cheer(0.8, ev.team); rig.shake(0.55); break;

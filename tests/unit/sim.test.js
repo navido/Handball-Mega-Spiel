@@ -463,7 +463,7 @@ test('the scorer of 7:6 or 6:7 does the six seven gesture into the camera for 3 
 });
 
 test('events, score and statistics agree; events are cleared after reading', () => {
-  const known = new Set(['whistle', 'kickoff', 'pass', 'catch', 'intercept', 'steal', 'shot', 'save', 'post', 'miss', 'block', 'goal', 'foul', 'stop', 'passive', 'suspension', 'seven', 'halftime', 'end', 'bounce']);
+  const known = new Set(['whistle', 'kickoff', 'pass', 'catch', 'intercept', 'steal', 'shot', 'save', 'post', 'miss', 'block', 'goal', 'foul', 'stop', 'passive', 'suspension', 'fire', 'seven', 'halftime', 'end', 'bounce']);
   const all = new Set(['intercept', 'passive']); // rare with careful bots, have their own tests
   for (let seed = 1; seed <= 25; seed++) {
     const { match, events } = playMatch({ seed, difficulty: LEVELS[seed % 3] });

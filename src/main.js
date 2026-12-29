@@ -258,6 +258,7 @@ const ui = createUI(document.getElementById('ui'), {
   },
   onTeamFocus: index => view.showPlayer(index),
   onTeamDone() { view.setMode('menu'); ui.showMenu(); setMode('menu'); },
+  onSuper: () => mode === 'match' && match.command({ type: 'super' }),
   onPause: pause,
   onResume() { ui.showMatch(); setMode('match'); },
   onRestart: start,

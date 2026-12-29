@@ -8,7 +8,7 @@ const THUMB_ACCEL = 40; // a player steered by the child starts and stops at onc
 const TURN = 10; // rad/s
 const BODY = 0.8; // smallest distance between two players
 // How long an action animation is shown before run/idle comes back.
-const ANIM_TIME = { pass: 0.4, shoot: 0.6, jumpshot: 0.85, block: 0.65, tackle: 0.55, save: 0.9, cheer: 99, sad: 99, sixseven: 99 };
+const ANIM_TIME = { pass: 0.4, shoot: 0.6, jumpshot: 0.85, spinshot: 1.07, block: 0.65, tackle: 0.55, save: 0.9, cheer: 99, sad: 99, sixseven: 99 };
 
 export function setAnim(p, name, side = 0) {
   p.anim = name;

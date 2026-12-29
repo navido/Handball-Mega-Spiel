@@ -185,6 +185,14 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 [data-screen=lesson].cup h2{font-size:1.6em}[data-screen=lesson].cup .go{font-size:1.35em}
 .hms-card .hms-tasks div{font-size:18px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
 
+/* super throw: the burning button and the goals in a row */
+.hms .hms-super{position:absolute;right:calc(var(--sr) + 6px);bottom:calc(22px + var(--sb));width:92px;height:92px;padding:0;border-radius:50%;flex-direction:column;gap:0;background:radial-gradient(circle at 50% 62%,#ffe45c,#ff9a1f 45%,#e0311a 78%);color:#fff;box-shadow:0 0 0 4px #fff,0 0 22px 8px rgba(255,110,20,.75);opacity:.55}
+.hms .hms-super svg{width:46px;height:46px;margin-top:-6px;filter:drop-shadow(0 2px 2px rgba(120,20,0,.6))}
+.hms .hms-super span{font-size:15px;font-weight:900;line-height:1}
+.hms .hms-super.can{opacity:1;animation:hms-pulse .4s infinite alternate}
+.hms-streak{position:absolute;left:50%;top:calc(45px + var(--st));transform:translateX(-50%);display:flex;gap:2px;padding:2px 7px;border-radius:0 0 9px 9px;background:var(--panel);color:rgba(255,255,255,.25)}
+.hms-streak svg{width:16px;height:16px}.hms-streak .on{color:#ff8a2e}
+
 /* world map: map on the left, the chosen country on the right */
 /* the 3D map of the view is behind it. A soft dark edge lifts the buttons */
 .hms-world{font-size:16px;background:radial-gradient(ellipse at 32% 50%,rgba(6,20,60,0) 55%,rgba(6,20,60,.5));pointer-events:auto;display:flex}

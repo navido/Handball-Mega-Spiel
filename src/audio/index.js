@@ -167,6 +167,8 @@ export function createAudio() {
   }
 
   const sfx = {
+    // fire flares up: a rising rush and a crackle
+    blaze(dur) { noise(dur, { f: 280, to: 1700, q: 0.7, v: 0.22, a: 0.08, hall: true }); for (let i = 0; i < 6; i++) noise(0.03, { at: 0.1 + Math.random() * dur, type: 'highpass', f: 2600, v: 0.08 }); },
     click() { tone(520, 0.05, { type: 'triangle', to: 760, v: 0.05, a: 0.002 }); },
     go() { tone(520, 0.07, { type: 'triangle', v: 0.06, a: 0.002 }); tone(780, 0.13, { type: 'triangle', v: 0.06, a: 0.002, at: 0.06 }); },
     whistle(blasts = 1, long = false) {
@@ -255,7 +257,8 @@ export function createAudio() {
     catch: () => every('catch', 80) && sfx.catch(),
     intercept: (e) => { sfx.catch(); if (e.team === 0) sfx.nice(); },
     steal: (e) => { sfx.catch(); if (e.team === 0) sfx.nice(); },
-    shot: () => sfx.shot(),
+    shot: (e) => { sfx.shot(); if (e.fire) sfx.blaze(0.5); },
+    fire: () => { sfx.blaze(1.1); sfx.cheer(0.7); },
     save: (e) => { sfx.slap(); if (e.team === 0) sfx.cheer(0.6); else sfx.sigh(); },
     stop: () => sfx.slap(),
     block: (e) => { sfx.slap(); if (e.team === 0) sfx.nice(); },

@@ -14,6 +14,7 @@ This is an open source hobby project that I build for my nephews. It has no ads,
 ## Features
 
 - **Full matches:** 4 against 4 plus keepers, against the computer, with two referees and three difficulty levels. The first win in Denmark opens a fourth one, "Legend", where the opponent learns from you. A half lasts 90 seconds.
+- **Super throw:** three goals in a row, and the ball burns. Tap the fire for a spin throw.
 - **Training:** seven short lessons with stars teach every move, and the last one is a practice match. New players are asked on the first start, and the menu always has it.
 - **World trip:** twelve countries from Germany to Denmark, and every opponent is stronger than the one before. Each win opens the next country and unlocks a crest symbol or shirt pattern. The trip starts on a 3D world map.
 - **World Cup:** a world ranking, a golden cup and a ceremony on a Viking podium.

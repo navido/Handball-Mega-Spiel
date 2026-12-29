@@ -3,9 +3,9 @@ import { t } from '../shared/i18n.js';
 import { HINTS } from './logic.js';
 
 const KEY = 'hms-hints-2';
-const TRIES = { move: 1, pass: 1, shoot: 1, defend: 4, save: 4 }; // gestures that also count without success
+const TRIES = { move: 1, pass: 1, shoot: 1, defend: 4, save: 4, super: 2 }; // gestures that also count without success
 
-export function createHints(box, { project, win }) {
+export function createHints(box, { project, win, superAt }) {
   const spot = box.querySelector('.hms-spot'), label = box.querySelector('p');
   let memory = {};
   try { memory = JSON.parse(win.localStorage.getItem(KEY)) || {}; } catch { /* private mode: teach again */ }
@@ -27,6 +27,7 @@ export function createHints(box, { project, win }) {
     const w = win.innerWidth, h = win.innerHeight;
     const at = (p, y) => { const s = project(p.x, (p.y || 0) + y, p.z); return [s.sx, s.sy]; };
     const inside = ([x, y]) => [Math.min(w - 50, Math.max(50, x)), Math.min(h - 120, Math.max(70, y))];
+    if (kind === 'super') return superAt(); // the burning button
     if (kind === 'save') {
       const len = h * 0.3, start = [w / 2, h * 0.62];
       const side = state.shot ? Math.max(-1, Math.min(1, state.shot.z / 1.2)) : 0.8, up = state.shot ? Math.min(1, state.shot.y / 1.6) : 0.8;
@@ -69,7 +70,7 @@ export function createHints(box, { project, win }) {
           hide();
           if (!next) return;
           kind = next; since = now;
-          spot.className = `hms-spot ${kind === 'pass' || kind === 'defend' ? 'tap' : 'swipe'}`;
+          spot.className = `hms-spot ${kind === 'pass' || kind === 'defend' || kind === 'super' ? 'tap' : 'swipe'}`;
           label.textContent = t(`hint.${kind}`);
           box.classList.toggle('up', kind === 'save'); // the own goal is at the bottom
           box.hidden = false;

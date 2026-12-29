@@ -1,13 +1,16 @@
 // The two referees: where they run, what they show and what they wear. No three.js, no draw calls.
 // They belong to the picture only. The match does not know them, so they never touch the ball or a player.
-import { COURT, HOME, offCourt } from '../shared/constants.js';
+import { COURT, HOME } from '../shared/constants.js';
 import { colorDistance, tooClose } from '../shared/color.js';
 
 export const FIRST = 14; // the players have the ids 0 to 13
 const L = COURT.halfLength;
-const LINE = [L + 0.8, 5.4]; // goal referee: behind the goal line, beside the goal
-const SIDE = 9.3; // court referee: just inside the side line
-const FAST = 7, ROOM = 1.5; // metres per second, metres to the next player
+// Every referee runs on a track of their own: behind the goal line, round the corner and along the side line.
+// It lies outside the court, so they never meet a player and never have to dodge.
+const LINE = [L + 0.8, 5.4]; // goal referee: beside the goal
+const SIDE = [10.9, 10.25]; // court referee: at -z and at +z, where the benches are
+const TURN = 1.2, FAST = 7.5; // radius of the corner, metres per second
+const ARC = TURN * Math.PI / 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // Event -> what a referee shows. court, line: only this one shows it. rank: the more important signal wins.
@@ -34,29 +37,32 @@ export function refereeShirt(teams) {
 // In the half of the attack the referee stands at the goal line, the other one follows the play. So they always stand diagonally.
 const isLine = (i, state) => (state.possession === HOME) === (i === 1);
 
+// The place u metres along the track of referee i, starting beside the goal.
+export function track(i, u, out = {}) {
+  const s = i ? 1 : -1, a = SIDE[i] - TURN - LINE[1], v = u - a;
+  let x = LINE[0], z = LINE[1] + u;
+  if (v > ARC) { x = LINE[0] - TURN - (v - ARC); z = SIDE[i]; }
+  else if (v > 0) { const w = v / TURN; x = LINE[0] - TURN * (1 - Math.cos(w)); z = SIDE[i] - TURN * (1 - Math.sin(w)); }
+  out.x = s * x; out.z = s * z;
+  return out;
+}
+// How far along the track is this x on the side line?
+const along = (i, x) => Math.max(0, SIDE[i] - TURN - LINE[1] + ARC + LINE[0] - TURN - (i ? 1 : -1) * x);
+
 export function createReferees() {
   const list = [0, 1].map((i) => ({ id: FIRST + i, x: 0, y: 0, z: 0, face: 0, speed: 0, anim: 'idle', animT: 0, side: 0 }));
-  const left = [0, 0], rank = [0, 0], spot = { x: 0, z: 0 };
+  const left = [0, 0], rank = [0, 0], at = [0, 0], pace = [0, 0], going = [false, false], running = [false, false], next = {};
   let known = null;
 
-  function place(i, state) {
-    const s = i ? 1 : -1, d = state.possession === HOME ? 1 : -1, b = state.ball;
-    if (isLine(i, state)) { spot.x = d * LINE[0]; spot.z = s * LINE[1]; return; }
-    // further back when the ball comes to this side line
-    const near = clamp((s * b.z - 3) / 4, 0, 1);
-    spot.x = clamp(b.x - d * (2.5 + 4 * near), -L + 2, L - 2); spot.z = s * SIDE;
-    if (d * spot.x > 9) spot.x = d * 9;
+  // Where on the track the referee wants to be
+  function wish(i, state) {
+    if (isLine(i, state)) return 0;
+    const d = state.possession === HOME ? 1 : -1;
+    let x = clamp(state.ball.x - d * 3.5, -L + 2, L - 2);
+    if (d * x > 9) x = d * 9;
     const star = state.players.find((p) => p.anim === 'sixseven');
-    if (star && Math.abs(star.z - spot.z) < 3 && spot.x < star.x + 3) spot.x = star.x + 3; // not in front of the camera
-  }
-
-  // Makes room for players. The way out is along the side line, so a referee never goes into the play.
-  function avoid(r, state) {
-    for (const p of state.players) {
-      const dx = r.x - p.x, dz = r.z - p.z;
-      if (offCourt(p) || Math.hypot(dx, dz) > ROOM) continue;
-      spot.x = p.x + (dx < 0 ? -1 : 1) * (ROOM + 0.6);
-    }
+    if (star && Math.abs(star.z - (i ? 1 : -1) * SIDE[i]) < 3.5 && x < star.x + 3) x = star.x + 3; // not in front of the camera
+    return along(i, x);
   }
 
   return {
@@ -77,23 +83,26 @@ export function createReferees() {
       const fresh = known !== state;
       known = state;
       list.forEach((r, i) => {
-        place(i, state);
-        if (fresh) { left[i] = 0; r.x = spot.x; r.z = spot.z; } else avoid(r, state);
+        const to = wish(i, state);
+        if (fresh) { left[i] = 0; at[i] = to; pace[i] = 0; going[i] = running[i] = false; }
         r.animT += dt; left[i] -= dt;
         // passive play: the arm stays up, also while the referee runs
         const rest = state.passive ? 'passive' : 'idle';
         if (left[i] <= 0 && r.anim !== rest) { r.anim = rest; r.animT = 0; }
-        const dx = spot.x - r.x, dz = spot.z - r.z, far = Math.hypot(dx, dz);
-        // speeds up and slows down softly, and stands still during a signal
-        const wish = left[i] > 0 || far < 0.25 ? 0 : Math.min(FAST, far * 1.8);
-        r.speed = fresh ? 0 : r.speed + clamp(wish - r.speed, -14 * dt, 9 * dt);
-        const go = far > 0 ? Math.min(far, r.speed * dt) / far : 0;
-        r.x += dx * go; r.z += dz * go;
+        // Starts only for a real distance and then goes all the way, so small moves of the ball do not make anybody tremble.
+        const far = to - at[i];
+        if (Math.abs(far) > 1.4) going[i] = true; else if (Math.abs(far) < 0.12) going[i] = false;
+        const want = left[i] > 0 || !going[i] ? 0 : Math.sign(far) * Math.min(FAST, Math.abs(far) * 1.8);
+        pace[i] += clamp(want - pace[i], -11 * dt, 11 * dt);
+        at[i] = Math.max(0, at[i] + pace[i] * dt);
+        track(i, at[i], r);
+        r.speed = Math.abs(pace[i]);
         // looks at the ball, but runs forwards over a long way
+        running[i] = r.speed > (running[i] ? 1.6 : 3.2);
         const { x, z } = state.ball, d = state.possession === HOME ? 1 : -1;
         if (r.anim === 'freethrow') r.face = d > 0 ? 0 : Math.PI; // the left arm shows the direction of the attack
         else if (r.anim === 'seven') r.face = Math.atan2(d * (L - 7) - r.x, -r.z);
-        else r.face = r.speed > 3.2 ? Math.atan2(dx, dz) : Math.atan2(x - r.x, z - r.z);
+        else if (running[i]) { const e = Math.sign(pace[i]) * 0.1; track(i, at[i] + e, next); r.face = Math.atan2(next.x - r.x, next.z - r.z); } else r.face = Math.atan2(x - r.x, z - r.z);
       });
     },
   };

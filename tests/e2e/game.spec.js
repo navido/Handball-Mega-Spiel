@@ -760,3 +760,27 @@ test('the thumb runs to the star, and the texts of a lesson do not cover each ot
   await page.evaluate(() => __game.run(2));
   expect(await page.evaluate(() => __game.state.players[3].x)).toBeCloseTo(x, 1); // stands still without the thumb
 });
+
+test('the super throw: a burning button with a finger, one tap, a turn and a goal', async ({ page }) => {
+  await open(page, '?seed=5&half=60&replay=0', '&intro=0&quality=low');
+  await start(page);
+  const button = page.locator('.hms-super');
+  await expect(button).toBeHidden();
+  await page.evaluate(() => {
+    const g = __game, s = g.state;
+    g.manual(true); Object.assign(s.super, { streak: 3, ready: true });
+    for (let i = 0; i < 1200 && !s.super.can; i++) g.run(0.05);
+  });
+  await expect(button).toBeVisible();
+  await expect(page.locator('.hms-hint p')).toHaveText('Tippe auf das Feuer: Drehwurf!');
+  const box = await button.boundingBox(); // it pulses, so tap() would wait for ever
+  expect(box.y + box.height).toBeLessThan(390);
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  const seen = await page.evaluate(() => {
+    const g = __game, s = g.state, before = s.score[0]; let spin = false, fire = false;
+    for (let i = 0; i < 200 && s.phase === 'play'; i++) { g.run(1 / 30); spin ||= s.players.some((p) => p.anim === 'spinshot'); fire ||= !!s.shot && s.ball.fire; }
+    return { spin, fire, goals: s.score[0] - before, ready: s.super.ready };
+  });
+  expect(seen).toEqual({ spin: true, fire: true, goals: 1, ready: false });
+  await expect(button).toBeHidden();
+});
