@@ -11,7 +11,7 @@ import { createBot, playMatch, teams } from './sim-bots.js';
 
 test('three goals in a row set a team on fire, a goal of the other team puts it out', () => {
   const lit = [0, 0];
-  for (let seed = 1; seed <= 16; seed++) {
+  for (let seed = 1; seed <= 48; seed++) {
     let team = null, n = 0, fire = null, told = 0, due = 0;
     playMatch({ seed, difficulty: 'normal', onStep: ({ state: s }, events) => {
       for (const e of events) {
@@ -27,23 +27,26 @@ test('three goals in a row set a team on fire, a goal of the other team puts it 
       if (fire === null && s.ball.mode === 'held') assert.equal(s.ball.fire, false);
     } });
   }
-  assert.ok(lit[0] > 3 && lit[1] > 3, `HOME ${lit[0]}, AWAY ${lit[1]}`);
+  assert.ok(lit[0] > 10 && lit[1] > 10, `HOME ${lit[0]}, AWAY ${lit[1]}`);
 });
+
+// A shot from close by never flies shorter than this, so that a child can still react. There the fire cannot make it faster.
+const SHORTEST = [0.25, 0.42];
 
 // Plays with a team that always burns or never does.
 function play(fire, seeds) {
-  const r = { shots: [0, 0], goals: [0, 0], speed: [0, 0] };
+  const r = { shots: [0, 0], goals: [0, 0], speed: [0, 0], far: [0, 0] };
   for (let seed = 1; seed <= seeds; seed++) {
     const m = createMatch({ seed, difficulty: 'normal', teams, halfSeconds: 60 }), s = m.state, bot = createBot(m, 'average', seed);
     while (s.phase !== 'end') {
       s.fire = fire; bot(STEP / s.slowmo); m.step(STEP);
       for (const e of m.drainEvents()) {
-        if (e.type === 'shot') { r.shots[e.team]++; r.speed[e.team] += Math.hypot(s.ball.vx, s.ball.vz); assert.equal(!!e.fire, fire === e.team); }
+        if (e.type === 'shot') { r.shots[e.team]++; if (s.shot && s.shot.t + s.shot.eta > SHORTEST[e.team] + 0.005) { r.far[e.team]++; r.speed[e.team] += Math.hypot(s.ball.vx, s.ball.vz); } assert.equal(!!e.fire, fire === e.team); }
         if (e.type === 'goal') r.goals[e.team]++;
       }
     }
   }
-  return { rate: r.goals.map((g, i) => g / r.shots[i]), speed: r.speed.map((v, i) => v / r.shots[i]) };
+  return { rate: r.goals.map((g, i) => g / r.shots[i]), speed: r.speed.map((v, i) => v / r.far[i]) };
 }
 
 test('burning shots are about 20 % faster and go in more often, but not always, for both teams', () => {
@@ -52,7 +55,7 @@ test('burning shots are about 20 % faster and go in more often, but not always, 
     const hot = play(team, 60), more = hot.rate[team] / cold.rate[team], fast = hot.speed[team] / cold.speed[team];
     console.log(`# team ${team}: goals ${(cold.rate[team] * 100).toFixed(0)} -> ${(hot.rate[team] * 100).toFixed(0)} %, speed x ${fast.toFixed(2)}`);
     assert.ok(more > 1.07 && more < 1.35 && hot.rate[team] < 0.9, `${more}`);
-    assert.ok(fast > 1.12 && fast < 1.25, `${fast}`);
+    assert.ok(fast > 1.17 && fast < 1.23, `${fast}`);
   }
 });
 

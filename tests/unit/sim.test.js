@@ -96,6 +96,13 @@ test('same seed and commands give the same match, another seed does not', () => 
   assert.notEqual(run(5), run(6));
 });
 
+test('nobody takes the ball while still landing in the goal area', () => {
+  for (const [seed, difficulty] of [[35, 'hard'], [99, 'easy']]) playMatch({ seed, difficulty, skill: ['idle', 'average', 'runner', 'good'][Math.floor(seed / 3) % 4], onStep: ({ state: s }) => {
+    const p = s.players[s.ball.owner];
+    if (p && p.role !== 'GK' && s.phase === 'play' && p.y === 0) assert.ok(Math.min(goalDist(p.x, p.z, 1), goalDist(p.x, p.z, -1)) >= 6, `player ${p.id}`);
+  } });
+});
+
 test('many full matches: valid numbers, court limits, 6 m area, no overlaps', () => {
   let slowest = 0;
   for (let seed = 1; seed <= 36; seed++) {

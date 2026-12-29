@@ -328,7 +328,7 @@ export function awayTackles(m, dt) {
   if (m.drill || s.ball.owner === null || m.windup || m.freeThrow > 0 || m.safeT > 0) return;
   const p = s.players[s.ball.owner];
   if (p.team !== HOME || p.role === 'GK') return;
-  const d = nearest(fieldPlayers(m, AWAY), p);
+  const d = nearest(canCatch(m, AWAY), p); // not somebody who has just landed in the goal area
   if (!d || dist(d, p) > 1.6 || m.body[d.id].cool > 0) return;
   if (!m.rng.chance(m.diff.tackleRate * dt * 2)) return;
   setAnim(d, 'tackle');

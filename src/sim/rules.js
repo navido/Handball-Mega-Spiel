@@ -3,7 +3,7 @@ import { AREA, AWAY, COURT, HOME, LINEUP, isSixSeven, offCourt } from '../shared
 import { arcPoint, clamp, dirOf, dist, goalDist, lineGap } from './geometry.js';
 import { isClear } from './lanes.js';
 import { faceTo, fieldPlayers, goTo, isBusy, movePlayers, nearest, setAnim, startJump } from './movement.js';
-import { giveBall, moveBall, startShot, throwPass } from './ball.js';
+import { canCatch, giveBall, moveBall, startShot, throwPass } from './ball.js';
 import { FIRE, SPEED, TIME } from './tuning.js';
 
 const KICKOFF = { GK: [-18.5, 0], LW: [-1, -6.5], CB: [0, 0], RW: [-1, 6.5], PV: [-1.6, 1.9] };
@@ -256,7 +256,7 @@ export function commandDefend(m, target, team) {
   const carrier = s.ball.owner !== null ? s.ball.owner : s.ball.target;
   const rival = Number.isInteger(target) && s.players[target] && s.players[target].team !== team && !offCourt(s.players[target]) ? s.players[target] : s.players[carrier];
   if (!rival || rival.role === 'GK') return false;
-  const free = fieldPlayers(m, team).filter((p) => !(m.body[p.id].cool > 0) && !m.body[p.id].jump);
+  const free = canCatch(m, team).filter((p) => !(m.body[p.id].cool > 0) && !m.body[p.id].jump);
   // The child steers a defender: this one tackles if the opponent is near.
   const active = m.hand[team].move && free.find((p) => p.id === m.out[team]);
   // Somebody between the opponent and the goal is better than somebody behind.
