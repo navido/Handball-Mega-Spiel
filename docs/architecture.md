@@ -158,7 +158,7 @@ After the whistle at half-time and at the end `settle()` in `rules.js` ends all 
 
 The opponent learns during the match. The values in `tuning.js` switch every part on. With 0 no random number is used, so the other modes stay the same.
 
-- Every country is strong in this mode (`LEGEND_FROM` in `tuning.js`): the first one is harder than the last one on 'hard'.
+- The mode is hard from the start, so the countries differ less than in the other modes (`LEGEND_GROWTH` in `tuning.js`).
 - `memory`: the keeper is stronger near the last four shots. `state.aim.chance` includes it, so the aim marker shows it.
 - `read`: AWAY shoots to the side where the child saves less.
 - `press`: in some attacks two defenders go to the ball. Then a team-mate is free.

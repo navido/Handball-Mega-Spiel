@@ -37,7 +37,7 @@ export const DIFFICULTY = {
     tackleRate: 0.52, tackleSteal: 0.38, steal: 0.12, tapBlock: 0.42, clearWait: 0.4, pressureMiss: 0,
   },
   legend: { // open after the first win in the last country. The opponent learns, see legend.js
-    slowmo: 0.52, awayShotSpeed: 17.5, awayOff: 0.02, autoSave: 0.11, goodSave: 0.78,
+    slowmo: 0.52, awayShotSpeed: 17.5, awayOff: 0.02, autoSave: 0.11, goodSave: 0.73,
     saveReach: 0.6, sameSide: false, saveHeight: 0.6, keeperCorner: 0.27, keeperCentre: 0.96,
     aimNoise: 0.045, wall: 1.5, intercept: 0.7, defSpeed: 5, cover: 0.75, stepOut: 8.9,
     tackleRate: 0.55, tackleSteal: 0.4, steal: 0.12, tapBlock: 0.42, clearWait: 0.3, pressureMiss: 0,
@@ -65,16 +65,16 @@ export const STYLES = {
   power: { awayShotSpeed: 1.12, homeBlock: 0.9 }, // hard shots
 };
 const CHANCES = ['awayOff', 'autoSave', 'goodSave', 'keeperCorner', 'keeperCentre', 'intercept', 'tackleSteal', 'steal', 'tapBlock'];
-const GROWING = [...CHANCES, 'awayShotSpeed', 'aimNoise', 'wall', 'defSpeed', 'cover', 'stepOut', 'tackleRate', 'slowmo', 'clearWait', 'pressureMiss'];
-const GROWTH = 1.1, LEGEND_FROM = 0.35;
+const GROWING = [...CHANCES, 'awayShotSpeed', 'aimNoise', 'wall', 'defSpeed', 'cover', 'stepOut', 'tackleRate'], MORE = ['slowmo', 'clearWait', 'pressureMiss'];
+const GROWTH = 1.1, LEGEND_GROWTH = 0.6;
 
 // difficulty: the child's choice. level 0..1: strength of the country, 1 = GROWTH steps towards the next difficulty.
-// In the mode "legend" every country is strong: the first one starts at LEGEND_FROM.
+// The mode "legend" is hard from the start, so it grows more slowly (LEGEND_GROWTH) and only in GROWING, not in MORE.
 // help: a little easier after defeats.
 export function tune({ difficulty = 'normal', level = 0, style = 'balanced', help = false } = {}) {
   const d = { ...NEUTRAL, ...(DIFFICULTY[difficulty] || DIFFICULTY.normal) };
-  const k = GROWTH * (difficulty === 'legend' ? LEGEND_FROM + 0.5 * level : level) - (help ? 0.6 : 0);
-  for (const n of GROWING) d[n] += k * (DIFFICULTY.hard[n] - DIFFICULTY.easy[n]) / 2;
+  const legend = difficulty === 'legend', k = (legend ? LEGEND_GROWTH : GROWTH) * level - (help ? 0.6 : 0);
+  for (const n of legend ? GROWING : [...GROWING, ...MORE]) d[n] += k * (DIFFICULTY.hard[n] - DIFFICULTY.easy[n]) / 2;
   for (const [n, f] of Object.entries(STYLES[style] || {})) d[n] *= f;
   for (const n of CHANCES) d[n] = Math.min(0.97, Math.max(0.02, d[n]));
   d.awayShotSpeed = Math.min(20.5, d.awayShotSpeed); // a child must still see the ball

@@ -22,8 +22,3 @@ test('later opponents are clearly harder: the child can feel it on every normal 
     assert.ok(first > last + 1, difficulty);
   }
 });
-
-test('"Legend" is always hard: the first country is harder than the last one on "hard"', () => {
-  const last = COUNTRIES[COUNTRIES.length - 1];
-  assert.ok(lead(COUNTRIES[0], 'legend', 'average', N * 2) < lead(last, 'hard', 'average', N * 2));
-});
