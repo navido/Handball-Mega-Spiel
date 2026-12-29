@@ -1,4 +1,4 @@
-// The world map: markers for nine countries and a card for the chosen one. The 3D map behind them is the view (view/atlas.js).
+// The world map: markers for all countries and a card for the chosen one. The 3D map behind them is the view (view/atlas.js).
 import { t } from '../shared/i18n.js';
 import { crestSvg } from '../shared/crest.js';
 import { inkOn } from '../shared/color.js';

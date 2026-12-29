@@ -118,5 +118,28 @@ export function eiffel(b, x = 0, z = 0, size = 1) {
   block(0.034, 0.03, 0.889, iron); b.ball(0.018, { color: light, at: [0, 0.922, 0] }, 8, 6); post(b, 0, 0.93, 0, 0.007, 0.11, dark, 0.003, 5);
   for (let i = start; i < b.size; i++) { b.p[i * 3] = b.p[i * 3] * size + x; b.p[i * 3 + 1] *= size; b.p[i * 3 + 2] = b.p[i * 3 + 2] * size + z; }
 }
+// Acacia of the savanna: a thin trunk that forks, and a flat crown.
+export function acacia(b, x, z, s = 1, y = 0) {
+  const c = '#7a5236', top = y + 7 * s;
+  beam(b, [x, y, z], [x + 0.3 * s, y + 3.6 * s, z], 0.6 * s, c);
+  for (const [dx, dz] of [[-2, 0.5], [2.3, -0.4], [0.4, 1.6]]) beam(b, [x + 0.3 * s, y + 3.4 * s, z], [x + dx * s, top, z + dz * s], 0.36 * s, c);
+  for (const [dx, dy, dz, r, color] of [[0, 0.2, 0, 3.9, '#6f9a3e'], [-2.4, -0.2, 0.7, 2.3, '#5f8a36'], [2.6, 0, -0.5, 2.5, '#7faa48']]) b.ball(r * s, { color, at: [x + dx * s, top + dy * s, z + dz * s], scale: [1, 0.24, 0.85] }, 9, 5);
+}
+// Onion dome on a drum. r = widest radius
+export function onion(b, x, y, z, r, color = '#fffaf0', tip = '#ffd23f', seg = 16) {
+  loft(b, [[0, r * 0.86, r * 0.86, '#f0e4d0'], [r * 0.4, r * 0.86, r * 0.86, color], [r * 0.72, r, r, color], [r * 1.1, r * 0.92, r * 0.92, color], [r * 1.45, r * 0.62, r * 0.62, color], [r * 1.72, r * 0.26, r * 0.26, color], [r * 1.95, r * 0.06, r * 0.06, color], [r * 1.96, 0, 0]], { seg, at: [x, y, z] });
+  post(b, x, y + r * 1.9, z, r * 0.07, r * 0.42, tip, r * 0.02, 5);
+}
+// Volcano with lava in its rivers. lava = Builder for what glows
+export function volcano(b, lava, x, z, r, h, seg = 14) {
+  const rnd = dice(1973), rows = [[1, 0, '#4c4a5c'], [0.66, 0.34, '#5a5568'], [0.4, 0.7, '#6a6274'], [0.24, 1, '#3a3240'], [0.17, 0.9]];
+  const ring = rows.map(([f, y], k) => Array.from({ length: seg }, (_, i) => { const a = i / seg * Math.PI * 2, q = r * f * (k < 3 ? rnd(0.9, 1.1) : 1); return [x + Math.cos(a) * q, h * y, z + Math.sin(a) * q]; }));
+  for (let k = 0; k < 4; k++) for (let i = 0; i < seg; i++) { const n = (i + 1) % seg; quad(b, ring[k][n], ring[k][i], ring[k + 1][i], ring[k + 1][n], k === 2 && i % 3 ? '#f4f8ff' : rows[k][2]); }
+  loft(lava, [[h * 0.92, r * 0.19, r * 0.19, '#ffb02e'], [h * 0.93, 0, 0]], { seg, at: [x, 0, z] });
+  for (const [a, end] of [[1.35, 0.25], [2.1, 0.5], [2.8, 0.35]]) { // rivers on the side of the camera
+    const at = (y, w, out) => { const i = rows.findIndex((q, k) => k < 3 && y <= rows[k + 1][1]), t = (y - rows[i][1]) / (rows[i + 1][1] - rows[i][1]), q = r * ((rows[i][0] + (rows[i + 1][0] - rows[i][0]) * t) * 1.1 + 0.02), v = a + w + Math.sin(y * 9) * 0.06; return [x + Math.cos(v) * q, h * y + out, z + Math.sin(v) * q]; };
+    for (let k = 0, n = 6; k < n; k++) { const y0 = 1 - (1 - end) * k / n, y1 = 1 - (1 - end) * (k + 1) / n; quad(lava, at(y1, 0.09, 0), at(y1, -0.09, 0), at(y0, -0.12, 0), at(y0, 0.12, 0), k % 2 ? '#ff6a2a' : '#ff8c2e'); }
+  }
+}
 // The same numbers for every start, so a country always looks the same.
 export function dice(seed) { let r = seed; return (a = 0, b = 1) => { r = (r * 16807) % 2147483647; return a + (r / 2147483647) * (b - a); }; }

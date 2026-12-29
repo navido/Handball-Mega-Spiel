@@ -38,6 +38,28 @@ export const HALLS = {
       disc(g, '#ffe27a', 560, 96, 52); g.fillStyle = '#2f8f6d'; for (const [x, r, y] of [[180, 120, 1.5], [360, 90, 1], [900, 130, 1.2]]) { g.beginPath(); g.ellipse(x, h, r, r * y, 0, 0, 7); g.fill(); }
       waves(g, '#2f7fd0', w, 222, h); for (const [x, s] of [[60, 1.4], [480, 1.2], [700, 1.5], [1000, 1.1]]) tree(g, '#7a4a28', '#157a4a', x, 240, s);
     } },
+  kenya: { hello: 'JAMBO!', light: { sky: '#fff8ea', sun: '#ffe6b8' }, wall: '#e0a458', side: '#d49a50', band: '#8a1f3a', steps: ['#7a5636', '#6b4a2e'], out: '#6f8a34', wood: '#f0cf98', area: '#d9693c',
+    mural(g, w, h) {
+      disc(g, '#ffe08a', 700, 110, 60); for (const x of [90, 420, 900]) { box(g, '#5d3a26', x - 5, 130, 10, 126); g.fillStyle = '#5f7a30'; g.beginPath(); g.ellipse(x, 126, 84, 20, 0, 0, 7); g.fill(); }
+      box(g, '#b98a3c', 0, 230, w, 26);
+    } },
+  india: { roof: 'palace', hello: 'NAMASTE!', light: { sky: '#fff8f4', sun: '#fff0d8' }, wall: '#f4a8b8', side: '#eb9cae', band: '#ffc23a', steps: ['#7a3a62', '#6b3156'], out: '#c0457e', wood: '#efca98', area: '#e2734a',
+    mural(g, w, h) {
+      const dome = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(x, y - r * 1.7); g.bezierCurveTo(x + r * 0.2, y - r * 1.2, x + r * 1.25, y - r, x + r * 0.85, y); g.lineTo(x - r * 0.85, y); g.bezierCurveTo(x - r * 1.25, y - r, x - r * 0.2, y - r * 1.2, x, y - r * 1.7); g.fill(); };
+      each(w, 512, (x) => {
+        box(g, '#fff2e2', x + 130, 150, 250, 106); dome(x + 255, 152, 58, '#fffaf2'); dome(x + 168, 152, 24, '#ffe6d6'); dome(x + 342, 152, 24, '#ffe6d6');
+        for (const q of [60, 450]) { box(g, '#fff2e2', x + q - 9, 96, 18, 160); dome(x + q, 98, 15, '#ffc23a'); }
+        for (const q of [170, 255, 340]) { box(g, '#c0457e', x + q - 17, 200, 34, 56); disc(g, '#c0457e', x + q, 200, 17); }
+      });
+    } },
+  iceland: { roof: 'turf', hello: 'HALLÓ!', light: { sky: '#f2f6ff', sun: '#ffeed8' }, wall: '#3a4664', side: '#34405c', band: '#ff6a3a', steps: ['#4a5068', '#41465c'], out: '#2f7f86', wood: '#e8c898', area: '#e2734a',
+    mural(g, w, h) {
+      each(w, 512, (x) => {
+        poly(g, '#5c6484', [[x - 40, h], [x + 150, 74], [x + 210, 74], [x + 400, h]]); poly(g, '#ff7a2e', [[x + 150, 74], [x + 210, 74], [x + 204, 120], [x + 218, 180], [x + 196, 160], [x + 186, 210], [x + 172, 130], [x + 158, 150]]);
+        for (const [q, y, r] of [[180, 48, 22], [206, 30, 26], [240, 22, 20]]) disc(g, '#c8d0e4', x + q, y, r);
+        for (const [q, c] of [[404, '#d8362e'], [456, '#f0ede4']]) { box(g, c, x + q, 206, 40, 50); poly(g, '#5fae4a', [[x + q - 6, 206], [x + q + 20, 180], [x + q + 46, 206]]); box(g, '#ffe28a', x + q + 13, 220, 14, 16); }
+      });
+    } },
   egypt: { hello: 'AHLAN!', light: { sky: '#fff6e4', sun: '#ffe4b4' }, wall: '#e8c98c', side: '#dfbd7c', band: '#1f8a9c', steps: ['#7c6040', '#6c5236'], out: '#c9964a', wood: '#f0d3a0', area: '#d9693c',
     mural(g, w, h) {
       disc(g, '#fff0b0', 120, 80, 44); for (const [x, s] of [[330, 190], [560, 140], [760, 100]]) { poly(g, '#cf9d52', [[x - s, h], [x, h - s * 1.1], [x, h]]); poly(g, '#b07f3a', [[x, h], [x, h - s * 1.1], [x + s, h]]); }

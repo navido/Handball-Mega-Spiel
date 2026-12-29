@@ -1,4 +1,4 @@
-// The nine stadiums from the outside, with the land around them. Colours and murals of the inside are in halls.js, light and weather in moods.js.
+// The stadiums from the outside, with the land around them. Colours and murals of the inside are in halls.js, light and weather in moods.js.
 // The camera flies in from +z and -x (see flight.js), so tall things stand at -z and +x. flip mirrors the whole country.
 //
 // open: no roof and no walls inside, the land stays visible during the match.
@@ -8,7 +8,7 @@
 //   shell, lamp  the building, hidden once the camera is inside     glass, air  see-through panes, clouds and northern lights
 import { MASTS, MAST_HIGH } from './light.js';
 import { CylinderGeometry } from 'three';
-import { beam, boat, cone, dice, disc, eiffel, field, fir, house, loft, palm, post, quad, tree } from './shapes.js';
+import { acacia, beam, boat, cone, dice, disc, eiffel, field, fir, house, loft, onion, palm, post, quad, tree, volcano } from './shapes.js';
 
 const PI = Math.PI;
 const cylinder = (r, h) => new CylinderGeometry(r, r, h, 14);
@@ -213,6 +213,76 @@ export const PLACES = {
     for (let i = 0; i < 34; i++) palm(land, r(-250, 260), i % 2 ? r(78, 88) : r(122, 136), r(0.9, 1.4)); for (const [x, z] of [[-70, -52], [-62, -60], [72, 50], [66, 58], [80, 44]]) palm(land, x, z, 1.4);
     for (const [x, z, s] of [[-60, 104, 1.5], [20, 108, 1.2], [110, 102, 1.5]]) boat(land, x, z, s, '#8a5a34', '#ffffff');
     for (let i = 0; i < 4; i++) { const x = -96 + i * 9, z = -34 - i * 2, c = '#b8834a'; for (const [q, w] of [[-1.3, -0.5], [-1.3, 0.5], [1.3, -0.5], [1.3, 0.5]]) land.box(0.45, 3, 0.45, { color: c, at: [x + q, 1.5, z + w] }); land.ball(1.7, { color: c, at: [x, 3.8, z], scale: [1.4, 0.8, 0.7] }, 8, 5); land.ball(1, { color: c, at: [x, 5, z] }, 7, 5); beam(land, [x - 2, 3.8, z], [x - 3.4, 6, z], 0.6, c); land.ball(0.6, { color: c, at: [x - 3.9, 6.2, z], scale: [1.5, 0.8, 0.8] }, 6, 4); }
+  } },
+
+  // Open air in the savanna, with animals at a waterhole and the white mountain behind.
+  kenya: { open: true, build(p) {
+    const { ground, land, shell } = p, r = dice(53);
+    disc(ground, 0, 0, 720, 720, '#d8b25a'); for (let i = 0; i < 30; i++) disc(ground, r(-420, 480), r(-440, 330), r(24, 80), r(8, 20), i % 3 ? '#c9a24c' : '#b9b058');
+    disc(ground, 118, 74, 56, 22, '#b98a48'); disc(ground, 118, 74, 49, 17, '#4fa8c4'); disc(ground, 0, 0, 62, 48, '#e0bf78'); field(ground, -190, -8, -37, 8, '#c98a52');
+    bowl(p, '#b06a3a', '#e0b070', 6, 3); floodlights(p);
+    // fence of poles around the wall, with shields in the colours of the country
+    for (let i = 0; i < 44; i++) { const a = i / 44 * PI * 2, x = Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.25 * 42.5, z = Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.25 * 31.5, b = inFront(Math.cos(a)) ? land : shell; if (x < -36 && Math.abs(z) < 9) continue;
+      post(b, x, 0, z, 0.35, 8.4, '#6b4428', 0.22, 5); if (i % 2) b.ball(1.5, { color: ['#b3202e', '#1f7a3a', '#2b2b33'][i % 3], at: [x * 1.012, 4.6, z * 1.016], scale: [0.6, 1.5, 0.6] }, 8, 6); }
+    // round huts with roofs of grass
+    for (const [x, z, s] of [[-72, -44, 1.2], [-88, -56, 1], [-66, -64, 0.9], [-80, 46, 1.1], [-98, 56, 1], [64, -54, 1.2]]) { post(land, x, 0, z, 5 * s, 4.6 * s, '#c98a52', 5 * s, 12); loft(land, [[4 * s, 7 * s, 7 * s, '#c8a04c'], [6.6 * s, 4 * s, 4 * s, '#b88e3e'], [9.4 * s, 0, 0]], { seg: 12, at: [x, 0, z] }); land.box(0.4, 3 * s, 2 * s, { color: '#4a2c1c', at: [x - 4.95 * s, 1.5 * s, z] }); }
+    mountain(land, 250, -420, 220, 82, '#7a78a8', '#ffffff', 5); mountain(land, 40, -440, 120, 40, '#8a80a4', '#9c90b0', 6); mountain(land, 430, -300, 110, 40, '#8a80a4', '#9c90b0', 8);
+    const giraffe = (x, z, s) => { const c = '#f0b04a', d = '#a8602a'; for (const [q, w] of [[-1.5, -0.6], [-1.5, 0.6], [1.5, -0.6], [1.5, 0.6]]) post(land, x + q * s, 0, z + w * s, 0.3 * s, 5 * s, c, 0.34 * s, 5); land.ball(1.6 * s, { color: c, at: [x, 5.8 * s, z], scale: [1.6, 0.85, 0.75] }, 9, 6); beam(land, [x - 1.8 * s, 6.2 * s, z], [x - 3.4 * s, 12 * s, z], 0.9 * s, c); land.ball(0.8 * s, { color: c, at: [x - 4 * s, 12.3 * s, z], scale: [1.7, 0.85, 0.85] }, 7, 5); for (const [q, y, k] of [[-1.2, 6.2, 0.55], [0.1, 6.4, 0.6], [1.3, 6, 0.5], [-0.5, 5.2, 0.45]]) land.ball(k * s, { color: d, at: [x + q * s, y * s, z + 1.05 * s], scale: [1, 1, 0.5] }, 6, 4); };
+    for (const [x, z, s] of [[78, 60, 1.5], [90, 52, 1.2], [-96, -84, 1.5], [176, -40, 1.7], [186, -52, 1.4], [30, -92, 1.6]]) giraffe(x, z, s);
+    const elephant = (x, z, s) => { const c = '#8c8c9c', e = '#a4a2b2'; for (const [q, w] of [[-1.6, -0.9], [-1.6, 0.9], [1.6, -0.9], [1.6, 0.9]]) post(land, x + q * s, 0, z + w * s, 0.75 * s, 3 * s, c, 0.75 * s, 7); land.ball(2.6 * s, { color: c, at: [x, 4.2 * s, z], scale: [1.25, 0.9, 0.8] }, 10, 7); land.ball(1.6 * s, { color: c, at: [x - 3.6 * s, 5.2 * s, z] }, 8, 6); for (const w of [-1, 1]) { land.ball(1.5 * s, { color: e, at: [x - 3 * s, 5.2 * s, z + w * 1.6 * s], scale: [0.3, 1, 0.8] }, 8, 5); beam(land, [x - 4.6 * s, 4.4 * s, z + w * 0.6 * s], [x - 6 * s, 3.7 * s, z + w * 0.7 * s], 0.3 * s, '#fff6e0'); } beam(land, [x - 4.8 * s, 5 * s, z], [x - 5.7 * s, 2.8 * s, z], 0.75 * s, c); beam(land, [x - 5.7 * s, 2.9 * s, z], [x - 5.8 * s, 0.8 * s, z], 0.55 * s, c); };
+    for (const [x, z, s] of [[122, 54, 1.5], [142, 60, 1.1], [152, 66, 0.7], [110, -86, 1.7]]) elephant(x, z, s);
+    scatter(r, 58, (x, z) => free(x, z, 16) && !(x < 0 && Math.abs(z) < 16) && Math.hypot(x - 118, (z - 74) * 2.4) > 60, (x, z, i) => (i % 3 ? acacia(land, x, z, r(1.1, 2)) : land.ball(r(1.4, 2.6), { color: i % 2 ? '#a8a850' : '#8f9a44', at: [x, 0.8, z], scale: [1, 0.7, 1] }, 6, 4)));
+  } },
+
+  // A palace of white marble with a golden top, long pools and elephants in their best clothes.
+  india: { build(p) {
+    const { ground, land, glow, shell, lamp } = p, r = dice(61), white = '#fff6e8', sand = '#e8b890';
+    disc(ground, 0, 0, 720, 720, '#8fbe68'); field(ground, -720, -720, 720, -96, '#5fa4cc'); field(ground, -720, -100, 720, -92, '#e4cfa4'); disc(ground, 0, 0, 76, 58, '#f0d6b4'); field(ground, -220, -9, -37, 9, '#f0d0b0');
+    for (const s of [-1, 1]) { field(ground, -190, s * 24 - 7, -56, s * 24 + 7, '#fff0d8'); field(ground, -188, s * 24 - 5.4, -58, s * 24 + 5.4, '#4fb0d0'); }
+    shell.box(82, 1.6, 60, { color: sand, at: [-1, 0.8, 0] }); shell.box(74, 14, 52, { color: white, at: [-1, 8.4, 0] }); shell.box(76, 1, 54, { color: '#ffc23a', at: [-1, 15.8, 0] });
+    for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const x = -33 + i * 8, z = s * 26.15; lamp.box(4.2, 6.4, 0.3, { color: '#ffdf9a', at: [x, 5.6, z] }); lamp.ball(2.1, { color: '#ffdf9a', at: [x, 8.8, z], scale: [1, 1.2, 0.08] }, 10, 6); for (const q of [-2.7, 2.7]) shell.box(0.7, 10, 0.8, { color: '#f0a8b8', at: [x + q, 6.6, z] }); shell.box(3, 1.6, 0.4, { color: '#e83e8c', at: [x, 13.4, z] }); }
+    shell.box(3, 20, 20, { color: white, at: [-38.4, 11.6, 0] }); shell.box(1, 1.2, 21, { color: '#ffc23a', at: [-39.6, 21.4, 0] }); lamp.box(0.4, 9, 9, { color: '#ffe6a8', at: [-40.1, 6, 0] }); lamp.ball(4.5, { color: '#ffe6a8', at: [-40.1, 10.6, 0], scale: [0.05, 1.2, 1] }, 12, 8); for (const z of [-7.6, 7.6]) for (const y of [6, 13]) shell.box(0.4, 4.4, 2.6, { color: '#f0a8b8', at: [-40, y, z] });
+    post(shell, 0, 16, 0, 15, 5, white, 15, 28); onion(shell, 0, 20, 0, 16, '#fffaf2', '#ffc23a', 28);
+    for (const x of [-26, 25]) for (const z of [-17, 17]) { post(shell, x, 16, z, 4.6, 3, white, 4.6, 14); onion(shell, x, 18.6, z, 4.8, '#fffaf2', '#ffc23a', 14); }
+    for (const x of [-46, 46]) for (const z of [-35, 35]) { const b = x > 0 ? land : shell; post(b, x, 0, z, 2.2, 28, white, 1.6, 14); for (const y of [9, 18, 27]) post(b, x, y, z, 2.7, 0.8, '#f0a8b8', 2.7, 14); onion(b, x, 28, z, 2.4, '#fffaf2', '#ffc23a', 12); }
+    const elephant = (x, z, s, c) => { const g = '#94909c'; for (const [q, w] of [[-1.6, -0.9], [-1.6, 0.9], [1.6, -0.9], [1.6, 0.9]]) post(land, x + q * s, 0, z + w * s, 0.75 * s, 3 * s, g, 0.75 * s, 7); land.ball(2.5 * s, { color: g, at: [x, 4.2 * s, z], scale: [1.25, 0.9, 0.8] }, 10, 7); land.ball(2.6 * s, { color: c, at: [x + 0.2 * s, 4.5 * s, z], scale: [0.85, 0.88, 0.86] }, 10, 7); land.box(2.6 * s, 0.4 * s, 2.6 * s, { color: '#ffc23a', at: [x + 0.2 * s, 6.8 * s, z] }); loft(land, [[7 * s, 1.5 * s, 1.5 * s, c], [8.6 * s, 0, 0]], { seg: 8, at: [x + 0.2 * s, 0, z] }); land.ball(1.5 * s, { color: g, at: [x - 3.5 * s, 5 * s, z] }, 8, 6); land.box(0.5 * s, 1.2 * s, 1.2 * s, { color: '#ffc23a', at: [x - 4.8 * s, 5.6 * s, z] }); for (const w of [-1, 1]) land.ball(1.2 * s, { color: '#c49aa8', at: [x - 3 * s, 5 * s, z + w * 1.5 * s], scale: [0.3, 1, 0.8] }, 8, 5); beam(land, [x - 4.6 * s, 4.8 * s, z], [x - 5.6 * s, 1.2 * s, z], 0.65 * s, g); };
+    ['#e83e8c', '#ff8a2e', '#1f9a9a', '#7a3fc4'].forEach((c, i) => elephant(-84 - i * 17, i % 2 ? 37 : -37, 1.25, c));
+    for (let x = -186; x < -56; x += 12) for (const z of [-34, -14, 14, 34]) if (Math.abs(z) > 20 || x < -62) { post(land, x, 0, z, 0.3, 1, '#6b4a34', 0.3, 5); cone(land, x, 0.8, z, 1.6, 7, '#2f8a4e', 7); }
+    // a town of coloured houses, tents of a market, boats on the river
+    const col = ['#f0a8b8', '#ffc88a', '#9ad0c8', '#f4e0a8', '#c8a8e0'];
+    for (let i = 0; i < 26; i++) { const x = -200 + i * 20, z = i % 2 ? 128 : 146, h = r(9, 17); land.box(15, h, 13, { color: col[i % 5], at: [x, h / 2, z] }); land.box(16, 0.8, 14, { color: white, at: [x, h, z] }); if (i % 3 === 0) onion(land, x, h, z, 3.4, col[(i + 2) % 5], '#ffc23a', 10); for (const q of [-4, 0, 4]) glow.box(2, 3, 13.3, { color: '#ffe6a8', at: [x + q, h - 4.2, z] }); }
+    for (let i = 0; i < 9; i++) { const x = 66 + i * 11, z = 62 + (i % 2) * 9; for (const [q, w] of [[-3, -3], [-3, 3], [3, -3], [3, 3]]) post(land, x + q, 0, z + w, 0.2, 4, '#7a4a28', 0.2, 4); loft(land, [[4, 5.6, 5.6, ['#e83e8c', '#ffc23a', '#1f9a9a'][i % 3]], [7.4, 0, 0]], { e: 0, seg: 8, at: [x, 0, z] }); }
+    for (const [x, z, s] of [[-60, -130, 1.3], [40, -150, 1.6], [150, -128, 1.4], [230, -170, 1.7]]) boat(land, x, z, s, '#8a4a2a', ['#ff8a2e', '#ffffff'][x > 100 ? 1 : 0]);
+    for (const [x, z, s] of [[170, -118, 1], [250, -112, 0.8]]) { land.box(20 * s, 16 * s, 16 * s, { color: '#f0b088', at: [x, 8 * s, z + 34] }); onion(land, x, 16 * s, z + 34, 7 * s, white, '#ffc23a', 14); }
+    scatter(r, 60, (x, z) => free(x, z, 28) && z > -84 && z < 112 && !(x < -50 && Math.abs(z) < 46) && !(x > 56 && x < 172 && z > 50), (x, z, i) => (i % 3 ? tree(land, x, z, r(1.2, 1.9), ['#4f9a4a', '#66ae54', '#3f8a46']) : palm(land, x, z, r(1, 1.5))));
+  } },
+
+  // A hall of black columns below a roof of grass. The volcano behind it spits lava, and hot springs steam.
+  iceland: { build(p) {
+    const { ground, land, glow, shell, lamp, air } = p, r = dice(67), rock = ['#343848', '#3e4356', '#2c303e'], turf = ['#5f9a4a', '#6aa852'];
+    disc(ground, 0, 0, 720, 720, '#7c9a6a'); for (let i = 0; i < 26; i++) disc(ground, r(-420, 480), r(-420, 330), r(24, 80), r(8, 22), i % 2 ? '#6a7466' : '#8aa874');
+    field(ground, -720, 96, 720, 720, '#3a6f9c'); field(ground, -720, 90, 720, 98, '#40444e'); disc(ground, 0, 0, 66, 50, '#565c68'); field(ground, -190, -7, -37, 7, '#8a8f98');
+    // columns side by side, like at the coast
+    for (const s of [-1, 1]) for (let i = 0; i < 26; i++) { const x = -37 + i * 2.95; post(shell, x, 0, s * (26.4 + (i % 2) * 0.9), 1.75, 7 + 2.6 * Math.abs(Math.sin(i * 1.9)), rock[i % 3], 1.75, 6); }
+    for (const x of [-38.5, 37]) for (let i = 0; i < 18; i++) { const z = -25 + i * 2.95; if (x < 0 && Math.abs(z) < 7) continue; post(shell, x, 0, z, 1.75, 9 + 8 * Math.cos(z / 28 * PI / 2) + 1.4 * Math.sin(i * 2.3), rock[i % 3], 1.75, 6); }
+    shell.box(73, 8, 51, { color: '#2c303e', at: [-1, 4, 0] });
+    // the roof is a green hill
+    const N = 12, arc = (k) => { const a = k / N * PI; return [9 + Math.sin(a) * 12, -Math.cos(a) * 27.5]; };
+    for (let k = 0; k < N; k++) { const [y0, z0] = arc(k), [y1, z1] = arc(k + 1); quad(shell, [-39, y1, z1], [37, y1, z1], [37, y0, z0], [-39, y0, z0], turf[k % 2]); for (const x of [-39, 37]) quad(shell, [x, 7, z0], [x, 7, z1], [x, y1, z1], [x, y0, z0], '#3e4356'); }
+    for (const x of [-24, -8, 8, 24]) for (const s of [-1, 1]) { const [y, z] = arc(6 + s * 2.5); lamp.box(6, 0.5, 5, { color: '#ffd8a0', at: [x, y - 0.1, z], rot: [s * 0.72, 0, 0] }); }
+    lamp.box(0.5, 7.4, 11, { color: '#ffcf94', at: [-39.2, 3.7, 0] }); shell.box(1.4, 1.2, 13, { color: '#ff6a3a', at: [-39.4, 8, 0] }); for (const s of [-1, 1]) for (let i = 0; i < 7; i++) lamp.box(2.2, 2.4, 0.4, { color: '#ffcf94', at: [-31 + i * 10.4, 4.4, s * 29.2] });
+    volcano(land, glow, 220, -300, 150, 70, 22); mountain(land, 400, -160, 100, 50, '#5a5f74', '#f4f8ff', 3); mountain(land, 0, -400, 130, 52, '#5a5f74', '#f4f8ff', 4); mountain(land, -190, -330, 110, 44, '#666a7c', '#f4f8ff', 9);
+    for (const [x, y, z, q] of [[220, 80, -300, 14], [232, 98, -306, 18], [252, 116, -314, 22], [280, 130, -324, 18]]) air.ball(q, { color: '#c8cede', at: [x, y, z] }, 12, 8);
+    // hot springs and a geyser
+    for (const [x, z, s] of [[-78, -52, 1.4], [84, 58, 1.1], [-104, 52, 1], [70, -58, 1.2]]) {
+      disc(ground, x, z, 11 * s, 8 * s, '#d8c4a4'); disc(ground, x, z, 8.6 * s, 6 * s, '#4fd0d8'); for (let i = 0; i < 9; i++) { const a = i / 9 * PI * 2; land.ball(r(0.9, 1.7), { color: rock[i % 3], at: [x + Math.cos(a) * 11 * s, 0.4, z + Math.sin(a) * 8 * s] }, 6, 4); }
+      for (let i = 0; i < 4; i++) air.ball((1.2 + i * 0.8) * s, { color: '#f4faff', at: [x + i * 0.9, 2 + i * 3.4 * s, z] }, 8, 6);
+    }
+    const paint = ['#d8362e', '#f0ede4', '#2f7fd0', '#ffc23a', '#d8362e', '#5fae8a'];
+    for (let i = 0; i < 18; i++) { const x = -170 + i * 20, z = 76 + (i % 2) * 7; house(land, x, z, 10, 6, 9, paint[i % 6], i % 3 ? '#4f5668' : '#5f9a4a', 5); for (const s of [-1, 1]) for (const q of [-2.4, 2.4]) glow.box(1.6, 1.8, 0.2, { color: '#ffe2a0', at: [x + q, 3.4, z + s * 4.6] }); }
+    for (const [x, z, s] of [[-66, -36, 1], [-74, -30, 0.8], [-60, 40, 1], [96, -30, 1.2]]) { const c = s === 1 ? '#a8683c' : '#6b4430'; for (const [q, w] of [[-1.2, -0.5], [-1.2, 0.5], [1.2, -0.5], [1.2, 0.5]]) land.box(0.5 * s, 2.4 * s, 0.5 * s, { color: c, at: [x + q * s, 1.2 * s, z + w * s] }); land.ball(1.5 * s, { color: c, at: [x, 3 * s, z], scale: [1.4, 0.8, 0.75] }, 8, 5); beam(land, [x - 1.6 * s, 3.4 * s, z], [x - 2.7 * s, 4.9 * s, z], 0.9 * s, '#f4e0b4'); land.ball(0.7 * s, { color: c, at: [x - 3.2 * s, 4.9 * s, z], scale: [1.5, 0.8, 0.8] }, 6, 4); } // ponies
+    for (const [x, z, s] of [[-90, 130, 1.4], [20, 122, 1.2], [140, 140, 1.6]]) boat(land, x, z, s, '#24406e', '#ffffff');
+    scatter(r, 60, (x, z) => free(x, z, 14) && z < 66 && !(x < 0 && Math.abs(z) < 14) && Math.hypot(x - 220, z + 300) > 158, (x, z, i) => (i % 4 ? land.ball(r(1, 2.8), { color: i % 2 ? '#5a5f6c' : '#4a4e5c', at: [x, 0.6, z], scale: [1.2, 0.7, 1] }, 6, 4) : fir(land, x, z, r(0.7, 1.2), '#3f7a56', '#e8f0fa')));
   } },
 
   // A wooden hall with a steep roof of glass, at night. Northern lights over the fjord.

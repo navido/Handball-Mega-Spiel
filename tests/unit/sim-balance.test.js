@@ -8,7 +8,7 @@ const N = Number(process.env.SIM_MATCHES) || 40;
 
 const LEVELS = ['easy', 'normal', 'hard', 'legend'];
 
-test('balance: idle loses, an average child wins on easy, 2 to 4 minutes', () => {
+test('balance: idle loses, an average child wins on easy, 3 to 6 minutes', () => {
   const table = {};
   for (const difficulty of LEVELS) {
     for (const skill of ['idle', 'average', 'runner', 'good']) {
@@ -19,7 +19,7 @@ test('balance: idle loses, an average child wins on easy, 2 to 4 minutes', () =>
         r.home += h / N; r.away += a / N;
         r.win += (h > a) * 100 / N; r.draw += (h === a) * 100 / N;
         r.minutes += real / 60 / N;
-        assert.ok(real > 115 && real < 240, `match ${seed} took ${real.toFixed(0)} s`);
+        assert.ok(real > 175 && real < 360, `match ${seed} took ${real.toFixed(0)} s`);
       }
       table[`${difficulty} ${skill}`] = r;
     }

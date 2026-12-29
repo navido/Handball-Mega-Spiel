@@ -4,7 +4,7 @@ import { PLACES } from '../shared/map.js';
 import { COUNTRIES } from '../shared/world.js';
 import { Builder } from './geo.js';
 import { RANGES, UNIT } from './atlas-data.js';
-import { beam, cone, dice, eiffel, loft, post, quad } from './shapes.js';
+import { acacia, beam, cone, dice, eiffel, loft, onion, post, quad, volcano } from './shapes.js';
 
 const roof = (b, x, y, z, w, d, h, color) => { const l = x - w / 2, r = x + w / 2, n = z - d / 2, f = z + d / 2; quad(b, [l, y, f], [r, y, f], [r, y + h, z], [l, y + h, z], color); quad(b, [r, y, n], [l, y, n], [l, y + h, z], [r, y + h, z], color); quad(b, [l, y, n], [l, y, f], [l, y + h, z], [l, y + h, z], '#f4e6cc'); quad(b, [r, y, f], [r, y, n], [r, y + h, z], [r, y + h, z], '#f4e6cc'); };
 const block = (b, x, z, w, h, d, color, y = 0) => b.box(w, h, d, { color, at: [x, y + h / 2, z] });
@@ -12,7 +12,7 @@ const pine = (b, x, z, s, color = '#2c7d4a', top = color, y = 0) => { post(b, x,
 const bush = (b, x, z, s, y) => { post(b, x, y, z, 0.014 * s, 0.09 * s, '#7a5236', 0.012 * s, 4); b.ball(0.075 * s, { color: '#2f9a48', at: [x, y + 0.13 * s, z], scale: [1.15, 0.85, 1.15] }, 6, 4); b.ball(0.05 * s, { color: '#46b257', at: [x + 0.03 * s, y + 0.17 * s, z + 0.02 * s] }, 6, 4); };
 const palmTree = (b, x, z, s, y = 0) => { beam(b, [x, y, z], [x + 0.05 * s, y + 0.3 * s, z], 0.045 * s, '#b07a48'); for (let i = 0; i < 6; i++) { const a = i * 1.047, c = Math.cos(a), d = Math.sin(a), X = x + 0.05 * s, Y = y + 0.3 * s, m = [X + c * 0.12 * s, Y + 0.05 * s, z + d * 0.12 * s], w = 0.06 * s; quad(b, [X, Y, z], [m[0] + d * w, m[1], m[2] - c * w], [X + c * 0.24 * s, Y - 0.07 * s, z + d * 0.24 * s], [m[0] - d * w, m[1], m[2] + c * w], i % 2 ? '#36ab58' : '#258a44'); } };
 
-const SIZE = { denmark: 1.3, norway: 1.3, france: 1.5, egypt: 1.6 };
+const SIZE = { kenya: 1.5, india: 1.5, iceland: 1.4, denmark: 1.3, norway: 1.3, france: 1.5, egypt: 1.6 };
 const LANDMARKS = {
   // lighthouse, crane and a harbour hall
   germany(b) {
@@ -46,6 +46,29 @@ const LANDMARKS = {
     loft(b, [[0, 0.22, 0.17, '#3f9a52'], [0.2, 0.19, 0.145, '#55875a'], [0.38, 0.135, 0.105, '#7c8576'], [0.5, 0.06, 0.05, '#8f9686'], [0.53, 0, 0]], { seg: 14, at: [-0.12, 0, -0.08] });
     palmTree(b, 0.14, 0, 1.25); palmTree(b, 0.27, 0.1, 0.9); palmTree(b, -0.27, 0.12, 0.85);
     post(b, 0.02, 0, 0.17, 0.006, 0.15, '#ffffff', 0.006, 4); for (let i = 0; i < 8; i++) loft(b, [[0.12, 0.1, 0.1], [0.17, 0, 0]], { seg: 1, from: i * 0.785, to: (i + 1) * 0.785, color: i % 2 ? '#ffd23f' : '#e0313d', at: [0.02, 0, 0.17] });
+  },
+  // a giraffe below acacias
+  kenya(b) {
+    acacia(b, -0.16, 0.04, 0.042); acacia(b, 0.3, 0, 0.032);
+    const c = '#f0b04a', d = '#a8602a', x = 0.1, z = 0.08;
+    for (const [p, q] of [[-0.075, -0.03], [-0.075, 0.03], [0.065, -0.03], [0.065, 0.03]]) post(b, x + p, 0, z + q, 0.014, 0.2, c, 0.016, 5);
+    b.ball(0.07, { color: c, at: [x, 0.24, z], scale: [1.6, 0.9, 0.8] }, 9, 6); beam(b, [x + 0.08, 0.26, z], [x + 0.15, 0.52, z], 0.045, c); b.ball(0.036, { color: c, at: [x + 0.175, 0.54, z], scale: [1.7, 0.9, 0.9] }, 8, 5);
+    for (const q of [-0.015, 0.015]) post(b, x + 0.15, 0.56, z + q, 0.005, 0.04, d, 0.007, 4);
+    for (const [p, y, r] of [[-0.06, 0.25, 0.022], [0, 0.265, 0.026], [0.055, 0.245, 0.02], [-0.02, 0.215, 0.018]]) b.ball(r, { color: d, at: [x + p, y, z + 0.047], scale: [1, 1, 0.5] }, 6, 4);
+    for (const t of [0.25, 0.5, 0.75]) b.ball(0.014, { color: d, at: [x + 0.08 + 0.07 * t, 0.26 + 0.26 * t, z + 0.02], scale: [1, 1.2, 0.6] }, 6, 4);
+  },
+  // a white palace with domes and four towers
+  india(b) {
+    block(b, 0, 0, 0.72, 0.05, 0.42, '#e8c9a0'); block(b, 0, -0.01, 0.4, 0.2, 0.28, '#fff6e6', 0.05);
+    block(b, 0, 0.135, 0.13, 0.24, 0.03, '#f4e6d0', 0.05); block(b, 0, 0.153, 0.07, 0.16, 0.01, '#6a4a8a', 0.05);
+    for (const x of [-0.135, 0.135]) for (const y of [0.075, 0.16]) block(b, x, 0.132, 0.05, 0.055, 0.01, '#8a6aa8', y);
+    onion(b, 0, 0.25, -0.01, 0.12); for (const x of [-0.14, 0.14]) onion(b, x, 0.25, 0.04, 0.05, '#fffaf0', '#ffd23f', 10);
+    for (const x of [-0.32, 0.32]) for (const z of [-0.16, 0.16]) { post(b, x, 0.05, z, 0.026, 0.36, '#fff6e6', 0.02, 8); post(b, x, 0.26, z, 0.032, 0.014, '#e83e8c', 0.032, 8); onion(b, x, 0.41, z, 0.028, '#fffaf0', '#ffd23f', 8); }
+  },
+  iceland(b) {
+    volcano(b, b, -0.03, -0.06, 0.34, 0.42);
+    for (const [x, y, z, r] of [[-0.03, 0.47, -0.06, 0.06], [0.02, 0.56, -0.08, 0.075], [0.09, 0.66, -0.1, 0.06]]) b.ball(r, { color: '#e8ecf6', at: [x, y, z] }, 8, 6);
+    block(b, 0.27, 0.15, 0.11, 0.07, 0.09, '#d8362e'); roof(b, 0.27, 0.07, 0.15, 0.13, 0.11, 0.06, '#5fae4a'); block(b, -0.3, 0.17, 0.09, 0.06, 0.08, '#2f7fd0'); roof(b, -0.3, 0.06, 0.17, 0.11, 0.1, 0.05, '#5fae4a');
   },
   egypt(b) {
     for (const [x, z, r, h] of [[-0.09, -0.07, 0.29, 0.5], [0.2, 0.04, 0.19, 0.33], [-0.27, 0.13, 0.12, 0.2]]) {

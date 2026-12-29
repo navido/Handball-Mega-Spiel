@@ -10,7 +10,7 @@ export const PALETTE = {
   white: '#ffffff', yellow: '#ffd23f', orange: '#ff7a1a', red: '#e0313d', pink: '#ff6fb1',
   purple: '#7a3fc4', blue: '#1478d4', green: '#1f9d55', navy: '#1f2a5a',
 };
-export const PATTERNS = ['sides', 'stripes', 'hoops', 'sash', 'half', 'stars', 'dots', 'zigzag'];
+export const PATTERNS = ['sides', 'stripes', 'hoops', 'sash', 'half', 'stars', 'dots', 'checks', 'zigzag'];
 export const HAIR_STYLES = ['short', 'curly', 'long', 'ponytail', 'bun'];
 export const SKINS = ['#f7d7bd', '#f3c9a5', '#e0a679', '#c68a5e', '#a86f48', '#8d5a3b', '#5d3a26'];
 export const HAIR_COLORS = ['#17120f', '#3a2414', '#5a3820', '#b5502a', '#d9a441', '#e8579b', '#3d8bfd'];

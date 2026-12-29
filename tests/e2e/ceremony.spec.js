@@ -10,7 +10,7 @@ const test = base.extend({
     expect(problems).toEqual([]);
   },
 });
-const LANDS = ['germany', 'australia', 'usa', 'japan', 'brazil', 'egypt', 'norway', 'france', 'denmark'];
+const LANDS = ['germany', 'australia', 'usa', 'japan', 'brazil', 'kenya', 'egypt', 'india', 'iceland', 'norway', 'france', 'denmark'];
 const mode = (page) => page.evaluate(() => __game.mode);
 async function open(page, lands, query) {
   await page.addInitScript((stars) => localStorage.getItem('handball-mega-spiel-world-1') || localStorage.setItem('handball-mega-spiel-world-1', JSON.stringify({ stars })), Object.fromEntries(lands.map((l) => [l, 1])));
@@ -21,7 +21,7 @@ async function open(page, lands, query) {
 const watch = (page, seconds) => page.evaluate((s) => { for (let t = 0; t < s; t += 0.1) __game.view.render(__game.state, 0.1); __game.run(0); return __game.view.podiumT; }, seconds);
 
 test('a win in Denmark leads to the podium, and the next match works as before', async ({ page }) => {
-  await open(page, LANDS.slice(0, 8), '&quality=low');
+  await open(page, LANDS.slice(0, 11), '&quality=low');
   await page.getByRole('button', { name: 'Spielen' }).tap();
   await page.getByRole('button', { name: 'Anpfiff!' }).tap();
   expect(await page.evaluate(() => __game.country)).toBe('denmark');

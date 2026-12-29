@@ -10,7 +10,7 @@ import { HALLS } from '../../src/view/halls.js';
 const empty = cleanProgress(null);
 
 test('every country is complete', () => {
-  assert.equal(COUNTRIES.length, 9);
+  assert.equal(COUNTRIES.length, 12);
   for (const c of COUNTRIES) {
     assert.ok(TEXTS.de[`country.${c.id}`] && TEXTS.de[`style.${c.style}`], c.id);
     assert.ok(STYLES[c.style] && HALLS[c.id] && c.team.id === c.id, c.id);
@@ -30,10 +30,10 @@ test('the whole trip: each win opens exactly one country', () => {
     assert.equal(nextCountry(p), c.id);
     assert.deepEqual(COUNTRIES.filter((l) => isOpen(p, l.id)).length, i + 1);
     const r = recordResult(p, c.id, [3, 2], 'easy');
-    assert.deepEqual([r.stars, r.next, r.finished, r.rewards], [1, COUNTRIES[i + 1]?.id ?? null, i === 8, c.rewards]);
+    assert.deepEqual([r.stars, r.next, r.finished, r.rewards], [1, COUNTRIES[i + 1]?.id ?? null, i === 11, c.rewards]);
     p = r.progress;
   });
-  assert.equal(totalStars(p), 9);
+  assert.equal(totalStars(p), 12);
   assert.equal(nextCountry(p), 'denmark');
 });
 
@@ -73,16 +73,42 @@ test('the mode "legend" opens with the first win in the last country', () => {
   assert.deepEqual(['easy', 'normal', 'hard', 'legend', 'toString', undefined].map((d) => playable(p, d)), ['easy', 'normal', 'hard', 'legend', 'easy', 'easy']);
   const r = recordResult(p, 'germany', [2, 1], 'legend');
   assert.deepEqual([r.stars, r.progress.stars.germany, legendWins(r.progress)], [4, 4, 1]);
-  assert.equal(totalStars(r.progress), 3 + 8); // it counts as three stars
+  assert.equal(totalStars(r.progress), 3 + 11); // it counts as three stars
 });
 
 test('all wins as a legend bring the diamond cup', () => {
   const all = (n) => ({ stars: Object.fromEntries(COUNTRIES.map((c) => [c.id, n])), losses: {} });
   assert.deepEqual([1, 2, 3, 4].map((n) => worldCup(all(n))), [1, 2, 3, 4]);
-  assert.deepEqual(cupGoal(all(3)), { level: 4, done: 0, of: 9 });
+  assert.deepEqual(cupGoal(all(3)), { level: 4, done: 0, of: 12 });
   assert.equal(cupGoal(all(4)), null);
   const last = { ...all(4), stars: { ...all(4).stars, japan: 3 } };
   assert.equal(recordResult(last, 'japan', [3, 2], 'legend').cup, 4);
+});
+
+test('new countries take nothing away from a child who has won the old ones', () => {
+  const old = ['germany', 'australia', 'usa', 'japan', 'brazil', 'egypt', 'norway', 'france', 'denmark'];
+  let p = cleanProgress({ stars: Object.fromEntries(old.map((id) => [id, 3])), losses: {} });
+  assert.equal(worldCup(p), 3, 'the golden cup stays');
+  assert.ok(isLegendOpen(p) && old.every((id) => isOpen(p, id)));
+  assert.equal(nextCountry(p), 'kenya');
+  for (const id of ['kenya', 'india', 'iceland']) {
+    assert.ok(isOpen(p, id), id);
+    p = cleanProgress(JSON.parse(JSON.stringify(recordResult(recordResult(p, id, [0, 1], 'easy').progress, id, [2, 1], 'easy').progress)));
+    assert.equal(worldCup(p), 3, `after an easy win in ${id}`);
+  }
+  assert.deepEqual(cupGoal(p), { level: 4, done: 0, of: 12 });
+  assert.equal(worldCup(cleanProgress({ stars: { denmark: 3 } })), 0);
+  assert.equal(worldCup(cleanProgress({ stars: {}, cup: 'x' })), 0);
+});
+
+test('every country is stronger than the one before, on every difficulty', () => {
+  for (const difficulty of Object.keys(DIFFICULTY)) {
+    const all = COUNTRIES.map((c) => tune({ difficulty, level: c.level }));
+    for (let i = 1; i < all.length; i++) {
+      for (const k of ['keeperCorner', 'awayShotSpeed', 'defSpeed', 'cover']) assert.ok(all[i][k] > all[i - 1][k], `${COUNTRIES[i].id} ${k}`);
+      assert.ok(all[i].goodSave < all[i - 1].goodSave && all[i].clearWait <= all[i - 1].clearWait, COUNTRIES[i].id);
+    }
+  }
 });
 
 test('broken progress is repaired', () => {

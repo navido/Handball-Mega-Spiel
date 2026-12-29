@@ -77,6 +77,7 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms .sash{background:linear-gradient(45deg,var(--shirt) 36%,var(--accent) 36% 64%,var(--shirt) 64%)}
 .hms .half{background:linear-gradient(90deg,var(--shirt) 50%,var(--accent) 50%)}
 .hms .dots.pat{background:radial-gradient(circle,var(--accent) 34%,transparent 38%) 0 0/10px 10px var(--shirt)}
+.hms .checks{background:repeating-conic-gradient(var(--accent) 0 25%,var(--shirt) 0 50%) 0 0/12px 12px}
 .hms .stars.pat{display:inline-flex;align-items:center;justify-content:center;color:var(--accent);font:900 11px/9px sans-serif}
 .hms .stars.pat::before{content:"★★\\A★★";white-space:pre}
 .hms .zigzag{background:linear-gradient(135deg,var(--accent) 25%,transparent 25%) 0 0/10px 10px,linear-gradient(225deg,var(--accent) 25%,transparent 25%) 0 0/10px 10px var(--shirt)}

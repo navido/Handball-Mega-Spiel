@@ -4,7 +4,7 @@ export const GOAL = { halfWidth: 1.5, height: 2, depth: 1 };
 export const AREA = { radius: 6, freeThrow: 9, seven: 7, keeperLine: 4 };
 export const BALL_RADIUS = 0.1;
 export const STEP = 1 / 60;
-export const HALF_SECONDS = 60; // length of a half
+export const HALF_SECONDS = 90; // length of a half
 export const HOME = 0; // the child's team, always attacks towards +x
 export const AWAY = 1; // the computer's team, always attacks towards -x
 // 7:6 or 6:7: the scorer does the six seven gesture into the camera.
