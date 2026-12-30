@@ -454,6 +454,7 @@ window.__game = {
   get country() { return country; },
   get progress() { return progress; },
   get school() { return school; },
+  get ready() { return ui.ready; },
   get duel() { return { role: duel.role, code: duel.code, running: dueling, hall }; },
   view,
   command: cmd => match.command(cmd),

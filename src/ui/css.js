@@ -18,7 +18,6 @@ display:inline-flex;align-items:center;justify-content:center;gap:.45em;border-r
 .hms .round{border-radius:50%;padding:0;width:max(48px,2.9em);height:max(48px,2.9em)}
 .hms .ink{text-shadow:0 0 .12em var(--navy),.05em .05em 0 var(--navy),-.05em .05em 0 var(--navy),.05em -.05em 0 var(--navy),-.05em -.05em 0 var(--navy),0 .07em 0 var(--navy),0 .13em 0 var(--navy),0 -.06em 0 var(--navy),.07em 0 0 var(--navy),-.07em 0 0 var(--navy)}
 .hms-screen{position:absolute;inset:0}
-.hms.guard .hms-screen button{pointer-events:none}
 
 /* menu: everything in the left part, the hall stays visible on the right */
 .hms-menu{padding:calc(12px + var(--st)) var(--sr) calc(14px + var(--sb)) calc(var(--sl) + .6em);display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;

@@ -128,6 +128,11 @@ Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands
 - A defender in the way slows the ball carrier. With a free way AWAY waits `clearWait` seconds (tuning.js) before the shot, so the child can react.
 - AWAY defends with `moveDefence()` in `src/sim/ai.js`.
 
+### Attack of AWAY: `thinkAway()` in `src/sim/ai.js`
+
+- Fast break (`isBreak`): AWAY comes near the goal while at most two defenders are back. Then it runs straight on and shoots. One pass is allowed, only past a defender to somebody who is free.
+- With a free way at the goal area AWAY never passes. If a defender stands beside the shooter, the shot comes a little later, so the child can still tackle.
+
 ### Drills: `src/sim/drills.js`
 
 `DRILLS` says for every lesson who plays, where they stand, which commands count and how often the child has to do it.
@@ -377,6 +382,8 @@ What a gesture means depends on the state:
     ui.hint(kind, ok)         // input reports a gesture, so the finger hints know what the child has learned
     ui.setLanguage('de'|'en')
     ui.link.link(step) / ui.link.warn(key) / ui.link.copied() / ui.link.lobby({ hall, host, choice }) // two phones (link.js). onLink and on.<action>() report the buttons
+
+After a new screen no tap counts for a moment (0.15 or 0.5 seconds), so that a child who still swipes presses nothing by accident. The time of the tap decides, not a timer: on a slow device a timer comes late. `ui.ready` says whether taps count.
 
 The training is `src/ui/school.js`. The team editor is `src/ui/team.js`. It covers the left 60 % of the screen; the preview is the view on the right.
 

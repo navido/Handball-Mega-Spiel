@@ -238,6 +238,16 @@ function passTo(m, from, p) {
 
 const forward = (from) => (p) => clamp((dirOf(from.team) * (p.x - from.x)) / 40, -0.2, 0.4);
 
+// A fast break: the ball comes near the goal while at most two of the four defenders are back. It is decided once per attack
+// and lasts a few seconds, then the others are back and the normal play goes on.
+const BREAK = { near: 13, lasts: 4, shot: 8.5 };
+function isBreak(m, p, gd) {
+  const a = m.attack, gx = dirOf(p.team) * COURT.halfLength;
+  if (m.drill || gd > BREAK.near) return false;
+  a.breakAt ??= fieldPlayers(m, 1 - p.team).filter((d) => goalDist(d.x, d.z, gx) < gd - 0.3).length <= 2 ? a.t : -Infinity;
+  return a.t - a.breakAt < BREAK.lasts;
+}
+
 // AWAY attack: about 5 to 13 s including the way forward, then a shot from a good position.
 export function thinkAway(m, dt) {
   const s = m.state, a = m.attack, { rng } = m;
@@ -253,9 +263,20 @@ export function thinkAway(m, dt) {
   if (a.thinkIn > 0) return;
   a.thinkIn = 0.12;
   const c = shotChance(m, p);
+  const free = c.gd < 7.3 && c.block < 0.15 && isClear(m, p);
   const shoot = () => !m.drill?.def.noShots && startShot(m, p, shotSide(m, c.side) * rng.range(0.5, 1), rng.next());
   // Fast break or a gap. The child gets a moment to close it.
-  if (m.holdT > m.diff.clearWait && c.gd < 7.3 && c.block < 0.15 && isClear(m, p) && !nearestWithin(m, p, 1.2)) return shoot();
+  if (m.holdT > m.diff.clearWait && free && !nearestWithin(m, p, 1.2)) return shoot();
+  if (isBreak(m, p, c.gd)) {
+    // Straight to the goal and shoot. Only one pass is allowed, past a defender to somebody who is free.
+    const covered = c.block > 0.3;
+    if (covered && !a.breakPass && m.holdT > 0.4) {
+      const o = bestPass(m, p, (q) => shotChance(m, q).value);
+      if (o && o.open > 0.5 && shotChance(m, o.p).value > c.value + 0.2) { a.breakPass = true; return passTo(m, p, o.p); }
+    }
+    if (m.holdT > m.diff.clearWait && c.gd < (covered ? BREAK.shot : 7.3)) return shoot();
+    if (a.t - a.breakAt < BREAK.lasts - 1 || !covered) return;
+  }
   const late = a.t - a.until * patienceOf(m);
   if (late > 0) {
     const star = m.body[p.id].slot === a.star;
@@ -264,6 +285,8 @@ export function thinkAway(m, dt) {
   }
   if (a.next > 0) return;
   if (c.gd > 13 && !nearestWithin(m, p, 2)) return; // still running forward
+  // A defender at the side gave the child time. But nobody passes the ball away with a free way to the goal.
+  if (free && !m.drill) return shoot();
   // Shortly before the end the ball goes to the chosen finisher.
   const wants = (o) => (late > -1.5 && m.body[o.id].slot === a.star ? 0.7 : 0) + (late > 0 ? shotChance(m, o).value * 0.6 : 0);
   const o = bestPass(m, p, wants);
@@ -305,7 +328,7 @@ export function awayTackles(m, dt) {
   if (m.drill || s.ball.owner === null || m.windup || m.freeThrow > 0 || m.safeT > 0) return;
   const p = s.players[s.ball.owner];
   if (p.team !== HOME || p.role === 'GK') return;
-  const d = nearest(fieldPlayers(m, AWAY), p);
+  const d = nearest(canCatch(m, AWAY), p); // not somebody who has just landed in the goal area
   if (!d || dist(d, p) > 1.6 || m.body[d.id].cool > 0) return;
   if (!m.rng.chance(m.diff.tackleRate * dt * 2)) return;
   setAnim(d, 'tackle');

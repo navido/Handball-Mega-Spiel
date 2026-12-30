@@ -96,6 +96,13 @@ test('same seed and commands give the same match, another seed does not', () => 
   assert.notEqual(run(5), run(6));
 });
 
+test('nobody takes the ball while still landing in the goal area', () => {
+  for (const [seed, difficulty] of [[35, 'hard'], [99, 'easy']]) playMatch({ seed, difficulty, skill: ['idle', 'average', 'runner', 'good'][Math.floor(seed / 3) % 4], onStep: ({ state: s }) => {
+    const p = s.players[s.ball.owner];
+    if (p && p.role !== 'GK' && s.phase === 'play' && p.y === 0) assert.ok(Math.min(goalDist(p.x, p.z, 1), goalDist(p.x, p.z, -1)) >= 6, `player ${p.id}`);
+  } });
+});
+
 test('many full matches: valid numbers, court limits, 6 m area, no overlaps', () => {
   let slowest = 0;
   for (let seed = 1; seed <= 36; seed++) {
@@ -271,7 +278,7 @@ test('save: right direction saves, wrong is a goal, no command saves sometimes',
   for (const difficulty of LEVELS) {
     const right = awayShots(difficulty, (k) => ({ type: 'save', z: Math.sign(k.z), h: k.y / 2 }));
     const wrong = awayShots(difficulty, (k) => ({ type: 'save', z: -Math.sign(k.z), h: k.y / 2 }), 40);
-    const none = awayShots(difficulty, () => null);
+    const none = awayShots(difficulty, () => null, 500); // a rare event needs many shots
     console.log(`# ${difficulty}: saved with right swipe ${(right.saved * 100).toFixed(0)} %, none ${(none.saved * 100).toFixed(0)} %, wrong ${(wrong.saved * 100).toFixed(0)} %, time to react ${none.real.toFixed(2)} s`);
     assert.ok(right.saved > (difficulty === 'easy' ? 0.88 : 0.7));
     assert.equal(wrong.saved, 0);
@@ -647,4 +654,29 @@ test('strange commands do no harm', () => {
     m.step(STEP);
     assert.ok(Number.isFinite(m.state.ball.x + m.state.ball.y + m.state.ball.z));
   }
+});
+
+// The opponent once passed sideways again and again on the way to an empty goal.
+test('a fast break of AWAY ends with a shot, and nobody passes with a free way to the goal', () => {
+  const depth = (p) => goalDist(p.x, p.z, -1);
+  let breaks = 0, slow = 0, shots = 0, wasted = 0;
+  for (const difficulty of ['easy', 'hard']) for (let seed = 1; seed <= 40; seed++) {
+    let near = false, passes = null, free = false;
+    playMatch({ seed, difficulty, level: 0.5, onStep(m, ev) {
+      const s = m.state, p = s.players[s.ball.owner], live = s.phase === 'play' && s.possession === 1;
+      const by = (type) => ev.some((e) => e.type === type && e.team === 1), defenders = s.players.filter((d) => d.team === 0 && d.role !== 'GK' && !d.bench && !(d.out > 0));
+      if (by('pass')) { if (passes !== null) passes++; if (free) wasted++; }
+      if (by('shot')) { shots++; if (passes !== null) { breaks++; if (passes > 1) slow++; } passes = null; }
+      if (!live) { near = false; passes = null; }
+      free = false;
+      if (!live || !p || p.team !== 1 || p.role === 'GK') return;
+      if (!near && depth(p) <= 12) { near = true; if (defenders.filter((d) => depth(d) < depth(p) - 0.3).length <= 2) passes = 0; }
+      const dx = -20 - p.x, dz = -p.z, l = dx * dx + dz * dz;
+      free = depth(p) < 7.2 && defenders.every((d) => { const u = ((d.x - p.x) * dx + (d.z - p.z) * dz) / l; return u < 0.02 || Math.hypot(p.x + dx * u - d.x, p.z + dz * u - d.z) > 1.8; });
+    } });
+  }
+  console.log(`# fast breaks ${breaks}, with two passes or more ${slow}, passes with a free way ${wasted}, shots ${shots}`);
+  assert.ok(breaks > 80);
+  assert.ok(slow <= breaks * 0.06, `${slow} of ${breaks}`);
+  assert.ok(wasted <= 4, `${wasted} passes with a free way`);
 });

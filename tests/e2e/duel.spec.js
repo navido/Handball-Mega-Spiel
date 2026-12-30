@@ -1,4 +1,5 @@
 import { expect, test as base } from '@playwright/test';
+import { waitBeforeTaps } from './taps.js';
 
 // Two pages, both fail on an uncaught error or a request to another host.
 const test = base.extend({
@@ -8,6 +9,7 @@ const test = base.extend({
       const page = await (await browser.newContext(contextOptions)).newPage();
       page.on('pageerror', (e) => problems.push(`${n}: ${e.stack || e.message}`));
       page.on('request', (r) => { if (!/^(http:\/\/localhost:\d+|data:|blob:)/.test(r.url())) problems.push('request: ' + r.url()); });
+      waitBeforeTaps(page);
       list.push(page);
     }
     await use(list);
@@ -66,7 +68,6 @@ test('two phones connect, choose a hall, play both halves, play again and part',
   await expect(guest.locator('[data-screen=pause]')).toBeHidden();
 
   await both(phones, (p) => expect(p.locator('[data-screen=halftime]')).toBeVisible({ timeout: 60_000 }));
-  await guest.waitForTimeout(600); // the card is guarded for a moment
   await act(guest, 'halftime', 'halftime').tap();
   await both(phones, (p) => expect.poll(() => p.evaluate(() => `${__game.mode} ${__game.state.half}`)).toBe('match 2'));
   await both(phones, (p) => expect(p.locator('[data-screen=end]')).toBeVisible({ timeout: 60_000 }));
@@ -75,11 +76,9 @@ test('two phones connect, choose a hall, play both halves, play again and part',
   expect(await host.evaluate(() => __game.progress.stars)).toEqual({ germany: 1 }); // a duel counts for nothing
   await expect(act(guest, 'end', 'lobby')).toBeHidden();
 
-  await guest.waitForTimeout(600);
   await act(guest, 'end', 'restart').tap();
   await both(phones, (p) => expect.poll(() => p.evaluate(() => `${__game.mode} ${__game.state.half}`)).toBe('match 1'));
   await act(host, 'match', 'pause').tap();
-  await host.waitForTimeout(600);
   await act(host, 'pause', 'quit').tap();
   await expect(guest.locator('.hms-link .warn')).toHaveText('Die Verbindung ist weg.');
   expect(await host.evaluate(() => [__game.mode, __game.teams[1].id === 'rival', __game.duel.role])).toEqual(['menu', false, null]);

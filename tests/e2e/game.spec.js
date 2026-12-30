@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { test as base, expect } from '@playwright/test';
+import { waitBeforeTaps } from './taps.js';
 
 // Every test fails on an uncaught error or a request to another host.
 const test = base.extend({
   page: async ({ page }, use) => {
+    waitBeforeTaps(page);
     const problems = [];
     page.on('pageerror', e => problems.push(e.stack || e.message));
     page.on('console', m => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
@@ -53,6 +55,21 @@ test('the menu shows the game and starts a match', async ({ page }) => {
   expect(await page.evaluate(() => __game.mode)).toBe('menu');
   await start(page);
   expect(await page.evaluate(() => __game.state.players.length)).toBe(14);
+});
+
+test('a tap right after a new screen is ignored, a later one counts even if the device is slow', async ({ page }) => {
+  // The device is busy, so no timer runs between the new screen and the tap.
+  const tapAfter = (ms) => page.evaluate((wait) => {
+    document.querySelector('[data-screen=menu] [data-act=world]').click();
+    const from = performance.now();
+    while (performance.now() - from < wait);
+    document.querySelector('[data-screen=world] [data-act=play]').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    return __game.mode;
+  }, ms);
+  await open(page);
+  expect(await tapAfter(20)).toBe('world');
+  await page.evaluate(() => document.querySelector('[data-screen=world] [data-act=quit]').click());
+  expect(await tapAfter(400)).toBe('match');
 });
 
 test('the menu shows the version from package.json', async ({ page }) => {
@@ -387,6 +404,7 @@ test('the 3D map: every marker can be tapped, and the hall looks the same afterw
   await page.evaluate(() => { __game.view.setMode('menu'); document.querySelector('[data-screen=menu] [data-act=world]').click(); for (let i = 0; i < 40; i++) __game.view.render(__game.state, 0.1); __game.run(0); });
   const spots = await page.evaluate(() => __game.view.mapSpots());
   expect(spots.length).toBe(ALL.length);
+  await page.waitForTimeout(200); // taps right after a new screen are ignored
   for (const { id, x, y } of spots) {
     expect(x, id).toBeGreaterThan(24); expect(y, id).toBeGreaterThan(24); expect(y, id).toBeLessThan(375 - 24); expect(x, id).toBeLessThan(667 - 247 - 10);
     for (const o of spots) if (o.id !== id) expect(Math.hypot(o.x - x, o.y - y), `${id} and ${o.id}`).toBeGreaterThan(43);
