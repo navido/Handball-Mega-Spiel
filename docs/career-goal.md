@@ -89,7 +89,7 @@ Measured on many simulated seasons with fixed seeds. The numbers are proposals.
 
 ## Stages
 
-Each stage can be played and tested.
+Each stage can be played and tested. `career-plan.md` says which agent builds what.
 
 1. **League:** list of teams, simulation, tables, promotion and relegation, all season lengths, 3 saves. Played in halls that exist today.
 2. **Top scorers, form and development** of the teams over many seasons.
