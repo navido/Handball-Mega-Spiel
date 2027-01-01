@@ -1,7 +1,7 @@
 // The match. See docs/architecture.md for the contract. No DOM, no Math.random.
 //
-//   rng.js       seeded random numbers        lanes.js   pass and shot lanes
-//   tuning.js    all balance numbers          ball.js    passes, shots, loose balls
+//   tuning.js    all balance numbers          lanes.js   pass and shot lanes
+//   ../shared/rng.js  seeded random numbers   ball.js    passes, shots, loose balls
 //   geometry.js  distances, 6 m area          ai.js      positions and decisions
 //   movement.js  running, jumping, facing     rules.js   phases, fouls, seven metres
 //   defence.js   defence of a child           legend.js   the opponent that learns
@@ -10,7 +10,7 @@
 // `m` is the match with everything that is not public; `m.state` is public.
 import { AWAY, COURT, HALF_SECONDS, HOME, ROLES } from '../shared/constants.js';
 import { clamp, dirOf, dist, goalDist } from './geometry.js';
-import { createRng } from './rng.js';
+import { createRng } from '../shared/rng.js';
 import { AIM_SLOWMO, DUEL, FIRE, TIME, tune } from './tuning.js';
 import { fieldPlayers, goTo, movePlayers, nearest } from './movement.js';
 import { aimPoint, canCatch, commandSave, goalChance, moveBall, moveWindup, startShot, throwPass } from './ball.js';

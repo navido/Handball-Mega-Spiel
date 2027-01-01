@@ -1,8 +1,14 @@
 // Dev page for UI, input and audio with fake states and a flat fake hall.
 //   npx esbuild dev/ui/main.js --bundle --outfile=<scratch>/main.js && cp dev/ui/index.html <scratch>/
-// In the console: dev.scene('attack'), dev.ui.event({ type: 'goal', team: 0, player: 2 }), dev.log
+// The league career: open index.html?career=start | pick | table | season. All buttons work, "kick-off" plays a match with a random result.
+//   More for 'table' and 'season': &team=own | <club id>  &teams=10 | 18  &legs=1 | 2  &days=<played matchdays>  &season=<number>  &seed=<number>  &lang=de | en
+//   &moved=1 opens the table like right after a match. &legend=1 opens the mode "legend" (all screens).
+// In the console: dev.careers, dev.scene('attack'), dev.ui.event({ type: 'goal', team: 0, player: 2 }), dev.log
 import { TEAMS } from '../../src/shared/teams.js';
-import { cleanTeam, dressTeams } from '../../src/shared/team.js';
+import { cleanTeam, dressTeams, readyTeam } from '../../src/shared/team.js';
+import { cleanCareers, createCareer, isOver, matchdays, nextSeason, putCareer, recordMatchday, setDifficulty } from '../../src/shared/league.js';
+import { createRng } from '../../src/shared/rng.js';
+import { COUNTRIES } from '../../src/shared/world.js';
 import { ROLES } from '../../src/shared/constants.js';
 import { createUI } from '../../src/ui/index.js';
 import { createInput } from '../../src/input/index.js';
@@ -77,8 +83,38 @@ function draw() {
 }
 
 const audio = createAudio();
+// League career with example data: one running career in the first slot, a finished season in the second one.
+const query = new URLSearchParams(location.search), own = readyTeam(cleanTeam(null));
+const dice = createRng(Number(query.get('seed')) || 1), score = () => [dice, dice].map((d) => 5 + Math.floor(d.next() * 9));
+const playTo = (career, days) => { while (career.season.results.length < Math.min(days, matchdays(career))) career = recordMatchday(career, score()); return career; };
+function example(days, team = query.get('team') || 'own') {
+  let career = createCareer({ team, teams: Number(query.get('teams')) || 10, legs: Number(query.get('legs')) || 1, difficulty: 'easy', seed: Number(query.get('seed')) || 1 });
+  for (let n = 1; n < Number(query.get('season')); n++) career = nextSeason(playTo(career, Infinity));
+  return playTo(career, days);
+}
+let careers = cleanCareers({ slots: [example(query.has('days') ? Number(query.get('days')) : 4), example(Infinity, 'kassel'), null] }), slot = 0;
+const openCareer = (moved = false) => ui.career.showTable({ career: careers.slots[slot], own, moved });
+const openSaves = () => ui.career.showStart({ slots: careers.slots, own });
+const change = (fn) => { careers = putCareer(careers, slot, fn(careers.slots[slot])); };
+const careerOptions = {
+  onCareer: () => { log.push(['career']); openSaves(); },
+  onCareerOpen: (i) => { log.push(['careerOpen', i]); slot = i; openCareer(); },
+  onCareerNew: (i) => { log.push(['careerNew', i]); ui.career.showPick({ slot: i, own, difficulty: 'easy' }); },
+  onCareerDelete: (i) => { log.push(['careerDelete', i]); careers = putCareer(careers, i, null); openSaves(); },
+  onCareerCreate: (i, choice) => { log.push(['careerCreate', i, choice]); slot = i; change(() => createCareer({ ...choice, seed: 1 + dice.next() * 1e9 })); openCareer(); },
+  onCareerPlay: () => { log.push(['careerPlay']); change((c) => recordMatchday(c, score())); openCareer(true); },
+  onCareerDifficulty: (d) => { log.push(['careerDifficulty', d]); change((c) => setDifficulty(c, d)); },
+  onCareerEnd: () => { log.push(['careerEnd']); ui.career.showSeason({ career: careers.slots[slot], own }); },
+  onCareerNext: (choice) => { log.push(['careerNext', choice]); change((c) => nextSeason(c, choice)); openCareer(); },
+};
+const SCREENS = {
+  start: openSaves,
+  pick: () => ui.career.showPick({ slot: 2, own, difficulty: 'easy' }),
+  table: () => openCareer(query.has('moved')),
+  season: () => { change((c) => (isOver(c) ? c : playTo(c, Infinity))); ui.career.showSeason({ career: careers.slots[slot], own }); },
+};
 const ui = createUI(document.getElementById('ui'), {
-  teams, team: cleanTeam(null), project: view.project,
+  teams, team: cleanTeam(null), project: view.project, ...careerOptions,
   onWorld: () => { log.push(['world']); ui.showWorld('germany'); },
   onTeamOpen: () => { log.push(['teamOpen']); ui.showTeam(); },
   onTeam: (team) => { log.push(['team', team]); teams = dressTeams(team, TEAMS.germany); ui.setTeams(teams); },
@@ -99,8 +135,9 @@ const input = createInput(canvas, {
   onHint: (kind, ok) => { log.push(['hint', kind, ok]); ui.hint(kind, ok); },
 });
 const dev = window.dev = {
-  ui, input, audio, view, log, accept: true, get state() { return state; },
+  ui, input, audio, view, log, accept: true, get state() { return state; }, get careers() { return careers; },
   scene(kind) { state = makeState(kind); ui.showMatch(); return state; },
 };
-ui.showMenu();
+if (query.has('legend')) ui.setProgress({ stars: Object.fromEntries(COUNTRIES.map((c) => [c.id, 1])), losses: {} });
+(SCREENS[query.get('career')] || ui.showMenu)();
 (function loop() { draw(); ui.update(state); audio.update(state); requestAnimationFrame(loop); }());

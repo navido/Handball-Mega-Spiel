@@ -1,12 +1,13 @@
 // Owns the loop and connects sim, view, ui, input and audio. See docs/architecture.md.
 import { AWAY, HALF_SECONDS, HOME, STEP } from './shared/constants.js';
-import { cleanTeam, dressTeams, rivalTeam } from './shared/team.js';
+import { cleanTeam, dressTeams, readyTeam, rivalTeam } from './shared/team.js';
 import { COUNTRIES, cleanProgress, countryOf, isOpen, needsHelp, nextCountry, playable, recordResult, worldCup } from './shared/world.js';
 import { LESSONS, PRACTICE, PRACTICE_HALF, cleanSchool, createTasks, drillStars, lessonOf, recordLesson } from './shared/school.js';
 import { detectLanguage, setLanguage } from './shared/i18n.js';
 import { createPlayer, createRecorder } from './shared/replay.js';
 import { createToss, nextScene } from './shared/toss.js';
 import { TEAMS } from './shared/teams.js';
+import { CAREER_KEY, cleanCareers } from './shared/league.js';
 import { AGAIN, CUP } from './shared/ceremony.js';
 import { createMatch } from './sim/index.js';
 import { createView } from './view/index.js';
@@ -46,6 +47,9 @@ function loadSchool() {
 function saveSchool() {
   try { localStorage.setItem(SCHOOL_KEY, JSON.stringify(school)); } catch { /* private mode: play without saving */ }
 }
+function loadCareers() {
+  try { return cleanCareers(JSON.parse(localStorage.getItem(CAREER_KEY))); } catch { return cleanCareers(null); }
+}
 function saveTeam() {
   try { localStorage.setItem(TEAM_KEY, JSON.stringify(myTeam)); } catch { /* private mode: play without saving */ }
 }
@@ -53,6 +57,7 @@ function saveTeam() {
 let myTeam = loadTeam();
 let progress = loadProgress();
 let school = loadSchool();
+let careers = loadCareers(); // the league career
 let country = nextCountry(progress); // where the next or current match takes place
 let rival = null; // team of the child on the other phone
 let teams = dressTeams(myTeam, countryOf(country).team);
@@ -63,7 +68,7 @@ const audio = createAudio();
 audio.setOn(settings.sound);
 const view = createView(canvas, { teams, hall: country });
 
-let mode = 'menu'; // 'menu' | 'welcome' | 'world' | 'school' | 'team' | 'link' | 'lobby' | 'intro' | 'toss' | 'match' | 'replay' | 'pause' | 'halftime' | 'end' | 'final' | 'rank'
+let mode = 'menu'; // 'menu' | 'welcome' | 'world' | 'school' | 'team' | 'link' | 'lobby' | 'career' | 'intro' | 'toss' | 'match' | 'replay' | 'pause' | 'halftime' | 'end' | 'final' | 'rank'
 let match = null;
 let lesson = null; // id of the running lesson of the training, null = a normal match
 let tasks = null; // of the practice match
@@ -358,6 +363,13 @@ const ui = createUI(document.getElementById('ui'), {
     lesson = null;
     match = newMatch();
     view.setMode('menu'); ui.showSchool(); setMode('school');
+  },
+  // The league career. Only the way in and back: the other options (onCareerOpen and so on) follow, see docs/architecture.md.
+  onCareer() {
+    audio.unlock();
+    lesson = null;
+    match = newMatch();
+    view.setMode('menu'); ui.career.showStart({ slots: careers.slots, own: readyTeam(myTeam) }); setMode('career');
   },
   onLesson(id) { lesson = lessonOf(id)?.id ?? LESSONS[0].id; start(); },
   onTeamOpen() { audio.unlock(); view.setMode('team'); ui.showTeam(); setMode('team'); },

@@ -1,4 +1,7 @@
 // Styles as a string; createUI puts them into the page. Navy = panels, yellow = "go on here".
+// The styles of the league career are beside its screens in career/.
+import { careerCss } from './career/index.js';
+
 export const CSS = `
 .hms{--navy:#101a42;--panel:rgba(16,26,66,.88);--sun:#ffd23f;--sunDeep:#d99a00;--sky:#8fd0ff;
 --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);
@@ -373,11 +376,12 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms-hallrow small{display:block;font-size:.8em;opacity:.85}.hms-hallrow [data-act=hallBefore] svg{transform:scaleX(-1)}
 .hms-pair{display:flex;align-items:center;gap:.4em;font-weight:800;font-size:1.05em}.hms-pair i{font-style:normal;margin:0 .15em}
 .hms-pair .cr{width:2.6em;height:2.6em}
-/* four buttons: they stay in one line down to the smallest phone */
+/* two rows of buttons: what to play, and the rest. Each stays in one line down to the smallest phone */
+.hms-modes{display:flex;flex-direction:column;align-items:flex-start;gap:.55em}
 .hms-menu .hms-row{gap:min(.8em,1.4vw)}
 @media (max-width:860px){.hms-menu .go{font-size:1.75em}.hms .hms-mine{font-size:1.06em;white-space:nowrap}}
 @media (max-width:720px){.hms-menu .go{font-size:1.5em}.hms .hms-mine{font-size:.98em}.hms-version{bottom:auto;top:calc(76px + var(--st))}}
-
+${careerCss}
 /* portrait phones */
 .hms-rotate{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:1.4em;background:var(--navy);pointer-events:auto;text-align:center;font-size:1.5em;font-weight:900;padding:1em;z-index:5}
 .hms-rotate svg{width:5em;height:5em;color:var(--sun);animation:hms-turn 2.4s infinite}

@@ -1,4 +1,11 @@
 // All texts of the game. Both languages must have the same keys (tests/unit/i18n.test.js).
+// The texts of the league career are in texts/, one file for each part. Their keys start with 'career.'.
+import common from './texts/career-common.js';
+import start from './texts/career-start.js';
+import pick from './texts/career-pick.js';
+import table from './texts/career-table.js';
+import season from './texts/career-season.js';
+
 export const TEXTS = {
   de: {
     'title.a': 'Handball', 'title.b': 'Mega Spiel',
@@ -162,6 +169,7 @@ export const TEXTS = {
     'lobby.after': 'Next hall', 'lobby.wait': 'The other phone starts the match.', 'lobby.change': 'Other hall',
   },
 };
+for (const part of [common, start, pick, table, season]) for (const lang of Object.keys(TEXTS)) Object.assign(TEXTS[lang], part[lang]);
 
 // German is the default. Only an English device starts in English.
 export function detectLanguage(tag = globalThis.navigator?.language) {

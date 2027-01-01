@@ -14,6 +14,7 @@ import { createRank, rankHtml } from './rank.js';
 import { starRow, starText } from './stars.js';
 import { createSchool, schoolHtml } from './school.js';
 import { createLinkUi, linkHtml } from './link.js';
+import { careerHtml, createCareerUi } from './career/index.js';
 import { createTeamEditor, teamHtml } from './team.js';
 import { introStage } from '../shared/intro.js';
 import { VERSION } from '../shared/version.js';
@@ -22,7 +23,7 @@ import { crestSvg } from '../shared/crest.js';
 import { inkOn } from '../shared/color.js';
 
 export function createUI(root, options) {
-  const { onTeamOpen, onTeam, onTeamFocus, onTeamDone, onStart, onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings, onWorld, onSkip, onTossPick, onTossDone, onReplay, onReplayDone, onRank, onFinal, onChoose, onSchool, onLesson, onLink, on = {}, project } = options;
+  const { onTeamOpen, onTeam, onTeamFocus, onTeamDone, onStart, onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings, onWorld, onSkip, onTossPick, onTossDone, onReplay, onReplayDone, onRank, onFinal, onChoose, onSchool, onLesson, onLink, onCareer, on = {}, project } = options;
   let teams = options.teams, progress = options.progress || cleanProgress(null);
   const doc = root.ownerDocument, win = doc.defaultView;
   const settings = { sound: true, difficulty: 'easy', language: getLanguage(), ...options.settings };
@@ -69,7 +70,8 @@ export function createUI(root, options) {
 <div class="hms-screen hms-menu" data-screen="menu" hidden>
   <h1 class="hms-title ink"><span data-t="title.a"></span><span data-t="title.b"></span></h1>
   <div class="hms-versus ink">${crest(0)}<span data-name="0"></span><i>–</i>${crest(1)}<span data-name="1"></span></div>
-  <div class="hms-row">${btn('world', 'go', 'play', 'menu.play')}<button type="button" class="hms-mine" data-act="team">${crest(0)}<span data-t="menu.team"></span></button>${btn('school', 'hms-mine', 'school', 'menu.school')}${btn('link', 'hms-mine', 'duel', 'menu.duel')}</div>
+  <div class="hms-modes"><div class="hms-row">${btn('world', 'go', 'play', 'menu.play')}${btn('career', 'hms-mine', 'table', 'career.menu')}</div>
+  <div class="hms-row"><button type="button" class="hms-mine" data-act="team">${crest(0)}<span data-t="menu.team"></span></button>${btn('school', 'hms-mine', 'school', 'menu.school')}${btn('link', 'hms-mine', 'duel', 'menu.duel')}</div></div>
   <small class="hms-version ink">v${VERSION}</small>
   <div class="hms-corner"><button type="button" class="round" data-act="sound"></button>
     <div class="hms-seg" role="radiogroup" data-l="language.label">${['de', 'en'].map((l) =>
@@ -80,6 +82,7 @@ ${rankHtml}
 ${schoolHtml(result)}
 ${teamHtml}
 ${linkHtml(btn, crest)}
+${careerHtml}
 <div class="hms-screen hms-intro" data-screen="intro" hidden>
   <div class="hms-wipe"><i data-kit="0"></i><i data-kit="1"></i></div>
   <div class="hms-live-tv ink" aria-hidden="true"><i></i>LIVE</div>
@@ -121,6 +124,7 @@ ${tossHtml(crest)}
   const world = createWorld(screens.world, (id) => onChoose?.(id)), rank = createRank(screens.final, screens.rank);
   const school = createSchool(ui, { task: $('.hms-task'), tasks: $('.hms-hud .hms-tasks') });
   const link = createLinkUi(screens, show, (text) => on.take?.(text));
+  const career = createCareerUi(screens, show, (name, ...values) => options[name]?.(...values));
   const hints = createHints($('.hms-hint'), { project, win });
   let screen = null, shown = {}, lastState = null, message = null, messageTimer = 0, shownAt = -Infinity, guard = 0; // guard: ms after shownAt in which no tap counts
 
@@ -146,7 +150,7 @@ ${tossHtml(crest)}
     for (const n of ui.querySelectorAll('[data-t]')) n.textContent = t(n.dataset.t);
     for (const n of ui.querySelectorAll('[data-l]')) n.setAttribute('aria-label', t(n.dataset.l));
     applySettings();
-    editor.render(); link.render(); world.render(); rank.render(); school.render();
+    editor.render(); link.render(); world.render(); rank.render(); school.render(); career.render();
     shown = {};
     message = null; hud.msg.hidden = true;
     hints.refresh();
@@ -180,7 +184,7 @@ ${tossHtml(crest)}
     if (name !== 'match') { hints.hide(); clearMessage(); hud.glow.classList.remove('on'); hud.turn.hidden = true; shown.turn = undefined; }
     // A child who still swipes when a card appears must not press a button by accident.
     shownAt = performance.now();
-    guard = name === 'match' ? 0 : name === 'menu' || name === 'team' || name === 'world' || name === 'rank' || name === 'school' || name === 'link' ? 150 : 500;
+    guard = name === 'match' ? 0 : name === 'menu' || name === 'team' || name === 'world' || name === 'rank' || name === 'school' || name === 'link' || name.startsWith('career') ? 150 : 500;
     if (name !== 'match') [...screens[name].querySelectorAll('.go,.hms-skip')].find((b) => !b.hidden && !b.disabled)?.focus({ preventScroll: true });
     else if (ui.contains(doc.activeElement)) doc.activeElement.blur();
   }
@@ -267,6 +271,7 @@ ${tossHtml(crest)}
   const actions = {
     world: () => onWorld?.(),
     link: () => onLink?.(),
+    career: () => onCareer?.(),
     ...Object.fromEntries(['host', 'join', 'answer', 'copy', 'lobby', 'kick', 'hallBefore', 'hallAfter'].map((k) => [k, () => on[k]?.()])),
     rank: () => onRank?.(),
     final: () => onFinal?.(),
@@ -348,6 +353,7 @@ ${tossHtml(crest)}
     // duel: two phones. Nobody restarts a match that the other child is winning
     showPause(duel = false) { screens.pause.querySelector('[data-act=restart]').hidden = duel; show('pause'); },
     link, // the screens that connect two phones, see link.js
+    career, // the screens of the league career, see career/index.js
     // The button for the last goal. now: also on the court, right after the goal. The pause card has it as long as there is a goal.
     offerReplay(any, now) {
       changed('watch', now, () => { screens.match.querySelector('[data-act=replay]').hidden = !now; });
