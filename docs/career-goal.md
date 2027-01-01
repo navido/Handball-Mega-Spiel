@@ -24,8 +24,8 @@ Status: draft. Nothing is built yet. Everything under "Decisions" was agreed in 
 | Eurotops | Places 1 and 2 of league 1 play in it in the next season. Its matches lie between the matchdays of the league |
 | Format of the Eurotops | 16 teams, 4 groups of 4. 3 group matches, then quarter-final, semi-final and final with one match each. At most 6 matches |
 | Simulation | Results follow from strength, home advantage and form. Every goal has a scorer, and each league has a list of top scorers. Teams get a little stronger or weaker after each season |
-| Halls | German halls that grow with the league and the fans. Wins bring fans, defeats cost a few. More fans fill the stands. Nothing to buy or manage |
-| Cities | Each of the 54 cities has its own 3D landmark at the hall, for example the Hercules in Kassel |
+| Stadiums | 54 different stadiums, one for each team, each with its own building, roof and stands. They grow with the league and the fans. Wins bring fans, defeats cost a few. More fans fill the stands. Nothing to buy or manage |
+| Cities | Each stadium shows its city, with a 3D landmark beside it, for example the Hercules in Kassel |
 | Halls of the Eurotops | Some of the European halls of the world trip are used again |
 | Draw in a knockout match | A seven-metre shoot-out without extra time. This is the only new part in a match |
 | Model | The season 2026/27. The list of teams is in `career-teams.md` |
@@ -94,13 +94,13 @@ Each stage can be played and tested. `career-plan.md` says which agent builds wh
 1. **League:** list of teams, simulation, tables, promotion and relegation, all season lengths, 3 saves. Played in halls that exist today.
 2. **Top scorers, form and development** of the teams over many seasons.
 3. **Eurotops:** groups, knockout, shoot-out, ceremony, trophy cabinet.
-4. **German halls:** they grow with the league and the fans. One city with its landmark as a pattern.
-5. **All 54 landmarks,** league by league. Until then a city shows a hall without a landmark.
+4. **Base for the stadiums:** they grow with the league and the fans. One complete stadium with its landmark as a pattern.
+5. **All 54 stadiums,** league by league. Until then a team plays in a hall that exists today.
 
 ## Risks
 
-- **54 landmarks are the largest part of the work.** Some small towns have no landmark that children know. Stage 5 comes last, so that the mode works without it.
-- **Frame rate:** a frame in a match may use 110 draw calls and 250,000 triangles at most. Only the landmark of the current city may be loaded.
+- **54 stadiums are the largest part of the work.** The game has 12 today. Some small towns have no landmark that children know. Stage 5 comes last, so that the mode works without it.
+- **Frame rate:** a frame in a match may use 110 draw calls and 250,000 triangles at most. Only the stadium of the current match may be built.
 - **Rights:** similar names and colours can still bother a real club. The list of names needs a legal check before the App Store. "MT" is part of a real club name. Some modern buildings are protected as well.
 - **Reading:** a table with 18 rows is a lot for 7-year-olds on an iPhone. The own row and its neighbours must be easy to find. Tests with children are needed.
 - **Length:** 34 matches may be too many. The game should suggest a short season first.
