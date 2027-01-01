@@ -14,6 +14,7 @@ We are building a handball action game for children aged 7 to 10. They play with
 | Rules | Goal area, seven-metre throws and suspensions. The game handles the rest automatically |
 | Learning | Training with seven lessons and a practice match. Offered once to new players, always in the menu |
 | Story | World trip, wins open new countries and halls. The World Cup is the final prize |
+| League career | Planned: from the third German league to the first. See `career-goal.md` |
 | Teams | Own team with girls and boys |
 | Style | 3D like Kick Manager |
 | Technology | First a web app, later the same code in the App Store |
