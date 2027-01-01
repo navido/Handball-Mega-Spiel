@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { AREA, COURT, GOAL } from '../shared/constants.js';
 import { Builder, canvasTexture, linear, num } from './geo.js';
-import { FLOOR_LIGHT, flood, lampsOf } from './light.js';
+import { FLOOR_LIGHT, flood, lampsOf, stage } from './light.js';
 import { createWall } from './wall.js';
 import { inkOn } from '../shared/color.js';
 import { drawCrest } from '../shared/crest.js';
@@ -77,13 +77,13 @@ function buildFloor(scene, look, mirror, id, open) {
   });
   boards.wrapS = boards.wrapT = THREE.RepeatWrapping;
   // Drawn first and without depth: nothing is ever below the floor, and marks on it cannot flicker.
-  const l = FLOOR_LIGHT[id], own = { uTint: { value: linear(l.tint) }, uEdge: { value: linear(l.edge) }, uLamp: { value: linear(l.lamp) }, uStreak: { value: l.streak }, uLamps: { value: lampsOf(open).map((p) => new THREE.Vector3(...p)) }, ...flood };
+  const l = FLOOR_LIGHT[id], own = { uTint: { value: linear(l.tint) }, uEdge: { value: linear(l.edge) }, uLamp: { value: linear(l.lamp) }, uStreak: { value: l.streak }, uLamps: { value: lampsOf(open).map((p) => new THREE.Vector3(...p)) }, uEve: stage.uEve, ...flood };
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, map: boards, depthWrite: false, depthTest: false });
   // polished: the picture from below the floor, a little wavy, stronger at a flat angle
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, mirror, own);
     s.vertexShader = 'varying vec3 vEye; varying vec3 vWorld;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vEye = (vec4(-mvPosition.xyz, 0.) * viewMatrix).xyz; vWorld = transformed;');
-    s.fragmentShader = 'uniform sampler2D uMirror; uniform vec2 uScreen; uniform float uGloss, uStreak, uFlood; uniform vec3 uTint, uEdge, uLamp, uLamps[4]; varying vec3 vEye; varying vec3 vWorld;\n' + s.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `
+    s.fragmentShader = 'uniform sampler2D uMirror; uniform vec2 uScreen; uniform float uGloss, uStreak, uFlood, uEve; uniform vec3 uTint, uEdge, uLamp, uLamps[4]; varying vec3 vEye; varying vec3 vWorld;\n' + s.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `
       vec2 sc = gl_FragCoord.xy / uScreen; sc.y = 1. - sc.y; sc.x += sin(vWorld.z * 2.1) * .0012;
       vec3 m = vec3(0.); for (int i = -2; i <= 2; i++) m += pow(texture2D(uMirror, sc + vec2(.0014 * float(i), .0045 * float(i))).rgb, vec3(2.2)) * .2;
       float flat1 = pow(1. - clamp(normalize(vEye).y, 0., 1.), 2.);
@@ -94,7 +94,7 @@ function buildFloor(scene, look, mirror, id, open) {
       // long streaks of the lamps on the varnish, broken a little by the boards
       vec3 toEye = normalize(vEye); vec2 back = normalize(toEye.xz + 1e-5), across = vec2(-back.y, back.x); float shine = 0., grain = .8 + .4 * fract(sin(floor(vWorld.z * 2.667) * 12.9898 + floor(vWorld.x / 3.) * 78.233) * 43758.5453);
       for (int i = 0; i < 4; i++) { vec3 d = normalize(uLamps[i] - vWorld) - vec3(-toEye.x, toEye.y, -toEye.z); float a = dot(d.xz, across), b = dot(d.xz, back); shine += exp(-a * a * 420. * grain - b * b * 2.6); }
-      outgoingLight += uLamp * shine * uStreak * (.22 + .55 * flat1) * grain;
+      outgoingLight += uLamp * shine * uStreak * (1. - .9 * uEve) * (.22 + .55 * flat1) * grain;
       outgoingLight = mix(outgoingLight, m, uGloss * (.1 + .42 * flat1)) + m * m * uGloss * .12;
       outgoingLight *= mix(1., .78, smoothstep(0., 3.6, length(max(abs(vWorld.xz) - vec2(20., 10.), 0.)))); // the light gets weaker outside the lines
       gl_FragColor = vec4(outgoingLight, diffuseColor.a);`);

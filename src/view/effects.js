@@ -94,6 +94,7 @@ export function createBall(scene) {
   let heat = 0, stretch = 0, was = '';
   return {
     mesh: ball,
+    shine(k) { ball.material.color.setScalar(1 + k * 7); }, // k = 1: bright in the dark hall of the coin toss
     tint: trail.tint, // colour of the trail, null = warm yellow
     // pace = speed in the game, metres per second
     update(pos, vx, vz, mode, dt, pace = 0) {

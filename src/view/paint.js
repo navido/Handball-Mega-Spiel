@@ -28,7 +28,7 @@ const PAINTED = `
 export const painted = (material) => patch(material, 'vNor = normal;', PAINTED, 'painted');
 
 // What stands around the court is darker and calmer than the court, see light.js. GRAY needs a number: 1 = all colours stay.
-const HOUSE = { ...house, ...stage };
+const HOUSE = { ...house, uDim: stage.uDim };
 const GRAY = (keep) => `outgoingLight = mix(vec3(dot(outgoingLight, vec3(.3, .59, .11))), outgoingLight, ${keep.toFixed(2)});`;
 // Walls and roof of a hall.
 export const walled = (material) => patch(material, 'vNor = normal;', `${PAINTED} ${GRAY(0.88)} outgoingLight *= mix(1., uHouse, .6);`, 'walled', HOUSE);
@@ -61,9 +61,9 @@ export function skyMaterial(mood) {
   const c = (hex) => ({ value: new THREE.Color(hex).convertSRGBToLinear() });
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide, depthTest: false, depthWrite: false,
-    uniforms: { uTime: time, top: c(mood.top), low: c(mood.low), cloud: c(mood.cloud), light: c(mood.light), amount: { value: mood.clouds }, night: { value: mood.night || 0 }, sun: { value: new THREE.Vector3(...mood.sun).normalize() } },
+    uniforms: { uTime: time, uEve: stage.uEve, top: c(mood.top), low: c(mood.low), cloud: c(mood.cloud), light: c(mood.light), amount: { value: mood.clouds }, night: { value: mood.night || 0 }, sun: { value: new THREE.Vector3(...mood.sun).normalize() } },
     vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `uniform float uTime, amount, night; uniform vec3 top, low, cloud, light, sun; varying vec3 vDir; ${NOISE}
+    fragmentShader: `uniform float uTime, uEve, amount, night; uniform vec3 top, low, cloud, light, sun; varying vec3 vDir; ${NOISE}
       void main() {
         vec3 d = normalize(vDir); float h = max(d.y, 0.);
         vec3 col = mix(low, top, pow(smoothstep(0., .62, h), .62));
@@ -77,7 +77,7 @@ export function skyMaterial(mood) {
         col = mix(col, cc, body * smoothstep(.015, .13, h) * .92);
         vec2 q = d.xz / (h + .4) * 46.; float star = step(.985, hash2(floor(q))) * smoothstep(.32, .05, length(fract(q) - .5));
         col += star * night * smoothstep(.05, .25, h) * (1. - body) * (.6 + .4 * sin(uTime * 2. + hash2(floor(q)) * 90.));
-        gl_FragColor = vec4(col, 1.);
+        gl_FragColor = vec4(mix(col, col * vec3(.05, .07, .16), uEve), 1.);
         #include <encodings_fragment>
       }`,
   });

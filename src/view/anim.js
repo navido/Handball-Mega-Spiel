@@ -5,7 +5,7 @@ import { clamp, smooth, num } from './geo.js';
 import { COUNT, FIRST_LEG, J, arms, legDown, legs, limit, mix } from './anim-pose.js';
 import { styleOf } from './anim-style.js';
 import { SPIN, WINDUP, passPose, shotPose } from './anim-throw.js';
-import { benchPose, cheerPose, idlePose, refereePose, sadPose } from './anim-mood.js';
+import { benchPose, cheerPose, idlePose, refereePose, sadPose, tossPose } from './anim-mood.js';
 import { airLegs, brake, brakeArms, landing, lean, readMovement, walk } from './anim-move.js';
 
 export { J } from './anim-pose.js';
@@ -112,6 +112,7 @@ export function animate(fig, m, p, c, dt) {
       break;
     }
     case 'whistle': case 'freethrow': case 'seven': case 'armup': refereePose(P, p.anim); up = 14; body = 0.5; head = 0.4; break;
+    case 'toss': tossPose(P, num(p.since, -1), p.floor); up = 30; body = 0.3; head = 0.9; break;
     case 'passive': brake(P, m, st, 1); refereePose(P, p.anim); head = 0.6; break;
     case 'sad': sadPose(P, num(p.id), st, t, T); body = 0.6; head = 0; break;
     default:

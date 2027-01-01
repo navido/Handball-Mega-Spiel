@@ -1,10 +1,11 @@
 // Owns the loop and connects sim, view, ui, input and audio. See docs/architecture.md.
-import { HALF_SECONDS, STEP } from './shared/constants.js';
+import { AWAY, HALF_SECONDS, HOME, STEP } from './shared/constants.js';
 import { cleanTeam, dressTeams, rivalTeam } from './shared/team.js';
 import { COUNTRIES, cleanProgress, countryOf, isOpen, needsHelp, nextCountry, playable, recordResult, worldCup } from './shared/world.js';
 import { LESSONS, PRACTICE, PRACTICE_HALF, cleanSchool, createTasks, drillStars, lessonOf, recordLesson } from './shared/school.js';
 import { detectLanguage, setLanguage } from './shared/i18n.js';
 import { createPlayer, createRecorder } from './shared/replay.js';
+import { createToss, nextScene } from './shared/toss.js';
 import { TEAMS } from './shared/teams.js';
 import { AGAIN, CUP } from './shared/ceremony.js';
 import { createMatch } from './sim/index.js';
@@ -62,7 +63,7 @@ const audio = createAudio();
 audio.setOn(settings.sound);
 const view = createView(canvas, { teams, hall: country });
 
-let mode = 'menu'; // 'menu' | 'welcome' | 'world' | 'school' | 'team' | 'link' | 'lobby' | 'intro' | 'match' | 'replay' | 'pause' | 'halftime' | 'end' | 'final' | 'rank'
+let mode = 'menu'; // 'menu' | 'welcome' | 'world' | 'school' | 'team' | 'link' | 'lobby' | 'intro' | 'toss' | 'match' | 'replay' | 'pause' | 'halftime' | 'end' | 'final' | 'rank'
 let match = null;
 let lesson = null; // id of the running lesson of the training, null = a normal match
 let tasks = null; // of the practice match
@@ -72,8 +73,8 @@ let recorder = null, clip = null, player = null, back = 'match'; // goal replay:
 
 // A lesson is always easy, no matter what the child chose for the matches.
 const seed = () => Number(params.get('seed')) || (Math.random() * 2 ** 31) | 0;
-const newMatch = () => createMatch({
-  seed: seed(),
+const newMatch = (first = HOME) => createMatch({
+  seed: seed(), first,
   teams,
   ...(lesson
     ? { difficulty: 'easy', help: true, drill: lesson === PRACTICE ? null : lesson }
@@ -155,9 +156,9 @@ function celebrate() {
   if (!view.calm) view.event({ type: 'champion' });
 }
 
-// The flight around the stadium. A tap ends it. '?intro=0' leaves it out, for tests.
+// The flight around the stadium, then the coin toss. A tap ends the flight. '?intro=0' leaves both out, for tests.
 function startIntro() {
-  if (params.get('intro') === '0') { start(); return; }
+  if (noShow) { start(); return; }
   audio.unlock();
   match = newMatch();
   view.setMode('intro');
@@ -167,15 +168,44 @@ function startIntro() {
 function endIntro() {
   if (mode !== 'intro') return;
   audio.intro(null);
-  kickoff();
+  startToss();
 }
 
-function start() {
+// The coin decides who throws off. Before every match against the computer there is a scene, and a button ends it early.
+// For tests: '?scene=0..2' chooses the scene, '?first=0|1' the team when there is none.
+const noShow = params.get('intro') === '0';
+const coin = () => (params.has('first') ? Number(params.get('first')) === 1 : !noShow && Math.random() < 0.5) ? AWAY : HOME;
+let toss = null;
+function startToss() {
+  if (noShow) { start(); return; }
   audio.unlock();
   match = newMatch();
-  kickoff();
+  settings.scene = params.has('scene') ? Number(params.get('scene')) % 3 || 0 : nextScene(settings.scene);
+  saveSettings();
+  toss = createToss({ scene: settings.scene });
+  view.startToss(toss);
+  ui.showToss(toss);
+  setMode('toss');
 }
-function kickoff() {
+function runToss(dt) {
+  for (const part of toss.step(dt)) audio.event({ type: 'toss', part, won: toss.winner === HOME, floor: toss.scene === 1 });
+  ui.updateToss(toss);
+  if (toss.done) endToss();
+}
+function endToss() {
+  if (mode !== 'toss') return;
+  const seen = toss.stage === 'show', first = toss.finish();
+  toss = null;
+  start(first, seen);
+}
+
+// told: the child knows already who throws off
+function start(first = lesson ? HOME : coin(), told = !!lesson) {
+  audio.unlock();
+  match = newMatch(first);
+  kickoff(told);
+}
+function kickoff(told = false) {
   rest = 0;
   recorder = dueling ? null : createRecorder(); clip = null; // two phones cannot wait for a replay
   tasks = lesson === PRACTICE ? createTasks() : null;
@@ -184,6 +214,7 @@ function kickoff() {
   if (tasks) ui.setTasks(tasks.list);
   ui.showMatch();
   setMode('match');
+  if (!told) ui.event({ type: 'first', team: match.state.possession });
 }
 
 // Goal replay. The match waits. It starts alone only after a special goal, see highlightOf(), otherwise with a button.
@@ -258,7 +289,7 @@ function startDuel() {
   if (duel.role !== 'host' || !rival) return;
   audio.unlock();
   dueling = 'host';
-  match = hostMatch(createMatch({ seed: seed(), teams, duel: true, halfSeconds: Number(params.get('half')) || HALF_SECONDS }), duel);
+  match = hostMatch(createMatch({ seed: seed(), teams, duel: true, first: coin(), halfSeconds: Number(params.get('half')) || HALF_SECONDS }), duel);
   duel.send({ t: 'start', hall, s: match.snapshot() });
   kickoff();
 }
@@ -300,6 +331,8 @@ const ui = createUI(document.getElementById('ui'), {
     startIntro();
   },
   onSkip: endIntro,
+  onTossPick: side => { if (mode === 'toss') toss.choose(side); },
+  onTossDone: endToss,
   onReplay: () => startReplay(),
   onReplayDone: endReplay,
   onWorld() {
@@ -337,7 +370,7 @@ const ui = createUI(document.getElementById('ui'), {
   onTeamDone() { view.setMode('menu'); ui.showMenu(); setMode('menu'); },
   onPause: pause,
   onResume() { resume(); if (dueling) duel.send({ t: 'resume' }); },
-  onRestart() { if (dueling === 'host') startDuel(); else if (dueling) duel.send({ t: 'again' }); else start(); },
+  onRestart() { if (dueling === 'host') startDuel(); else if (dueling) duel.send({ t: 'again' }); else if (lesson) start(); else startToss(); },
   onQuit() { lesson = null; endDuel(); view.setMode('menu'); ui.showMenu(); setMode('menu'); },
   onHalftimeDone: nextHalf,
   onLink() { audio.unlock(); lesson = null; view.setMode('menu'); setMode('link'); duel.open(); },
@@ -347,7 +380,7 @@ const ui = createUI(document.getElementById('ui'), {
     hallBefore: () => changeHall(-1), hallAfter: () => changeHall(1),
   },
   onSettings(changed) {
-    Object.assign(settings, changed);
+    Object.assign(settings, changed, { scene: settings.scene }); // the ui does not know the last scene of the coin toss
     audio.unlock();
     audio.setOn(settings.sound);
     setLanguage(settings.language);
@@ -415,6 +448,7 @@ function frame(now) {
 }
 function draw(dt) {
   if (mode === 'final') celebrate();
+  if (mode === 'toss') runToss(dt);
   view.render(mode === 'replay' ? player.state : match.state, dt);
   if (mode === 'match') ui.offerReplay(!!clip, clip?.half === match.state.half && ['goal', 'kickoff'].includes(match.state.phase));
   if (mode === 'world') ui.moveMap(view.mapSpots());
@@ -455,13 +489,14 @@ window.__game = {
   get progress() { return progress; },
   get school() { return school; },
   get ready() { return ui.ready; },
+  get toss() { return toss; },
   get duel() { return { role: duel.role, code: duel.code, running: dueling, hall }; },
   view,
   command: cmd => match.command(cmd),
   manual(on) { manual = on; last = performance.now(); },
-  /** Runs the game for some game seconds and draws one frame at the end. During the intro it draws every step. */
+  /** Runs the game for some game seconds and draws one frame at the end. During the intro and the coin toss it draws every step. */
   run(seconds) {
-    if (mode === 'intro') { for (let t = 0; t < seconds && mode === 'intro'; t += 0.1) draw(0.1); return; }
+    if (mode === 'intro' || mode === 'toss') { const now = mode; for (let t = 0; t < seconds - 1e-6 && mode === now; t += 0.1) draw(0.1); return; }
     for (let t = 0; t < seconds && mode === 'match'; t += STEP) advance(STEP);
     if (mode === 'replay') { for (let t = 0; t < seconds && mode === 'replay'; t += STEP) runReplay(STEP); }
     draw(STEP);

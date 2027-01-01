@@ -73,8 +73,9 @@ For tests: `?welcome=0` leaves out the question to new players.
 
 Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands give the same match.
 
-    createMatch({ seed, difficulty: 'easy'|'normal'|'hard'|'legend', teams: [home, away], halfSeconds: 90, level: 0..1, style, help: bool, drill: null | lessonId, duel: bool }) -> match
+    createMatch({ seed, difficulty: 'easy'|'normal'|'hard'|'legend', teams: [home, away], halfSeconds: 90, level: 0..1, style, help: bool, drill: null | lessonId, duel: bool, first: 0|1 }) -> match
                            // level, style and help shape the opponent, see tune() in tuning.js
+                           // first = the team that throws off in the first half, the other one does in the second. A drill always starts with HOME
     match.state            // read-only for others, same object every step
     match.step(dt)         // main calls it with STEP (1/60); main already applied state.slowmo
     match.command(cmd, team = 0) // returns true if accepted. team 1 only in a duel
@@ -198,6 +199,23 @@ Two phones in the same Wi-Fi or hotspot connect directly (WebRTC). There is no s
 - The host chooses the hall from the countries that are open there. A duel has no replay, no TV intro and no stop after a hit, because both phones must keep the same time. It never changes the world trip.
 - The code is a link to the game, so the camera app of the other phone can open it. In a frame (previews) browsers block camera and connection, and the game says so.
 
+## Coin toss: `src/shared/toss.js`
+
+The coin decides who throws off. Mode 'toss' of `main.js` comes before every match against the computer, after the TV intro and also after "again" and "restart". The training has none.
+
+    createToss({ scene: 0..2, random }) -> toss   // main owns it and moves its time
+    toss { scene, up, t, since, pick, winner, stage: 'come' | 'ask' | 'throw' | 'show', done }   // since = seconds since the choice, -1 before
+    toss.choose(0 | 1)       // star or ball for HOME. AWAY gets the other side
+    toss.step(dt) -> ['beat' | 'throw' | 'land' | 'show']
+    toss.finish() -> 0 | 1   // ends it at once: the team that throws off
+    nextScene(last) -> 0..2  // never the same twice in a row. `main.js` stores the last one with the settings
+
+- The result is random and fixed before the throw. Nobody can change it, and both teams win half of the tosses.
+- After `TOSS.wait` seconds without a choice the game chooses.
+- The button "next" ends it at any time. If the child has not seen the result, the ui event 'first' {team} says it in the match.
+- A duel has no scene, because both phones must keep the same time. The host tosses the coin, and both phones get the event 'first'.
+- For tests: `?scene=0..2` chooses the scene, `?first=0|1` the team when there is no scene. `?intro=0` also leaves out the coin toss, and then HOME throws off.
+
 ## Goal replay: `src/shared/replay.js`
 
 Pure JavaScript. The match waits during a replay and goes on where it was.
@@ -224,6 +242,7 @@ Pure JavaScript. The match waits during a replay and goes on where it was.
     view.setHall(countryId)              // builds the stadium of another country
     view.setTeams(teams)                 // new clothes, looks, boards and crowd without a restart
     view.intro() -> { t, open, done }    // seconds of the flight, open air or not, flight is over
+    view.startToss(toss)                 // mode 'toss', see Coin toss. Every other mode ends it
     view.startReplay(clip)               // mode 'replay' with its own low camera, see Goal replay
     view.timeScale() -> 0..1             // factor for the game time of this frame. Below 1 only for a moment after a save, post, block or goal.
                                          // Counts real seconds, always 1 with reduced motion
@@ -250,6 +269,7 @@ Pure JavaScript. The match waits during a replay and goes on where it was.
 | `fans.js` | paths of the walking fans, places of the stairs (`AISLES`), who sits in which block (`blockOf`), who holds what (`dressSeats`), the wave (`wavePlace`), what the crowd feels (`crowdMood`). No three.js |
 | `show.js` | light show of the entrance, camera flashes, goal colours on the stands. Draws nothing while nothing happens |
 | `flight.js` | path of the camera in the TV intro |
+| `toss.js`, `toss-film.js` | the coin toss: coin and people; places, flight of the coin and cameras without three.js |
 | `paint.js`, `weather.js`, `post.js` | shaders: painted materials and sky, particles and light beams, finished picture (ink lines, mist, blur, glow), reflections on the floor |
 
 The other files: `index.js` is the view itself, `figure.js` and `anim.js` build and move the players, `bench.js` says who sits, `camera.js` moves the camera,
@@ -337,9 +357,17 @@ The two referees belong to the picture only. The sim does not know them, so they
 - `wall.js` draws the two video walls of the arena (USA): a live picture, the score, and the crest of the scorers after a goal. `post.js` makes the live picture only in a hall with walls. On `'low'` the walls show the team colours.
 - The ball and the goals use `glossy()`, buildings use `painted()`, walls inside `walled()`, stands `housed()`, boards and lamps `dimmed()`, the land uses `ground()`. They have no mark.
 
+### Coin toss
+
+- Three films: a crane shot with a coin in the hand, a camera on the shoulder with a coin that dances on the floor, and a camera under the roof.
+- It is dark (`TOSS_DARK` in `light.js`), only the six spotlights of `show.js` shine on the centre (`tossAim`). `show.dark` goes from 1 to 0 when the match starts: then the playing light comes on.
+- `spotlight` in `polish.js` makes everybody outside the centre dark. `stage.uEve` turns the sky of an open stadium into an evening.
+- The two referees and the players are the figures of the match. `toss.js` has a state of its own for them, so the match stays untouched.
+- With reduced motion there are still pictures with cuts.
+
 ### TV intro
 
-Mode 'intro' of `main.js` runs before a match that starts from the map, not after "again" or "restart". The match waits. `src/shared/intro.js` holds the times.
+Mode 'intro' of `main.js` runs before a match that starts from the map, not after "again" or "restart". The match waits. The coin toss follows. `src/shared/intro.js` holds the times.
 The path is in `src/view/flight.js`. A coloured band of the ui hides the cut into a closed hall. A tap ends the intro. With reduced motion there is one still picture instead of the flight.
 For tests: `?intro=0` leaves it out, `?quality=low` starts with the simple picture.
 
@@ -366,7 +394,7 @@ What a gesture means depends on the state:
 
 ## UI: `src/ui/index.js`
 
-    createUI(root, { teams, team, progress, settings, onWorld, onTeamOpen, onTeam(saved team), onTeamFocus(index | null), onTeamDone, onStart({country, difficulty}), onChoose(countryId), onRank, onFinal, onSkip, onReplay, onReplayDone, onSchool, onLesson(id), onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings(settings), project }) -> ui
+    createUI(root, { teams, team, progress, settings, onWorld, onTeamOpen, onTeam(saved team), onTeamFocus(index | null), onTeamDone, onStart({country, difficulty}), onChoose(countryId), onRank, onFinal, onSkip, onTossPick(0 | 1), onTossDone, onReplay, onReplayDone, onSchool, onLesson(id), onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings(settings), project }) -> ui
     ui.showMenu() / ui.showWorld(countryId) / ui.showTeam() / ui.showIntro(countryId) / ui.showMatch() / ui.showPause(duel) / ui.showHalftime(state) / ui.showEnd(state, result of recordResult)
     ui.showRank() / ui.showFinal() // world ranking, ceremony of the World Cup (rank.js)
     ui.moveMap(view.mapSpots())   // every frame of the map
@@ -375,6 +403,7 @@ What a gesture means depends on the state:
     ui.setSchool(school) / ui.setTasks(tasks.list)
     ui.offerReplay(any, now) / ui.showReplay({ team, player, why })
     ui.updateIntro(view.intro()) // every frame of the intro
+    ui.showToss(toss) / ui.updateToss(toss) // the coin toss (toss.js), update every frame
     ui.setTeams(teams)        // after onTeam and in another country
     ui.setProgress(progress)
     ui.update(state)          // every frame; only touch the DOM when a value changed
@@ -391,7 +420,7 @@ The training is `src/ui/school.js`. The team editor is `src/ui/team.js`. It cove
 
 ## Audio: `src/audio/index.js`
 
-`main.js` sends two more events: 'ceremony' at the start of the ceremony, 'champion' when the cup lands.
+`main.js` sends two more events: 'ceremony' at the start of the ceremony, 'champion' when the cup lands. During the coin toss it sends 'toss' {part, won, floor} with the parts of toss.step().
 
     createAudio() -> { unlock(), setOn(bool), event(ev), update(state), intro(view.intro() | null), pause(bool) }
 

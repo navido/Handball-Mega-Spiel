@@ -8,6 +8,7 @@ import { CSS } from './css.js';
 import { ICONS, rewardIcon } from './icons.js';
 import { turnOf, chooseHint, resultOf, clockText, countUp, messageFor } from './logic.js';
 import { createHints } from './hints.js';
+import { createTossUi, tossHtml } from './toss.js';
 import { createWorld, worldHtml } from './world.js';
 import { createRank, rankHtml } from './rank.js';
 import { starRow, starText } from './stars.js';
@@ -21,7 +22,7 @@ import { crestSvg } from '../shared/crest.js';
 import { inkOn } from '../shared/color.js';
 
 export function createUI(root, options) {
-  const { onTeamOpen, onTeam, onTeamFocus, onTeamDone, onStart, onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings, onWorld, onSkip, onReplay, onReplayDone, onRank, onFinal, onChoose, onSchool, onLesson, onLink, on = {}, project } = options;
+  const { onTeamOpen, onTeam, onTeamFocus, onTeamDone, onStart, onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings, onWorld, onSkip, onTossPick, onTossDone, onReplay, onReplayDone, onRank, onFinal, onChoose, onSchool, onLesson, onLink, on = {}, project } = options;
   let teams = options.teams, progress = options.progress || cleanProgress(null);
   const doc = root.ownerDocument, win = doc.defaultView;
   const settings = { sound: true, difficulty: 'easy', language: getLanguage(), ...options.settings };
@@ -86,6 +87,7 @@ ${linkHtml(btn, crest)}
   <div class="hms-lower" data-card="teams" hidden><div class="tm" data-kit="0">${crest(0)}<b data-name="0"></b></div><i>–</i><div class="tm" data-kit="1"><b data-name="1"></b>${crest(1)}</div></div>
   <button type="button" class="hms-skip" data-act="skip"><span>${ICONS.play}<span data-t="intro.skip"></span></span></button>
 </div>
+${tossHtml(crest)}
 <div class="hms-screen hms-over" data-screen="pause" role="dialog" aria-modal="true" data-l="pause.title" hidden><div class="hms-card">
   <h2 data-t="pause.title"></h2>${btn('resume', 'go', 'play', 'pause.resume')}
   <button type="button" class="side" data-act="replay" hidden>${ICONS.again}<span data-t="replay.watch"></span></button>
@@ -110,6 +112,7 @@ ${linkHtml(btn, crest)}
     bar: $('.hms-bar'), s0: ref('match', 's0'), s1: ref('match', 's1'), clock: ref('match', 'clock'), half: ref('match', 'half'),
     ck: $('.hms-bar .ck'), turn: $('.hms-turn'), glow: $('.hms-glow'), out: [$('.hms-out.h'), $('.hms-out.a')], msg: $('.hms-msg'), live: $('.hms-live'),
   };
+  const coin = createTossUi(screens.toss, hud.live);
   const wipeBand = $('.hms-wipe');
   const editor = createTeamEditor(screens.team, {
     team: options.team, onFocus: (i) => onTeamFocus?.(i),
@@ -270,6 +273,8 @@ ${linkHtml(btn, crest)}
     school: () => onSchool?.(),
     lesson: (v) => onLesson?.(v || school.next),
     skip: () => onSkip?.(),
+    side: (v) => onTossPick?.(Number(v)),
+    tossDone: () => onTossDone?.(),
     replay: () => onReplay?.(),
     replayDone: () => onReplayDone?.(),
     play: () => onStart?.({ country: world.chosen, difficulty: settings.difficulty }),
@@ -338,6 +343,8 @@ ${linkHtml(btn, crest)}
       wipeBand.hidden = wipe === null;
       if (wipe !== null) wipeBand.style.transform = `translateX(${wipe * 125}%) skewX(-14deg)`;
     },
+    showToss(toss) { lastState = null; show('toss'); coin.update(toss, teams); },
+    updateToss(toss) { coin.update(toss, teams); }, // every frame of the coin toss
     // duel: two phones. Nobody restarts a match that the other child is winning
     showPause(duel = false) { screens.pause.querySelector('[data-act=restart]').hidden = duel; show('pause'); },
     link, // the screens that connect two phones, see link.js

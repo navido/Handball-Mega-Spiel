@@ -112,7 +112,7 @@ export function crowdMood(state, mode, out) {
   out.joy = !match ? 0.3 : done ? 0 : shot ? 0.2 : 0.04;
   out.clap[0] = out.near * (attack === AWAY ? 0.2 : 1); out.clap[1] = out.near * 0.55; out.clap[2] = out.near * (attack === AWAY ? 1 : 0.2);
   if (match && phase === 'kickoff') out.clap[0] = out.clap[1] = out.clap[2] = 0.4;
-  out.hush = mode === 'replay' || mode === 'team' || mode === 'intro' || !!shot || seventh || done;
+  out.hush = mode === 'replay' || mode === 'team' || mode === 'intro' || mode === 'toss' || !!shot || seventh || done;
   out.quiet = !out.hush && out.near < 0.4;
   return out;
 }

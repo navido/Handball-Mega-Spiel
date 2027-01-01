@@ -3,16 +3,14 @@
 import * as THREE from 'three';
 import { INTRO } from '../shared/intro.js';
 import { smooth } from './geo.js';
-import { DARKEST } from './light.js';
+import { DARKEST, TOSS_DARK } from './light.js';
 
-const PI = Math.PI, SPOTS = 6, GOAL_TIME = 2.2, FADE = 0.6; // seconds until full light after a tap that ends the intro
-const FULL = INTRO.seconds - 0.2; // full light before the match starts
+const PI = Math.PI, SPOTS = 6, GOAL_TIME = 2.2, FADE = 0.8; // seconds until full light when the match starts
 
-// 0 = full light, 1 = the darkest moment of the show. t = seconds of the intro
+// 0 = full light, 1 = the darkest moment of the show. t = seconds of the intro. It stays dark to the end, because the coin toss follows
 export function showLevel(t, open = false, night = 0) {
   if (!(t >= INTRO.inside)) return 0;
-  const down = 1 - smooth(FULL - 1, FULL, t);
-  return open ? (night ? 0.75 : 0.4) * smooth(INTRO.inside, INTRO.inside + 0.6, t) * down : down; // the camera dives into an open stadium, but cuts into a hall
+  return open ? (night ? 0.75 : 0.4) * smooth(INTRO.inside, INTRO.inside + 0.6, t) : 1; // the camera dives into an open stadium, but cuts into a hall
 }
 export const dimOf = (level) => 1 - (1 - DARKEST) * level;
 
@@ -95,31 +93,44 @@ function poolGeometry() {
 }
 
 // Light is added to the picture. The alpha channel stays as it is, because it holds the mark of the players (post.js).
+// Where spotlight i shines during the coin toss -> [x, z, radius]. First they search the hall, then they meet in the middle.
+// scene 0: all six around the centre. 1: three for each team. 2: a tight star, seen from above. At the end the winner gets them all.
+export function tossAim(i, { scene, t, winner, z }, out = []) {
+  const wide = 1 - smooth(0.3, 1.9, t), a = i * PI / 3 + t * 0.25, side = i % 2 ? 1 : -1;
+  const near = winner !== null ? [0, z, 1.7] : scene === 1 ? [0.35 + ((i >> 1) - 1) * 0.6, side * 1.1, 1.9] : scene === 2 ? [0.4 + Math.cos(a) * 0.15, Math.sin(a) * 0.15, 2.5] : [0.35 + Math.cos(a) * 0.7, Math.sin(a) * 0.9, 2];
+  out[0] = near[0] + Math.sin(t * 2.1 + i * 1.7) * 9 * wide; out[1] = near[1] + Math.cos(t * 1.7 + i * 2.1) * 6 * wide; out[2] = near[2];
+  return out;
+}
+const COLORED = [0.15, 1, 0.3]; // how much of the team colours the light has in each scene
+// Strength of the spots on the floor: full while they search, weaker when several lie on top of each other
+const poolPower = ({ scene, t, winner }) => 0.95 + ((winner !== null ? 0.4 : [0.5, 0.75, 0.36][scene]) - 0.95) * smooth(0.8, 1.9, t);
+
 const light = (src) => ({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: src, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
 
 export function createShow(scene) {
   const u = (value) => ({ value });
-  const power = u(0), a = u(new THREE.Vector3(1, 1, 1)), b = u(new THREE.Vector3(1, 1, 1)), aim = u(Array.from({ length: SPOTS }, () => new THREE.Vector3(0, 0, 2.6))), lamp = u(new THREE.Vector2(12.2, 9));
+  const power = u(0), pool = u(0), tint = u(1), spot = [], a = u(new THREE.Vector3(1, 1, 1)), b = u(new THREE.Vector3(1, 1, 1)), aim = u(Array.from({ length: SPOTS }, () => new THREE.Vector3(0, 0, 2.6))), lamp = u(new THREE.Vector2(12.2, 9));
   const add = (geometry, material, order) => { const m = new THREE.Mesh(geometry, material); m.frustumCulled = false; m.visible = false; m.renderOrder = order; scene.add(m); return m; };
   const head = `attribute vec4 spot; uniform vec3 uAim[${SPOTS}]; uniform vec3 uA, uB; varying vec3 vTint;`;
 
   // the pools multiply the floor, so the wood and the lines stay visible in them
   const pools = add(poolGeometry(), new THREE.ShaderMaterial({
-    ...light(THREE.DstColorFactor), uniforms: { uAim: aim, uA: a, uB: b, uPower: power },
+    ...light(THREE.DstColorFactor), uniforms: { uAim: aim, uA: a, uB: b, uPower: pool, uTint: tint },
     vertexShader: `${head} varying vec2 vUv; void main() { vec3 q = uAim[int(spot.z + .5)]; vUv = position.xz; vTint = mix(uA, uB, mod(spot.z, 2.)); gl_Position = projectionMatrix * viewMatrix * vec4(q.x + position.x * q.z, .02, q.y + position.z * q.z, 1.); }`,
-    fragmentShader: 'uniform float uPower; varying vec3 vTint; varying vec2 vUv; void main() { gl_FragColor = vec4(mix(vec3(1.), vTint, .45) * (1. - smoothstep(.45, 1., length(vUv))) * uPower, 1.); }',
+    fragmentShader: 'uniform float uPower, uTint; varying vec3 vTint; varying vec2 vUv; void main() { gl_FragColor = vec4(mix(vec3(1.), vTint, .45 * uTint) * (1. - smoothstep(.45, 1., length(vUv))) * uPower, 1.); }',
   }), 0);
   const beams = add(beamGeometry(), new THREE.ShaderMaterial({
-    ...light(THREE.OneFactor), uniforms: { uAim: aim, uA: a, uB: b, uPower: power, uLamp: lamp },
-    vertexShader: `${head} uniform vec2 uLamp; varying vec3 vN, vE; varying float vEnd;
+    ...light(THREE.OneFactor), uniforms: { uAim: aim, uA: a, uB: b, uPower: power, uTint: tint, uLamp: lamp },
+    vertexShader: `${head} uniform vec2 uLamp; varying vec3 vN, vE, vAcross; varying float vEnd;
       void main() {
         vec3 q = uAim[int(spot.z + .5)], from = vec3(spot.x, uLamp.x, spot.y * uLamp.y), to = vec3(q.x, 0., q.y);
         vec3 p = mix(from, to, spot.w) + position * mix(.3, q.z, spot.w), axis = normalize(to - from);
-        vN = position - axis * dot(position, axis); vE = cameraPosition - p; vEnd = spot.w; vTint = mix(uA, uB, mod(spot.z, 2.));
+        vN = position - axis * dot(position, axis); vE = cameraPosition - p; vAcross = vE - axis * dot(vE, axis); vEnd = spot.w; vTint = mix(uA, uB, mod(spot.z, 2.));
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
       }`,
-    fragmentShader: `uniform float uPower; varying vec3 vTint, vN, vE; varying float vEnd;
-      void main() { float f = abs(dot(normalize(vN), normalize(vE))); gl_FragColor = vec4(mix(vec3(1., .96, .86), vTint, .4) * f * f * mix(.3, .05, vEnd) * uPower * smoothstep(2., 9., length(vE)), 1.); }`,
+    fragmentShader: `uniform float uPower, uTint; varying vec3 vTint, vN, vE, vAcross; varying float vEnd;
+      void main() { float f = abs(dot(normalize(vN), normalize(vAcross))); // bright in the middle, also when the camera looks along the beam
+        gl_FragColor = vec4(mix(vec3(1., .96, .86), vTint, .4 * uTint) * f * f * .24 * (1. - vEnd * vEnd) * uPower * smoothstep(1.5, 7., length(vE)), 1.); }`,
   }), 8);
 
   const veilA = u(new THREE.Vector3(1, 1, 1)), veilB = u(new THREE.Vector3(1, 1, 1)), veilPower = u(0), move = u(0);
@@ -153,9 +164,10 @@ export function createShow(scene) {
       }`,
   }), 9);
 
-  let level = 0, t = 0, goalT = -1, flashT = 0, flashRate = 0, sparkT = 0, open = false, night = 0, teams = null;
+  let level = 0, dark = 0, t = 0, goalT = -1, flashT = 0, flashRate = 0, sparkT = 0, open = false, night = 0, teams = null;
   const flash = (seconds, rate) => { flashT = seconds; flashRate = rate; };
   const show = {
+    dark: 0, // 1 = coin toss, then it fades
     dim: 1, // light of the hall, 1 = full. index.js multiplies the lamps with it
     setHall(hall) {
       open = hall.open; night = hall.mood.night || 0;
@@ -173,14 +185,19 @@ export function createShow(scene) {
       else if (ev.type === 'end') flash(2.5, 9);
     },
     // introT = seconds of the intro while the camera is inside, otherwise -1. rich = not in 'low'. off = reduced motion, or the camera is outside
-    update(dt, introT, rich, off) {
-      const wish = off ? 0 : showLevel(introT, open, night) * (rich ? 1 : 0.5);
+    // toss: null, or what the spotlights do during the coin toss (toss.js). It is dark then, also with reduced motion, but nothing moves or flashes
+    update(dt, introT, rich, off, toss = null) {
+      const wish = off ? 0 : toss ? 1 : showLevel(introT, open, night) * (rich ? 1 : 0.5);
       level = off ? 0 : Math.max(wish, level - dt / FADE);
-      show.dim = dimOf(level); t = (t + dt) % 3600;
+      dark = toss ? 1 : Math.max(0, dark - dt / FADE);
+      show.dark = dark; show.dim = Math.min(dimOf(level), 1 - (1 - TOSS_DARK) * dark); t = (t + dt) % 3600;
 
-      const lit = level > 0.004 && rich;
-      pools.visible = beams.visible = lit; power.value = level;
-      if (lit) for (let i = 0; i < SPOTS; i++) aim.value[i].set(-3 + (i >> 1) * 7 + Math.sin(t * 1.1 + i * 1.7) * 4, Math.sin(t * 1.4 + i * 2.1) * 6, 2.6); // x, z, radius
+      const lit = (level > 0.004 || !!toss) && rich;
+      beams.visible = lit; pools.visible = lit || !!toss; // without a spot the coin toss would only be dark power.value = toss ? 1.35 : level; pool.value = toss ? poolPower(toss) : level; tint.value = toss ? COLORED[toss.scene] * 2 : 1;
+      if (toss) {
+        const still = off ? { ...toss, t: 3 } : toss;
+        for (let i = 0; i < SPOTS; i++) aim.value[i].fromArray(tossAim(i, still, spot));
+      } else if (lit) for (let i = 0; i < SPOTS; i++) aim.value[i].set(-3 + (i >> 1) * 7 + Math.sin(t * 1.1 + i * 1.7) * 4, Math.sin(t * 1.4 + i * 2.1) * 6, 2.6); // x, z, radius
 
       if (off) { goalT = -1; flashT = 0; sparkT = 0; }
       if (goalT >= 0) { goalT += dt; if (goalT >= GOAL_TIME) goalT = -1; }
@@ -190,7 +207,7 @@ export function createShow(scene) {
       veil.visible = rich && veilPower.value > 0.004;
 
       flashT = Math.max(0, flashT - dt);
-      const rate = flashT > 0 ? flashRate : level > 0.1 ? 7 : 0;
+      const rate = flashT > 0 ? flashRate : level > 0.1 ? (toss?.flash ? 14 : 7) : 0;
       if (rate || sparkT > 0) {
         clock.value += dt; sparkT = rate ? FLASH.life : sparkT - dt; // the last flashes fade out
         if (flashes.update(clock.value, dt, rate) >= 0) slots.needsUpdate = true;

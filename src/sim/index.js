@@ -26,7 +26,7 @@ import {
 const SHOT_RANGE = 14; // no shots from further away
 const number = (v, fallback) => (Number.isFinite(v) ? v : fallback);
 
-export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style = 'balanced', help = false, teams = [], halfSeconds = HALF_SECONDS, drill = null, duel = false } = {}) {
+export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style = 'balanced', help = false, teams = [], halfSeconds = HALF_SECONDS, drill = null, duel = false, first = HOME } = {}) {
   const rng = createRng(seed);
   let events = [];
 
@@ -53,6 +53,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
 
   const m = {
     state, rng, diff: duel ? { ...tune(), ...DUEL } : tune({ difficulty, level, style, help }), halfSeconds,
+    first: first === AWAY && !DRILLS[drill] ? AWAY : HOME, // this team throws off in the first half, the other one in the second
     human: [true, duel], // which teams are played by a child
     time: 0,
     drill: state.drill && { def: DRILLS[drill], info: state.drill, tries: 0, wait: null }, // wait: seconds until the next try, null = this one runs
@@ -309,7 +310,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     return false;
   }
 
-  lineUp(m, HOME);
+  lineUp(m, m.first);
   if (m.drill) startDrill(m);
   updatePublic();
 

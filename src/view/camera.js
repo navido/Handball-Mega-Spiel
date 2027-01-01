@@ -104,6 +104,15 @@ export function createRig() {
     focus.set(0, 0, 0); first = true;
   }
 
+  // Coin toss: the path comes from toss-film.js. [x, y, z, look x, y, z, lens], lens > 1 = closer
+  let shot = null, lens = 1;
+  function film() {
+    const dx = shot[3] - shot[0], dy = shot[4] - shot[1], dz = shot[5] - shot[2];
+    goal[0] = shot[0]; goal[1] = shot[1]; goal[2] = shot[2];
+    goal[3] = Math.atan2(-dy, Math.hypot(dx, dz)); goal[4] = Math.atan2(dz, dx);
+    lens = shot[6]; focus.set(0, 0, 0); first = true; // every picture is exact, and the match starts with a cut
+  }
+
   // Team editor: the players stand at x = 0 and look at the camera.
   let close = false;
   function team() {
@@ -172,6 +181,7 @@ export function createRig() {
       mode = m; situation = '';
     },
     closeUp(on) { close = on; },
+    setShot(path) { shot = path; },
     startReplay,
     shake(v) { if (!calm) shake = Math.max(shake, v); },
     kick(v) { if (!calm) zoom.kick(v); }, // short zoom, see impact.js
@@ -183,9 +193,11 @@ export function createRig() {
       first = true;
     },
     update(state, dt) {
-      const s = mode === 'team' || mode === 'intro' || (mode === 'replay' && replayInfo && state) ? mode : mode === 'menu' || !state ? 'menu' : choose(state);
+      const s = mode === 'team' || mode === 'intro' || (mode === 'toss' && shot) || (mode === 'replay' && replayInfo && state) ? mode : mode === 'menu' || !state ? 'menu' : choose(state);
       if (s !== situation) { before = situation; situation = s; soft = s === 'star' ? 0 : 1; }
+      lens = 1;
       if (s === 'menu') menu(dt);
+      else if (s === 'toss') film();
       else if (s === 'team') team();
       else if (s === 'intro') intro(dt);
       else if (s === 'replay') replay(state);
@@ -207,7 +219,7 @@ export function createRig() {
       const j = shake * shake * 0.24;
       cam.position.set(cur[0], cur[1] + (Math.sin(shakeT * 47) * 0.7 + Math.sin(shakeT * 71 + 2) * 0.3) * j, cur[2] + (Math.sin(shakeT * 39 + 1) * 0.7 + Math.sin(shakeT * 63) * 0.3) * j);
       // the layout above always counts with FOV, the zoom only comes on top
-      const near = 1 + zoom.update(dt);
+      const near = (1 + zoom.update(dt)) * lens;
       if (near !== zoomed) { zoomed = near; cam.fov = Math.atan(Math.tan(FOV * Math.PI / 360) / near) * 360 / Math.PI; cam.updateProjectionMatrix(); }
       cam.rotation.order = 'YXZ';
       cam.rotation.set(-cur[3], -Math.PI / 2 - cur[4], 0);
