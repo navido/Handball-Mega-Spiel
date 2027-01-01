@@ -1,15 +1,26 @@
 // The results of the matches that the child does not play. No DOM, no Math.random, no clock.
-// STUB: the agent "Simulation" replaces the inside and measures it over many seasons. The form of the export stays:
 //
-//   simulate({ home, away, rng, league }) -> [goals of home, goals of away]   // whole numbers, 0..99
+//   simulate({ home, away, rng, league }) -> [goals of home, goals of away]   // whole numbers, 2..19
 //     home, away  strength on the scale of `level`, 0..1, from levelOf() in league.js. In one league they are at most 0.4 apart
 //     rng         generator of rng.js, one for the whole matchday. The only source of chance. Any number of draws is fine
-//     league      1..3
+//     league      1..3. Not used: only the difference in strength counts, so all leagues score alike
+//
+// A match is a row of attacks, as in the real one: both teams get the same number, and each attack is a goal or not.
+// This alone gives the spread of played matches: in even bot matches a team scores 8.5 goals, give or take 2. Here it is 9.2.
+// Stage 2: form is a change of `home` and `away`, and a scorer can be drawn for every goal where it is counted.
 //
 // league.js stores the results. So a change here never changes a match that was already played.
-const MEAN = 9, GAP = 8, HOST = 0.7, SPREAD = 1.7; // goals of each team, more goals per strength, home advantage, chance
+const ATTACKS = [15, 19]; // of each team. Fast and slow matches
+const CHANCE = 0.54; // that an attack of equal teams is a goal
+const GAP = 0.38; // more chance per strength. The other team loses the same
+const HOST = 0.018; // more chance at home, less for the guests: about 0.6 goals in a match
+const LEAST = 2; // no child should read a 0. A team would score less than 2 about 3 times in 10,000
 
 export function simulate({ home, away, rng }) {
-  const lead = (home - away) * GAP + HOST;
-  return [lead, -lead].map((d) => Math.round(Math.min(14, Math.max(5, MEAN + d / 2 + rng.noise(SPREAD)))));
+  const attacks = Math.floor(rng.range(ATTACKS[0], ATTACKS[1] + 1)), edge = (home - away) * GAP + HOST;
+  return [edge, -edge].map((e) => {
+    let goals = 0;
+    for (let i = 0; i < attacks; i++) if (rng.chance(CHANCE + e)) goals++;
+    return Math.max(LEAST, goals);
+  });
 }
