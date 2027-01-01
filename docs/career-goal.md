@@ -27,6 +27,8 @@ Status: draft. Nothing is built yet. Everything under "Decisions" was agreed in 
 | Halls | German halls that grow with the league and the fans. Wins bring fans, defeats cost a few. More fans fill the stands. Nothing to buy or manage |
 | Cities | Each of the 54 cities has its own 3D landmark at the hall, for example the Hercules in Kassel |
 | Halls of the Eurotops | Some of the European halls of the world trip are used again |
+| Draw in a knockout match | A seven-metre shoot-out without extra time. This is the only new part in a match |
+| Model | The season 2026/27. The list of teams is in `career-teams.md` |
 | End | Winning the Eurotops is the big final with a ceremony. Then the career goes on without an end, and a trophy cabinet collects the titles |
 | Saves | 3 careers on one device |
 
@@ -70,10 +72,9 @@ Measured on many simulated seasons with fixed seeds. The numbers are proposals.
 - The own team takes the place of one team in league 3, so there are always 54 teams.
 - With 10 teams per league, 24 teams rest. They stay saved, and the last two of league 3 swap with two of them. The child's team never rests.
 - When the season length changes, the leagues are filled again by the last places. The child's team always stays in the league that it has earned.
-- All German teams keep their real city names. The cities are real, the clubs are not.
+- The cities are real, the clubs are not. The city stands beside the name of the team.
 - The 14 other teams of the Eurotops are invented European teams with funny names.
 - The home advantage counts only in simulated matches. In the child's matches only the hall and the fans change.
-- A draw in a knockout match of the Eurotops leads to a seven-metre shoot-out. This is the only new part in a match.
 - There is no hidden help after two defeats, unlike in the world trip. The child can change the difficulty between two matches.
 - A match that is stopped does not count. The child plays it again from the start.
 - The career never changes the world trip, its stars or its prizes.
@@ -106,6 +107,4 @@ Each stage can be played and tested.
 
 ## Open questions
 
-1. Is a seven-metre shoot-out right for a draw in a knockout match, or should extra time come first?
-2. Which season serves as the model for the 54 clubs? The real third league has far more than 18 teams, so we must choose.
-3. Who approves the list of 54 names, colours and landmarks? It should be ready before stage 1.
+1. Are the 54 names, colours and landmarks in `career-teams.md` approved? Stage 1 waits for this.
