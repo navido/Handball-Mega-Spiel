@@ -101,7 +101,7 @@ Each file has a unit test. `tests/e2e/career.spec.js` plays whole seasons in the
     clubOf(id) -> club | null
     clubTeam(id) -> ready team | null // the form of TEAMS, see Teams. Always the same object, do not change it
     clubStyle(id) -> key of STYLES    // 'balanced' for 'own'
-    hallOf(id) -> countryId           // a hall of the world trip, until the clubs get their own stadiums
+    hallOf(id) -> countryId           // always 'germany', the German hall of the world trip, until the clubs get their own stadiums
 
 Names and order are approved in `career-teams.md`. Names are the same in both languages. `city` is the German name; for texts use `career.city.<id>`. The names of the real clubs must not appear in the code; a test checks it.
 

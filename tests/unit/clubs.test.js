@@ -67,9 +67,9 @@ test('every club is a complete team', () => {
       assert.ok(SKINS.includes(p.look.skin) && HAIR_COLORS.includes(p.look.hair) && HAIR_STYLES.includes(p.look.hairStyle), `${c.id} ${p.name}`);
     }
     assert.ok(Object.hasOwn(STYLES, clubStyle(c.id)), c.id);
-    assert.ok(COUNTRIES.some((l) => l.id === hallOf(c.id)), c.id);
+    assert.equal(hallOf(c.id), 'germany', `${c.id}: a German club plays in a German hall`);
   }
-  assert.ok(COUNTRIES.some((l) => l.id === hallOf(OWN)));
+  assert.equal(hallOf(OWN), 'germany');
 });
 
 test('any two teams of a career can be told apart', () => {

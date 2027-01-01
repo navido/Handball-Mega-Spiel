@@ -87,5 +87,6 @@ export function clubTeam(id) {
 }
 // How a club plays: a key of STYLES in sim/tuning.js.
 export const clubStyle = (id) => (clubOf(id) ? lookOf(clubOf(id)).style : 'balanced');
-// The hall of a team, until the clubs get their own stadiums: one of the world trip.
-export const hallOf = (id) => COUNTRIES[(CLUBS.indexOf(clubOf(id)) + 1) % COUNTRIES.length].id;
+// The hall of a team, until the clubs get their own stadiums: the German hall of the world trip.
+// A hall from another country, for example the open stadium of Kenya for Heilbronn, only confuses.
+export const hallOf = () => COUNTRIES[0].id;
