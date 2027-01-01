@@ -23,7 +23,7 @@ The 54 German teams for the mode in `career-goal.md`.
 | 3 | **HC Fjörde** | THW Kiel | Kiel | black, white | Town hall tower with a sailing ship | The Kiel Fjord |
 | 4 | **HC Punktesammler** | SG Flensburg-Handewitt | Flensburg | blue, white, red | Nordertor | Traffic points are kept in Flensburg |
 | 5 | **TV Gummibach** | VfL Gummersbach | Gummersbach | blue, white | Old bailiff's house | Rubber stream |
-| 6 | **Kassel MT** | MT Melsungen | Kassel | red, white | Hercules | Your own idea |
+| 6 | **Kassel MT** | MT Melsungen | Kassel | red, white | Hercules | Named after Kassel, where the club plays |
 | 7 | **HC Dicke Lippe** | TBV Lemgo Lippe | Lemgo | blue, white | House of the Witches' Mayor | "Big lip", somebody who talks big |
 | 8 | **Neckar Miezen** | Rhein-Neckar Löwen | Mannheim | yellow, blue | Water tower | Kitties instead of lions |
 | 9 | **Leine Lulatsche** | TSV Hannover-Burgdorf | Hannover | green, black | New Town Hall | Beanpoles instead of warriors |
