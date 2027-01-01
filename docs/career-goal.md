@@ -107,4 +107,4 @@ Each stage can be played and tested.
 
 ## Open questions
 
-1. Are the 54 names, colours and landmarks in `career-teams.md` approved? Stage 1 waits for this.
+None at the moment. The 54 names in `career-teams.md` are approved. Building starts only after this document is approved.

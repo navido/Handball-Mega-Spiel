@@ -2,7 +2,7 @@
 
 The 54 German teams for the mode in `career-goal.md`.
 
-**Status: draft, waiting for approval.** Nothing is built before the names, colours and landmarks are approved.
+**Status: the names are approved.** Colours and landmarks still need the check below.
 
 ## Rules for this list
 
