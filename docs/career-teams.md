@@ -26,7 +26,7 @@ The 54 German teams for the mode in `career-goal.md`.
 | 6 | **Kassel MT** | MT Melsungen | Kassel | red, white | Hercules | Named after Kassel, where the club plays |
 | 7 | **HC Dicke Lippe** | TBV Lemgo Lippe | Lemgo | blue, white | House of the Witches' Mayor | "Big lip", somebody who talks big |
 | 8 | **Neckar Miezen** | Rhein-Neckar Löwen | Mannheim | yellow, blue | Water tower | Kitties instead of lions |
-| 9 | **Leine Lulatsche** | TSV Hannover-Burgdorf | Hannover | green, black | New Town Hall | Beanpoles instead of warriors |
+| 9 | **HC Leinen Los** | TSV Hannover-Burgdorf | Hannover | green, black | New Town Hall | The river Leine, and "Leinen los", which means cast off |
 | 10 | **Franken Flitzer** | HC Erlangen | Nuremberg | navy, red | Imperial Castle | Speedsters from Franconia. The club plays in Nuremberg |
 | 11 | **TV Spätzle** | TVB Stuttgart | Stuttgart | blue, white | New Palace | The local noodles |
 | 12 | **Wartburg Wichtel** | ThSV Eisenach | Eisenach | blue, yellow | Wartburg castle | Gnomes of the castle |
