@@ -31,7 +31,7 @@ The 54 German teams for the mode in `career-goal.md`.
 | 11 | **TV Spätzle** | TVB Stuttgart | Stuttgart | blue, white | New Palace | The local noodles |
 | 12 | **Wartburg Wichtel** | ThSV Eisenach | Eisenach | blue, yellow | Wartburg castle | Gnomes of the castle |
 | 13 | **HC Franzbrötchen** | HSV Hamburg | Hamburg | blue, red | St. Michael's church | The local pastry |
-| 14 | **Wach Auf Göppi** | Frisch Auf Göppingen | Göppingen | green, white | Hohenstaufen hill | "Wake up" instead of "Fresh up" |
+| 14 | **HC Göppelgänger** | Frisch Auf Göppingen | Göppingen | green, white | Hohenstaufen hill | Göppingen and "Doppelgänger" |
 | 15 | **Lahn Linsen** | HSG Wetzlar | Wetzlar | green, white | Cathedral | City of camera lenses, and lentils |
 | 16 | **Schwebe Schafe** | Bergischer HC | Wuppertal | blue, white | Suspension railway | Floating sheep |
 | 17 | **Viadukt Igel** | SG BBM Bietigheim | Bietigheim | blue, white | Enz viaduct | Hedgehogs at the railway bridge |
