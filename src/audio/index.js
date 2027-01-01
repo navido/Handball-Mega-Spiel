@@ -232,6 +232,14 @@ export function createAudio() {
     },
     end() { [[523, 0], [659, 0.18], [587, 0.36], [784, 0.54]].forEach(([f, at]) => tone(f, 0.35, { type: 'triangle', v: 0.07, at })); },
   };
+  // The coin toss: a quiet hall with a heartbeat, a drum roll while the coin flies, and the ring of the metal
+  const ring = (v, at = 0) => { for (const [f, d] of [[2850, 0.9], [4270, 0.6], [6100, 0.35]]) tone(f, d, { at, v: v * d, a: 0.002, hall: true }); };
+  const toss = {
+    beat() { sfx.drum(0, 0.6); sfx.drum(0.2, 0.35); },
+    throw() { ring(0.09); noise(0.3, { f: 900, to: 3000, q: 1, v: 0.05 }); for (let i = 0; i < 24; i++) sfx.drum(0.1 + i * 0.08, 0.15 + i * 0.014); },
+    land({ floor }) { if (floor) for (let i = 0, at = 0; i < 9; i++) { ring(0.08 * 0.82 ** i, at); at += 0.26 * 0.78 ** i; } else { sfx.catch(); ring(0.03); } },
+    show({ won }) { sfx.drum(0, 1.2); if (won) { sfx.cheer(0.8); sfx.fanfare(); } else sfx.applause(); },
+  };
   function swell(e, seconds) {
     mixCrowd(e, 0.12);
     holdUntil = Date.now() + seconds * 1000;
@@ -267,6 +275,7 @@ export function createAudio() {
     goal: (e) => { sfx.net(); if (e.team === 0) { sfx.cheer(1); sfx.fanfare(); } else sfx.theirs(); },
     net: () => sfx.net(), // only from the goal replay
     ceremony: () => { for (const s of STEPS) { sfx.drum(s.at); sfx.drum(s.at + 0.22); sfx.drum(s.at + RISE); } for (let i = 0; i < 12; i++) sfx.drum(CUP.at + i * 0.13); }, // a step comes up, then the cup comes down
+    toss: (e) => toss[e.part]?.(e),
     champion: () => { sfx.win(); sfx.cheer(1); }, // the ceremony of the World Cup
     drill: (e) => e.good && (e.id === 'move' || e.id === 'pass') && sfx.nice(), // the other lessons have their own sounds
     halftime: () => every('whistle', 400) && sfx.whistle(2, true),

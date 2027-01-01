@@ -75,6 +75,7 @@ export function messageFor(ev, teams) {
     case 'drill':
       if (!ev.good) return m('school.again', 'calm', 10, 1700, tipOf(ev.id, ev.done));
       return ev.id === 'move' || ev.id === 'pass' ? m('school.good', 'small', 2, 700) : null;
+    case 'first': return us ? m('toss.us', 'small', 6, 1600) : m('toss.them', 'small', 6, 1600, null, { team: teams[1].name }); // who throws off
     case 'kickoff': return m('msg.kickoff', 'small', 2, 1000);
     default: return null;
   }

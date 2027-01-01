@@ -19,6 +19,7 @@ This is an open source hobby project that I build for my nephews. It has no ads,
 - **World trip:** twelve countries from Germany to Denmark, and every opponent is stronger than the one before. Each win opens the next country and unlocks a crest symbol or shirt pattern. The trip starts on a 3D world map.
 - **World Cup:** a world ranking, a golden cup and a ceremony on a Viking podium.
 - **Twelve stadiums:** each country has its own stands, light and weather. A TV camera flies in before the match.
+- **Coin toss:** star or ball? Two referees toss a coin in the spotlights, filmed in three different ways. The winner throws off.
 - **Duel:** two phones in the same Wi-Fi or hotspot connect directly with two QR codes, without a server. Each child plays with the own team.
 - **Own team:** choose the name, crest, kit and players. Everything stays on the device.
 - **Two languages:** German and English.

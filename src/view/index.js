@@ -16,10 +16,11 @@ import { INTRO } from '../shared/intro.js';
 import { FLOOR_LIGHT, HALL_LIGHT, flood, house, lightOf, stage } from './light.js';
 import { createShow } from './show.js';
 import { time } from './paint.js';
-import { figureLight, lightFigures, polishFigure, setPolish } from './polish.js';
+import { figureLight, lightFigures, polishFigure, setPolish, spotlight } from './polish.js';
 import { MIRROR, createMirror, createPost } from './post.js';
 import { createMarkers } from './markers.js';
 import { FIRST, createReferees, refereeShirt } from './referee.js';
+import { createTossScene } from './toss.js';
 import { createTrophy } from './trophy.js';
 import { createAtlas } from './atlas.js';
 import { createPodium } from './podium.js';
@@ -111,6 +112,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   let podium = null; // the ceremony of the World Cup, only while it is shown
   const rig = createRig(), trophy = createTrophy(scene);
   rig.setPlace(hall);
+  const centre = createTossScene(scene); // the coin toss
   const show = createShow(scene); show.setHall(hall); show.setTeams(T); post.film(hall.filmed);
   const mood = newMood(); // what the crowd feels, filled every frame
   const fallback = menuState(), editor = editorState();
@@ -141,7 +143,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
       f.mesh.castShadow = !sitting; // the soft shadow is enough on the bench
       ctx.sitting = sitting; ctx.keeper = i % 7 === 0;
       ctx.hasBall = !!state.ball && state.ball.owner === i;
-      ctx.defending = state.phase !== 'menu' && state.phase !== 'halftime' && state.phase !== 'end' && state.possession !== p.team;
+      ctx.defending = state.phase !== 'menu' && state.phase !== 'toss' && state.phase !== 'halftime' && state.phase !== 'end' && state.possession !== p.team;
       ctx.star = state.phase === 'goal' && thrower === i;
       ctx.joy = winner < 0 ? 0 : winner === 2 || winner === p.team ? 1 : -1;
       watch(f, b);
@@ -159,11 +161,12 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
 
   // Only with a real match: neither the menu nor the team editor shows referees.
   function placeReferees(state, b, dt) {
-    const on = state !== fallback && state !== editorView;
-    if (on) referees.step(state, dt * num(state.slowmo, 1)); else referees.reset();
+    const on = state !== fallback && state !== editorView, toss = state === centre.state;
+    if (on && !toss) referees.step(state, dt * num(state.slowmo, 1)); else referees.reset();
     Object.assign(ctx, { sitting: false, keeper: false, hasBall: false, defending: false, star: false, joy: 0, side: 0, seven: false, asks: false });
-    referees.list.forEach((r, n) => {
-      const i = FIRST + n, f = figures[i];
+    referees.list.forEach((own, n) => {
+      const i = FIRST + n, f = figures[i], r = toss ? state.players[i] : own;
+      ctx.hasBall = toss && state.ball.owner === i;
       f.mesh.visible = f.shown = on;
       f.mesh.castShadow = false; // the soft shadow is enough, and it saves a draw call
       if (!on) { shadows.set(i, 0, 999, 0); f.ready = false; return; }
@@ -290,6 +293,8 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     }
     sun.color.lerp(glow.sun, k); fill.color.lerp(glow.sky, k); fill.groundColor.lerp(glow.earth, k);
     bulbs.power += (glow.power - bulbs.power) * k; bulbs.fill += (glow.fill - bulbs.fill) * k; house.uHouse.value += (glow.house - house.uHouse.value) * k;
+    ball.shine(show.dark);
+    stage.uEve.value = spotlight.uStage.value = show.dark;
     sun.intensity = bulbs.power * show.dim; fill.intensity = bulbs.fill * show.dim; stage.uDim.value = show.dim;
     flood.uFlood.value += ((aerial ? FLOOR_LIGHT[hallId].flood : 0) - flood.uFlood.value) * k; mirror.uniforms.uGloss.value = quality === 'high' && !aerial ? 1 : 0; // no reflection of an old picture
     figureLight.uOwn.value += ((aerial ? 0 : 1) - figureLight.uOwn.value) * k; post.blend(k);
@@ -325,18 +330,20 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
         return;
       }
       if (mode === 'podium' && podium) { drawPodium(dt); return; }
-      const s = mode === 'team' ? placeEditor(dt) : (mode === 'match' || mode === 'intro' || mode === 'replay') && state && Array.isArray(state.players) && state.players.length ? state : fallback; // the menu has its own line-up
+      if (mode === 'toss') centre.stand();
+      const s = mode === 'team' ? placeEditor(dt) : mode === 'toss' ? centre.state : (mode === 'match' || mode === 'intro' || mode === 'replay') && state && Array.isArray(state.players) && state.players.length ? state : fallback; // the menu has its own line-up
       last = s;
       placePlayers(s, dt);
       placeBall(s, dt);
       placeImpacts(s, dt);
       freeze.update(dt); // real seconds
+      if (mode === 'toss') { centre.film(figures, rig.calm); rig.setShot(centre.path); }
       rig.update(s === fallback || s === editorView ? null : s, dt);
       markers.update(mode === 'match' && s !== fallback ? s : null, where, dt);
       trophy.update(rig.cam, dt, rig.calm);
       const aerial = mode === 'intro' && rig.outside;
       time.value = (time.value + dt) % 3600;
-      show.update(dt, mode === 'intro' && !aerial ? rig.introT : -1, quality !== 'low', rig.calm || aerial);
+      show.update(dt, mode === 'intro' && !aerial ? rig.introT : -1, quality !== 'low', rig.calm || aerial, mode === 'toss' ? centre.light() : null);
       setLight(aerial, dt);
       hall.update(dt, crowdMood(s, mode, mood), rig.cam.position.y, aerial, mode === 'match' && s !== fallback && Array.isArray(s.score) ? s.score : null, quality === 'low' ? null : post.picture());
       confetti.update(dt);
@@ -417,8 +424,9 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     },
 
     setMode(m) {
-      const next = m === 'menu' || m === 'team' || m === 'intro' || m === 'replay' || m === 'map' || (m === 'podium' && podium) ? m : 'match';
-      if ((next === 'replay') !== (mode === 'replay')) { // a cut: nobody glides from the old place to the new one
+      const next = m === 'menu' || m === 'team' || m === 'intro' || m === 'replay' || m === 'map' || (m === 'podium' && podium) || (m === 'toss' && centre.on) ? m : 'match';
+      if (next !== 'toss') centre.set(null);
+      if (['replay', 'toss'].some((k) => (next === k) !== (mode === k))) { // a cut: nobody glides from the old place to the new one
         for (const f of figures) { f.ready = false; f.motion = newMotion(); }
         ballStarted = false; referees.reset();
       }
@@ -439,6 +447,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     },
     get podiumT() { return podium ? podium.t : -1; }, // seconds since the ceremony began, -1 = none
     mapSpots() { return atlas ? atlas.spots : []; }, // [{ id, x, y }] in CSS pixels: where the markers of the ui stand
+    startToss(toss) { centre.set(toss); view.setMode('toss'); }, // the coin toss of shared/toss.js. Main moves its time
     startReplay(clip) { confetti.clear(); rig.startReplay(clip); view.setMode('replay'); },
     get calm() { return rig.calm; },
     intro() { return { t: rig.introT, open: hall.open, done: rig.introT >= (rig.calm ? INTRO.calm : INTRO.seconds) }; },

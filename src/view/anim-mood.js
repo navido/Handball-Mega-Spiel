@@ -1,5 +1,6 @@
 // Celebrations, disappointment, the bench and waiting. T = seconds for repeating moves, t = seconds since the anim began.
-import { J, arms, legs, mix } from './anim-pose.js';
+import { TOSS } from '../shared/toss.js';
+import { J, arms, legs, mix, play } from './anim-pose.js';
 import { cheerOf } from './anim-style.js';
 import { smooth } from './geo.js';
 
@@ -83,6 +84,17 @@ export function refereePose(P, name) {
   arms(P, whistles ? -1.33 : P[J.aRx], whistles ? -0.6 : P[J.aRo], whistles ? -1.5 : P[J.eR], ...LEFT_ARM[name]);
   if (!whistles) return;
   P[J.tx] = 0.02; P[J.ty] = 0; P[J.hx] = 0;
+}
+
+// The coin toss: the coin lies on the right hand, flies up and comes back.
+// s = seconds since the choice, below 0 = still waiting. floor = the coin falls on the floor, nobody catches it
+const { release: GO, land: LAND } = TOSS;
+const RIGHT = [[0, -0.3, 0.02, -1.3], [GO - 0.2, -0.1, 0.02, -1.05], [GO, -0.95, 0.02, -1.35], [GO + 0.3, -0.75, 0.05, -1.3], [LAND - 0.3, -0.45, 0, -1.25], [LAND, -0.25, 0, -1.2], [LAND + 0.25, -0.35, 0, -1.3]];
+export function tossPose(P, s, floor) {
+  arms(P, -0.3, 0.02, -1.3, 0.02, 0.1, -0.2);
+  play(P, RIGHT, [J.aRx, J.aRo, J.eR], s, smooth(0, 0.05, s));
+  if (floor) arms(P, 0.02, 0.12, -0.25, 0.02, 0.12, -0.25, smooth(GO + 0.5, GO + 1, s));
+  P[J.tx] = 0.05;
 }
 
 // joy: 1 = own goal or win, -1 = goal of the others, 0 = nothing. tense = a shot is in the air.

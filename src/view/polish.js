@@ -7,6 +7,8 @@ import { makeNoise } from './noise.js';
 // The light of the players in the hall. It does not depend on the light of the hall, so both can change on their own.
 // uOwn: 1 = this light, 0 = the light of the scene, for the TV flight outside.
 export const figureLight = { uSun: { value: new THREE.Color() }, uSky: { value: new THREE.Color() }, uEarth: { value: new THREE.Color() }, uOwn: { value: 1 } };
+// Spotlights on the centre: uRing = metres around it that are bright, uStage = 1 during the coin toss. Who stands outside is nearly dark.
+export const spotlight = { uStage: { value: 0 }, uRing: { value: 2.5 } };
 export function lightFigures({ sun, sky, ground }) {
   figureLight.uSun.value.set(sun).multiplyScalar(1.06); figureLight.uSky.value.set(sky).multiplyScalar(0.56); figureLight.uEarth.value.set(ground).multiplyScalar(0.56);
 }
@@ -32,14 +34,15 @@ export function polishFigure(material) {
   material.defines = { ...material.defines, POLISH: '' };
   material.userData.polish = true;
   material.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, figureLight, { uNoise: { value: noise() }, uMark: mark });
+    Object.assign(s.uniforms, figureLight, spotlight, { uNoise: { value: noise() }, uMark: mark });
     s.vertexShader = `
-uniform vec3 uSun; uniform vec3 uSky; uniform vec3 uEarth; uniform float uOwn;
+uniform vec3 uSun; uniform vec3 uSky; uniform vec3 uEarth; uniform float uOwn, uStage, uRing; varying float vSpot;
 #ifdef POLISH
 varying vec3 vEdgeN; varying vec3 vEdgeV; varying vec3 vBind; varying float vGloss;
 attribute float gloss;
 #endif
 ` + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+  vSpot = mix(1., mix(1.12, .13, smoothstep(uRing * .8, uRing * 1.5, length((modelMatrix * vec4(transformed, 1.)).xz))), uStage);
 #ifdef POLISH
   vEdgeN = transformedNormal; vEdgeV = -mvPosition.xyz; vBind = position;
   vGloss = gloss;
@@ -49,7 +52,7 @@ attribute float gloss;
   vIndirectFront = mix(vIndirectFront, PI * mix(uEarth, uSky, .5 + .5 * dot(geometry.normal, hemisphereLights[0].direction)), uOwn);
 #endif`);
     s.fragmentShader = `
-uniform float uMark; uniform vec3 uSun; uniform float uOwn;
+uniform float uMark; uniform vec3 uSun; uniform float uOwn; varying float vSpot;
 // Bright spots roll off softly instead of clipping. Everything below KNEE stays as it is, so shirts keep their colours.
 vec3 film(vec3 color) {
   const float KNEE = .62;
@@ -78,7 +81,7 @@ varying vec3 vEdgeN; varying vec3 vEdgeV; varying vec3 vBind; varying float vGlo
   outgoingLight += lamp * edge * edge * edge * above * (.1 + diffuseColor.rgb * .5);
   float shine = max(dot(eN, normalize(eL + eV)), 0.);
   outgoingLight += lamp * gleam * (pow(shine, 38.) * .5 + pow(shine, 8.) * .06);
-#endif`).replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb = film(gl_FragColor.rgb);')
+#endif`).replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb = film(gl_FragColor.rgb * vSpot);')
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a = 1. - uMark;');
   };
   return material;

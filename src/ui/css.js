@@ -248,6 +248,28 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms .hms-skip:focus-visible>span{outline:4px solid var(--sky);outline-offset:3px}
 .hms-skip>span{display:flex;align-items:center;gap:6px;background:var(--sun);color:var(--navy);border-radius:14px;padding:9px 16px 9px 11px;font-size:20px;font-weight:900}
 
+/* coin toss: a wide picture like on TV. The two sides of the coin are large buttons */
+.hms-toss::before,.hms-toss::after{content:"";position:absolute;left:0;right:0;height:7%;background:#050914}
+.hms-toss::before{top:0}.hms-toss::after{bottom:0}
+.hms-toss .hms-live-tv{top:calc(9% + var(--st))}
+.hms .hms-toss .hms-skip{inset:auto 0 0 auto;width:auto;height:auto;padding:12px var(--sr) calc(10vh + var(--sb)) 12px}
+.hms-ask{position:absolute;left:0;right:0;bottom:calc(9vh + var(--sb));display:flex;flex-direction:column;align-items:center;gap:8px;animation:hms-rise .35s ease-out}
+.hms-ask b{font-size:1.9em;font-weight:900}
+.hms-ask>div{display:flex;gap:26px}
+.hms .hms-coin{width:88px;height:88px;padding:0;border-radius:50%;color:#8a5200;background:radial-gradient(circle at 35% 28%,#fff3b8,#ffcf3f 45%,#e09a10);box-shadow:inset 0 0 0 5px rgba(138,82,0,.55),0 6px 0 #a86400,0 10px 22px rgba(0,0,0,.5)}
+.hms .hms-coin svg{width:56px;height:56px;animation:hms-pulse .6s infinite alternate ease-in-out}
+.hms .hms-coin+.hms-coin svg{animation-delay:.6s}
+.hms .hms-coin.ball{color:#3d5384;background:radial-gradient(circle at 35% 28%,#fff,#dfe7f4 45%,#a9b8d4);box-shadow:inset 0 0 0 5px rgba(61,83,132,.5),0 6px 0 #6b7da6,0 10px 22px rgba(0,0,0,.5)}
+.hms-toss .hms-lower{bottom:calc(10vh + var(--sb))}
+.hms-toss .hms-lower .tm{transition:opacity .3s,filter .3s}
+.hms-toss .hms-lower .tm.lost{opacity:.45;filter:saturate(.4)}
+.hms-disc{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;flex:none;color:#8a5200;background:#ffcf3f;box-shadow:inset 0 0 0 2px rgba(138,82,0,.6)}
+.hms-disc.ball{color:#3d5384;background:#dfe7f4;box-shadow:inset 0 0 0 2px rgba(61,83,132,.6)}
+.hms .hms-disc svg{width:24px;height:24px}
+.hms-won{position:absolute;left:calc(var(--sl) + 336px);right:calc(var(--sr) + 130px);bottom:calc(10vh + var(--sb));text-align:center}
+.hms-won b{display:block;font-size:3.2em;line-height:1.05;font-weight:900;color:var(--sun);animation:hms-pop .38s cubic-bezier(.2,1.7,.4,1)}
+.hms-won span{display:block;font-size:1.5em;font-weight:800;margin-top:.2em}
+
 /* match HUD, in px so that it never grows above 44 px */
 .hms-hud{position:absolute;inset:0;font-size:16px}
 .hms-bar{position:absolute;top:calc(5px + var(--st));left:50%;transform:translateX(-50%);height:38px;display:flex;align-items:stretch;border-radius:12px;overflow:hidden;background:var(--panel);font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}

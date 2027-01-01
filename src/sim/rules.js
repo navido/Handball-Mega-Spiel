@@ -196,7 +196,7 @@ export function resume(m) {
   const s = m.state;
   s.half = 2;
   s.clock = m.halfSeconds;
-  lineUp(m, AWAY);
+  lineUp(m, 1 - m.first);
 }
 
 // ---- Tackles and fouls --------------------------------------------------------

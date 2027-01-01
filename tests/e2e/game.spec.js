@@ -538,20 +538,74 @@ test('the TV intro shows the stadium and both teams, then the match starts', asy
   await expect(page.locator('.hms-lower.place')).toBeHidden();
   expect(await page.evaluate(() => [__game.state.phase, __game.state.clock])).toEqual(['kickoff', 20]); // the match waits
   await page.evaluate(() => __game.run(5));
-  expect(await page.evaluate(() => __game.mode)).toBe('match');
+  expect(await page.evaluate(() => __game.mode)).toBe('toss');
   await expect(page.locator('.hms-intro')).toBeHidden();
 });
 
-test('a tap ends the intro, and a second match starts without it', async ({ page }) => {
+test('the child chooses a side of the coin, and the winner of the toss throws off', async ({ page }) => {
+  for (const scene of [0, 1, 2]) {
+    await open(page, '?seed=5&half=20', `&quality=low&scene=${scene}`);
+    await page.evaluate(() => __game.manual(true));
+    await travel(page, 'germany');
+    await page.locator('[data-act=skip]').tap();
+    await page.evaluate(() => __game.run(2));
+    await expect(page.locator('.hms-ask')).toContainText('Stern oder Ball?');
+    await page.getByRole('button', { name: 'Ball', exact: true }).tap();
+    await page.evaluate(() => __game.run(4));
+    const { up, pick, winner, at } = await page.evaluate(() => { const { up, pick, winner, scene } = __game.toss; return { up, pick, winner, at: scene }; });
+    expect([at, pick, winner]).toEqual([scene, 1, up === 1 ? 0 : 1]);
+    await expect(page.locator('.hms-won')).toContainText(up === 1 ? 'Ball!Du fängst an!' : 'Stern!Hafenhaie: Anwurf!');
+    await page.evaluate(() => __game.run(3));
+    expect(await page.evaluate(() => [__game.mode, __game.state.possession, __game.state.clock])).toEqual(['match', winner, 20]);
+    await expect(page.locator('.hms-msg')).toBeHidden(); // the child has seen it
+  }
+});
+
+test('the coin toss ends with a button at any time, and the match says who throws off', async ({ page }) => {
+  await open(page, '?seed=5&half=20', '&quality=low');
+  await page.evaluate(() => __game.manual(true));
+  await travel(page, 'germany');
+  await page.locator('[data-act=skip]').tap();
+  const first = await page.evaluate(() => __game.toss.scene);
+  await page.getByRole('button', { name: 'Weiter' }).tap();
+  expect(await page.evaluate(() => __game.mode)).toBe('match');
+  const team = await page.evaluate(() => __game.state.possession);
+  await expect(page.locator('.hms-msg')).toContainText(team ? 'Hafenhaie: Anwurf!' : 'Du fängst an!');
+  // a new match has a new toss with another scene
+  await page.getByRole('button', { name: /pause/i }).first().tap();
+  await page.getByRole('button', { name: 'Neu starten' }).tap();
+  expect(await page.evaluate(() => __game.mode)).toBe('toss');
+  expect(await page.evaluate(() => __game.toss.scene)).not.toBe(first);
+});
+
+test('the coin toss stays inside the budget of a frame', async ({ page }) => {
+  await open(page, '?seed=5', '');
+  await page.evaluate(() => __game.manual(true));
+  await travel(page, 'germany');
+  const most = await page.evaluate(() => {
+    document.querySelector('[data-act=skip]').click();
+    const g = __game, most = { calls: 0, triangles: 0 }, look = () => { const s = g.view.stats(); for (const k in most) most[k] = Math.max(most[k], s[k]); };
+    for (let i = 0; i < 3; i++) { g.run(0.7); look(); }
+    g.toss.choose(0);
+    for (let i = 0; i < 6; i++) { g.run(0.9); look(); }
+    return most;
+  });
+  expect(most.calls).toBeLessThanOrEqual(110);
+  expect(most.triangles).toBeLessThanOrEqual(250000);
+});
+
+test('a tap ends the intro, and a second match starts with the coin toss', async ({ page }) => {
   await open(page, '?seed=5&half=20', '&quality=low');
   await travel(page, 'germany');
   await page.waitForTimeout(700); // the first half second ignores taps
   await page.touchscreen.tap(300, 150);
+  await expect.poll(() => page.evaluate(() => __game.mode)).toBe('toss');
+  await page.getByRole('button', { name: 'Weiter' }).tap();
   await expect.poll(() => page.evaluate(() => __game.mode)).toBe('match');
   await page.getByRole('button', { name: /pause/i }).first().tap();
   await page.waitForTimeout(700);
   await page.getByRole('button', { name: 'Neu starten' }).tap();
-  await expect.poll(() => page.evaluate(() => __game.mode)).toBe('match');
+  await expect.poll(() => page.evaluate(() => __game.mode)).toBe('toss');
 });
 
 // The full picture of three countries per test: every shader has to compile, from outside and from inside.
@@ -565,7 +619,9 @@ for (const lands of [ALL.slice(0, 3), ALL.slice(3, 6), ALL.slice(6, 9), ALL.slic
       const calls = await page.evaluate(() => { const { view, state } = __game; view.render(state, 0.1); view.render(state, 0.1); return view.stats().calls; });
       expect(calls).toBeGreaterThan(30);
       expect(calls).toBeLessThan(140);
-      await page.evaluate(() => { document.querySelector('[data-act=skip]').click(); __game.view.render(__game.state, 0.1); });
+      await page.evaluate(() => { document.querySelector('[data-act=skip]').click(); __game.view.render(__game.state, 0.1); }); // the coin toss
+      expect(await page.evaluate(() => __game.mode)).toBe('toss');
+      await page.evaluate(() => { document.querySelector('[data-act=tossDone]').click(); __game.view.render(__game.state, 0.1); });
       expect(await page.evaluate(() => __game.mode)).toBe('match');
       await page.evaluate(() => document.querySelector('[data-screen=pause] [data-act=quit]').click());
     }

@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { COUNTRIES } from '../../src/shared/world.js';
 import { INTRO } from '../../src/shared/intro.js';
-import { DARKEST, FLOOR_LIGHT, HALL_LIGHT, house, lampsOf, stage } from '../../src/view/light.js';
+import { DARKEST, TOSS_DARK, FLOOR_LIGHT, HALL_LIGHT, house, lampsOf, stage } from '../../src/view/light.js';
 import { WALL, scorer, wallCorners } from '../../src/view/wall.js';
 import { dimmed, housed, painted, walled } from '../../src/view/paint.js';
-import { FLASH, createFlashes, createShow, dimOf, lampColor, showLevel, sweepLevel } from '../../src/view/show.js';
+import { FLASH, createFlashes, createShow, dimOf, lampColor, showLevel, sweepLevel, tossAim } from '../../src/view/show.js';
 
 const TEAMS = [{ colors: { shirt: '#ff7a1a' } }, { colors: { shirt: '#1a6fd0' } }];
 const SEATS = Array.from({ length: 300 }, (_, i) => [-15 + (i % 40), 1 + Math.floor(i / 40), -16 - Math.floor(i / 40), 0, 0.5]);
@@ -23,17 +23,18 @@ test('the hall light of every country is pale and bright, and the stands are dar
   }
 });
 
-test('the light show starts inside the hall and ends at full light before the match', () => {
+test('the light show starts inside the hall and stays dark until the coin toss', () => {
   for (const [open, night] of [[false, 0], [true, 0], [true, 1]]) {
     let most = 0, old = null;
     for (let t = -1; t <= INTRO.seconds + 1; t += 0.05) {
       const v = showLevel(t, open, night), dim = dimOf(v);
       assert.ok(dim >= DARKEST - 1e-9 && dim <= 1, `dim ${dim} at ${t}`);
-      if (t < INTRO.inside - 0.01 || t >= INTRO.seconds - 0.15) assert.equal(v, 0, `level at ${t}`);
+      if (t < INTRO.inside - 0.01) assert.equal(v, 0, `level at ${t}`);
       // only the cut into a closed hall may be sudden
       if (old !== null && (open || t > INTRO.inside + 0.1)) assert.ok(Math.abs(v - old) < 0.1, `jump at ${t}`);
       old = v; most = Math.max(most, v);
     }
+    assert.equal(old, most); // no playing light yet
     assert.equal(most > 0.9, !open);
     assert.ok(open ? most > 0.3 : true);
   }
@@ -76,6 +77,21 @@ test('the show draws nothing while nothing happens, and nothing with reduced mot
   show.update(0.1, -1, true, false); assert.ok(show.dim < 0.6);
   for (let i = 0; i < 8; i++) show.update(0.1, -1, true, false);
   assert.equal(show.dim, 1);
+});
+
+test('during the coin toss only the spotlights are on, also with reduced motion, and then the light comes back', () => {
+  const scene = new THREE.Scene(), show = createShow(scene), toss = { scene: 0, t: 4, winner: null, z: 0, flash: false }, drawn = () => scene.children.filter((m) => m.visible).length;
+  show.setHall({ open: true, mood: {}, seats: SEATS, heightAt: (d) => (d < 0 ? 0 : 1 + d * 0.6) }); show.setTeams(TEAMS);
+  show.update(0.1, -1, true, false, toss); assert.ok(Math.abs(show.dim - TOSS_DARK) < 1e-9); assert.ok(drawn() >= 2);
+  show.update(0.1, -1, true, false); assert.ok(show.dim < 0.5, 'not at once');
+  for (let i = 0; i < 12; i++) show.update(0.1, -1, true, false);
+  assert.equal(show.dim, 1); assert.equal(show.dark, 0);
+  show.update(0.1, -1, true, true, toss); assert.ok(show.dim < 0.1); assert.equal(drawn(), 2); // beams and pools, no flashes
+  show.update(0.1, -1, false, false, toss); assert.ok(scene.children[0].visible, 'the spot on the floor also in low quality');
+  for (let scene1 = 0; scene1 < 3; scene1++) for (const winner of [null, 0, 1]) for (let i = 0; i < 6; i++) {
+    const [x, z, r] = tossAim(i, { scene: scene1, t: 3, winner, z: winner === null ? 0 : winner ? 1.4 : -1.4 });
+    assert.ok(Math.hypot(x, z) < 2 && r > 1, `spot ${i} misses the centre`);
+  }
 });
 
 test('stands, walls and lamps share the light of the hall, buildings outside do not', () => {

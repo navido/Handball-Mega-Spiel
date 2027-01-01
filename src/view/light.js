@@ -5,8 +5,10 @@ export const lightOf = (look) => ({ ...DAY, ...look.light });
 // Brightness of the stands and the crowd: 1 = as bright as the court. Shared by the shaders of the stands and the crowd.
 export const house = { uHouse: { value: 0.72 } };
 // Lamps, boards and wall pictures get no light from the scene. They follow the light show with this value, 1 = full light.
-export const stage = { uDim: { value: 1 } };
+// uEve: 1 = evening for the coin toss, also in a stadium without a roof.
+export const stage = { uDim: { value: 1 }, uEve: { value: 0 } };
 export const DARKEST = 0.4; // light of the hall in the darkest moment of the light show
+export const TOSS_DARK = 0.07; // and during the coin toss: only the spotlights are on
 
 // Light of the court, the ball and the stands: lamp and its power, light from above and from the floor and their power, house = brightness of the stands.
 // Warm, cool or sunny, but always pale and about equally bright, so that the court looks clear everywhere.
