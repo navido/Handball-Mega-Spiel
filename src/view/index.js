@@ -452,6 +452,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     get calm() { return rig.calm; },
     intro() { return { t: rig.introT, open: hall.open, done: rig.introT >= (rig.calm ? INTRO.calm : INTRO.seconds) }; },
     showPlayer(index) { shownPlayer = Number.isInteger(index) && index >= 0 && index < 7 ? index : null; rig.closeUp(shownPlayer !== null); },
+    get hallId() { return hallId; },
     setHall(id) { if (id !== hallId && HALLS[id]) { hallId = id; hall.dispose(); hall = buildHall(scene, T, HALLS[id], id, mirror.uniforms); rig.setPlace(hall); show.setHall(hall); post.film(hall.filmed); } },
     setTeams(list) { T = readTeams(list); dress(); hall.setTeams(T); show.setTeams(T); },
     setQuality(q) { const n = q === 'low' || q === 'medium' ? q : 'high'; if (n !== quality) { quality = n; applyQuality(); } },

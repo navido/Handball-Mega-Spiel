@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCareer, matchday, played, recordMatchday, table } from '../../src/shared/league.js';
 import { getLanguage, setLanguage } from '../../src/shared/i18n.js';
-import { climbs, firstView, isFull, isLong, markOf, outcome, ownFirst, readingTime, resultText, rowText, scrollFor, signed, tableCss, tableHtml, wayOf } from '../../src/ui/career/table.js';
+import { climbs, firstView, hasWay, isFull, isLong, isWide, markOf, outcome, ownFirst, readingTime, resultText, rowText, scrollFor, signed, tableCss, tableHtml, unranked, wayOf } from '../../src/ui/career/table.js';
 
 const play = (teams, days, score = [9, 7]) => { let c = createCareer({ team: 'own', teams, legs: 1, difficulty: 'easy', seed: 5 }); while (played(c) < days) c = recordMatchday(c, score); return c; };
 const inLanguage = (lang, fn) => { const old = getLanguage(); setLanguage(lang); try { fn(); } finally { setLanguage(old); } };
@@ -71,7 +71,18 @@ test('the results come first only right after a matchday and only with motion', 
   assert.ok(readingTime(9) > readingTime(5) && readingTime(9) < 6000);
 });
 
+test('before the first match nobody has a place, and after it nobody comes from one', () => {
+  const name = (id) => ({ own: 'Zebras' }[id] || id), rows = table(play(10, 0), 3), list = unranked(rows, name);
+  assert.deepEqual(list.map((r) => r.id).sort(), rows.map((r) => r.id).sort());
+  assert.equal(list[9].id, 'own', 'the order of the names');
+  for (const r of list) assert.deepEqual([r.place, r.zone, markOf(r, 1)], [null, null, null]);
+  inLanguage('de', () => assert.equal(rowText(list[9], 'Zebras', 3), 'Zebras. Noch kein Spiel. Das bist du!'));
+  assert.deepEqual([0, 1, 2].map((days) => hasWay(play(10, days), true)), [false, false, true]);
+  assert.equal(hasWay(play(10, 5), false), false);
+});
+
 test('long names get smaller letters', () => {
+  assert.deepEqual(['MAMMUTMONSTER!', 'Hauptstadt Hunde', 'Blitzfüchse'].map(isWide), [true, false, false]);
   assert.deepEqual(['Heinzelmännchen', 'Hauptstadt Hunde', 'Tee Titanen'].map(isLong), [true, false, false]);
   assert.deepEqual(['Hauptstadt Hunde', 'Tee Titanen'].map(isFull), [true, false]);
 });

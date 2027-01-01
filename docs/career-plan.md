@@ -2,7 +2,7 @@
 
 How the work from `career-goal.md` is split between agents. One lead agent plans, hands out and checks. 78 other agents each have one small task.
 
-**Status: draft. No agent has been started.**
+**Status: steps 1 to 3 are done, version 5.5. The league can be played. Steps 4 to 8 wait for approval.**
 
 ## Rules for all agents
 

@@ -28,6 +28,7 @@ test('a screen reader hears everything that the card shows', () => {
   setLanguage('de');
   assert.equal(describe('Blitz', o), 'Blitz, 3. Liga, Platz 4, Saison 2, 5 von 9 Spielen gespielt');
   assert.equal(describe('Blitz', { ...o, played: 9, over: true }), 'Blitz, 3. Liga, Platz 4, Saison 2, Fertig!');
+  assert.equal(describe('Blitz', { ...o, played: 0 }), 'Blitz, 3. Liga, Saison 2, 0 von 9 Spielen gespielt'); // nobody has earned a place yet
   setLanguage('en');
   assert.equal(describe('Blitz', o), 'Blitz, League 3, Place 4, Season 2, 5 of 9 matches played');
   setLanguage('de');

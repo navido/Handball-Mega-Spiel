@@ -2,6 +2,7 @@
 //   npx esbuild dev/ui/main.js --bundle --outfile=<scratch>/main.js && cp dev/ui/index.html <scratch>/
 // The league career: open index.html?career=start | pick | table | season. All buttons work, "kick-off" plays a match with a random result.
 //   More for 'table' and 'season': &team=own | <club id>  &teams=10 | 18  &legs=1 | 2  &days=<played matchdays>  &season=<number>  &seed=<number>  &lang=de | en
+//   &mood=champion | up | stay | down plays the seasons that lead to this end, for 'season' (instead of days and season).
 //   &moved=1 opens the table like right after a match. &legend=1 opens the mode "legend" (all screens).
 // In the console: dev.careers, dev.scene('attack'), dev.ui.event({ type: 'goal', team: 0, player: 2 }), dev.log
 import { TEAMS } from '../../src/shared/teams.js';
@@ -107,11 +108,18 @@ const careerOptions = {
   onCareerEnd: () => { log.push(['careerEnd']); ui.career.showSeason({ career: careers.slots[slot], own }); },
   onCareerNext: (choice) => { log.push(['careerNext', choice]); change((c) => nextSeason(c, choice)); openCareer(); },
 };
+// The seasons that lead to each end: won or lost completely.
+const MOODS = { champion: [1, 1, 1], up: [1], stay: [0], down: [1, 0] };
+function inMood(mood) {
+  let career = createCareer({ team: query.get('team') || 'own', teams: Number(query.get('teams')) || 10, legs: Number(query.get('legs')) || 1, difficulty: 'easy', seed: Number(query.get('seed')) || 1 });
+  for (const won of MOODS[mood]) { career = nextSeason(career); while (!isOver(career)) career = recordMatchday(career, won ? [12, 6] : [6, 12]); }
+  return career;
+}
 const SCREENS = {
   start: openSaves,
   pick: () => ui.career.showPick({ slot: 2, own, difficulty: 'easy' }),
   table: () => openCareer(query.has('moved')),
-  season: () => { change((c) => (isOver(c) ? c : playTo(c, Infinity))); ui.career.showSeason({ career: careers.slots[slot], own }); },
+  season: () => { change((c) => (MOODS[query.get('mood')] ? inMood(query.get('mood')) : isOver(c) ? c : playTo(c, Infinity))); ui.career.showSeason({ career: careers.slots[slot], own }); },
 };
 const ui = createUI(document.getElementById('ui'), {
   teams, team: cleanTeam(null), project: view.project, ...careerOptions,

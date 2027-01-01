@@ -73,23 +73,25 @@ For tests: `?welcome=0` leaves out the question to new players.
 
 ## League career
 
-The second mode beside the world trip, see `career-goal.md`. This section is the contract for stage 1 (the league). The parts are built by several agents at the same time, so every file has one owner.
+The second mode beside the world trip, see `career-goal.md`. Stage 1 (the league) is finished and can be played: three saves, all four lengths of a season, tables, promotion and relegation. The matches take place in the halls of the world trip until the clubs get their own.
 
-| File | What it does | Owner in step 2 |
-|---|---|---|
-| `src/shared/rng.js` | seeded random numbers, also for the sim | nobody |
-| `src/shared/clubs.js` | the 54 clubs: names, cities, order, strength | nobody |
-| `src/shared/league.js` | the rules: fixtures, results, tables, promotion, saved form | nobody |
-| `src/shared/texts/career-common.js` | texts that several screens use | nobody |
-| `src/ui/career/index.js`, `src/ui/career/parts.js` | connect the screens; shared parts | nobody |
-| `src/ui/career/start.js`, `src/shared/texts/career-start.js` | the 3 saves | Menu start |
-| `src/ui/career/pick.js`, `src/shared/texts/career-pick.js` | choice of team, length, difficulty | Choice of team |
-| `src/ui/career/table.js`, `src/shared/texts/career-table.js` | home screen of the career: tables, results, next match | Tables |
-| `src/ui/career/season.js`, `src/shared/texts/career-season.js` | end of a season | End of the season |
-| `src/shared/league-sim.js` | results of all matches that the child does not play | Simulation |
-| `src/shared/club-looks.js` | crests, kits, players and style of the clubs | Crests, kits, players |
+| File | What it does |
+|---|---|
+| `src/shared/rng.js` | seeded random numbers, also for the sim |
+| `src/shared/clubs.js` | the 54 clubs: names, cities, order, strength |
+| `src/shared/club-looks.js` | crests, kits, players and style of the clubs |
+| `src/shared/league.js` | the rules: fixtures, results, tables, promotion, saved form |
+| `src/shared/league-sim.js` | results of all matches that the child does not play |
+| `src/shared/texts/career-common.js` | texts that several parts use, also the end card, the pause and the TV intro |
+| `src/shared/texts/career-start.js`, `-pick.js`, `-table.js`, `-season.js` | texts of one screen each |
+| `src/ui/career/index.js`, `src/ui/career/parts.js` | connect the screens; shared parts |
+| `src/ui/career/start.js` | the 3 saves |
+| `src/ui/career/pick.js` | choice of team, length, difficulty |
+| `src/ui/career/table.js` | home screen of the career: tables, results, next match |
+| `src/ui/career/season.js` | end of a season |
+| `src/main.js` | the running career, its matches, storage |
 
-"Nobody" means: no agent of step 2 changes the file. Also shared and closed in step 2: `src/main.js`, `src/ui/index.js`, `src/ui/css.js`, `src/ui/icons.js`, `src/shared/i18n.js`, `src/shared/crest.js`, this file, `dev/`, and the tests that exist. Every agent brings a test file of its own: `tests/unit/career-start.test.js`, `career-pick.test.js`, `career-table.test.js`, `career-season.test.js`, `league-sim.test.js`, `club-looks.test.js`. An agent who needs a change in a closed file reports it to the lead.
+Each file has a unit test. `tests/e2e/career.spec.js` plays whole seasons in the real game.
 
 ### Clubs: `src/shared/clubs.js`
 
@@ -107,7 +109,7 @@ Names and order are approved in `career-teams.md`. Names are the same in both la
 
     lookOf(club) -> { short, pattern, crest: { shape, symbol, color, path? }, colors: { shirt, shorts, accent, keeper }, spare: [kits], players: [7 x { name, nr, look: { skin, hair, hairStyle } }], style }
 
-The only export. Today everything is generated. The comment in the file says what each value may be.
+The only export. Every club is made by hand: one block for each in `LOOKS`, with its own crest, kit, away kit, style and seven players. The comment in the file says what each value may be.
 
 - `crest.path` is a drawing of its own in a 24 x 24 box (SVG path data, `evenodd`). `crestSvg()` and `drawCrest()` use it instead of `SYMBOLS[symbol]`. So new symbols need no change in `crest.js` and do not appear in the team editor.
 - `tests/unit/clubs.test.js` checks the form, and that every pair of teams can be told apart with `dressPair()`.
@@ -117,7 +119,7 @@ The only export. Today everything is generated. The comment in the file says wha
 
     simulate({ home, away, rng, league }) -> [goals of home, goals of away]
 
-`home` and `away` are levels 0..1 from `levelOf()`; in one league they are at most 0.4 apart. `rng` is the only source of chance, and any number of draws is fine. The home advantage is inside of `simulate()`. Goals that `career-goal.md` asks for: each team 5 to 14 goals, about 1 draw in 10, the best team wins the league in about half of the seasons. Measure whole seasons with `createCareer()`, `recordMatchday()` and `nextSeason()`.
+`home` and `away` are levels 0..1 from `levelOf()`; in one league they are at most 0.4 apart. `rng` is the only source of chance, and any number of draws is fine. The home advantage is inside of `simulate()`. A match is a row of attacks, each one a goal or not. `tests/unit/league-sim.test.js` measures the goals of `career-goal.md`: each team 5 to 14 goals, about 1 draw in 10, the best team wins the league in about half of the seasons. Measure whole seasons with `createCareer()`, `recordMatchday()` and `nextSeason()`.
 Stage 2 may add more fields to the argument and further exports, for example for the scorers.
 
 ### Rules: `src/shared/league.js`
@@ -127,6 +129,7 @@ All functions are pure: they return a new career and leave the old one alone. Da
     createCareer({ team, teams: 10|18, legs: 1|2, difficulty, seed }) -> career    // everyone starts in league 3
     setDifficulty(career, difficulty) -> career        // allowed between two matches
     nextMatch(career) -> { day, of, opponent: id, home: bool, level, style, difficulty, help: false } | null   // null = the season is over
+    pairing(career) -> { home: id, away: id, opponent: id }   // of the next match, or of the last one when the season is over
     recordMatchday(career, [child, opponent]) -> career   // like state.score, also in an away match. Simulates and stores all other matches
     nextSeason(career, { teams, legs, difficulty }) -> career   // only after the last matchday, otherwise nothing changes
 
@@ -173,10 +176,10 @@ Each screen file exports three things: `<name>Html`, `<name>Css` and `create<Nam
 |---|---|---|---|
 | `start.js` | `careerStart` | `{ slots: [3 x career or null], own }` | `open(slot)`, `create(slot)`, `remove(slot)` after the question |
 | `pick.js` | `careerPick` | `{ slot, own, difficulty }` | `start(slot, { team, teams, legs, difficulty })` |
-| `table.js` | `careerTable` | `{ career, own, moved }` | `play()`, `end()` when the season is over, `difficulty(d)` |
+| `table.js` | `careerTable` | `{ career, own, moved: bool }` | `play()`, `end()` when the season is over, `difficulty(d)` |
 | `season.js` | `careerSeason` | `{ career, own }` | `next({ teams, legs, difficulty })` |
 
-`own` is the child's own team as a ready team, in every screen. `slot` is 0..2. `moved` is true right after a matchday: show its results, then move the rows from `table(career, league, played(career) - 1)` to `table(career, league)`. A screen computes what it shows with the functions of `league.js` and never changes a career.
+`own` is the child's own team as a ready team, in every screen. `slot` is 0..2. `moved` is true right after a matchday: show its results, then move the rows from `table(career, league, played(career) - 1)` to `table(career, league)`. On the first matchday there are no old places, so nothing moves. Before the first match of a season nobody has earned a place: the table shows the teams in the order of their names, and the saves show only the league. A screen computes what it shows with the functions of `league.js` and never changes a career.
 
 Rules for the screens:
 
@@ -199,7 +202,13 @@ Rules for the screens:
     lengthHtml, levelHtml                     // rows of buttons for the html string: length of the season, difficulty
     createChoice(node, onChange) -> { value: { teams, legs, difficulty }, set(value), render() }   // brings them to life
 
-A screen may replace these rows with its own. The difficulty "legend" (`data-v="legend"`) is hidden by `ui/index.js` until the world trip has opened it.
+`createChoice()` writes into the first two children of each `[data-length]` button: the number of matches, and the number of teams with "once" or "home and away". A screen may replace these rows with its own, but every button needs these two children. More children stay as they are.
+
+The pick screen has two pages. `[data-do=next]` goes from the team to the season. `[data-do=create]` is at the same place and starts the career, but not within 350 ms (`TURN_GUARD`), so that a double tap does not start it. Tests have to wait as well. `[data-do=team]` goes back.
+
+In the result of the child's match both teams wear the kits of the match, from `dressPair()`.
+
+ The difficulty "legend" (`data-v="legend"`) is hidden by `ui/index.js` until the world trip has opened it.
 
 Look at a screen in the browser without the 3D view:
 
@@ -207,32 +216,35 @@ Look at a screen in the browser without the 3D view:
     npx esbuild dev/ui/main.js --bundle --outfile=/tmp/ui/main.js
     then open /tmp/ui/index.html?career=table
 
-`?career=start | pick | table | season`. All buttons work, and a match ends at once with a random result. More options: `team`, `teams`, `legs`, `days` (played matchdays), `season`, `seed`, `lang`, `moved=1`, `legend=1`, for example `?career=table&teams=18&legs=2&days=20&moved=1&lang=de`. In the console `dev.log` lists the calls and `dev.careers` holds the saves. Two agents at the same time need two folders.
+`?career=start | pick | table | season`. All buttons work, and a match ends at once with a random result. More options: `team`, `teams`, `legs`, `days` (played matchdays), `season`, `seed`, `lang`, `moved=1`, `legend=1`, `mood=champion | up | stay | down` plays the seasons that lead to this end, for `career=season`. For example `?career=table&teams=18&legs=2&days=20&moved=1&lang=de`. In the console `dev.log` lists the calls and `dev.careers` holds the saves. Two agents at the same time need two folders.
 
-### What the integrator connects (step 3)
+### The flow in `src/main.js`
 
-`ui.career` has `showStart(data)`, `showPick(data)`, `showTable(data)` and `showSeason(data)`, with the data from the table above. `createUI()` gets these options:
+    menu -> saves -> (new: pick) -> table -> intro, coin toss, match -> end card -> table with moved: true -> ... -> end of the season -> table of the next season
 
-| Option | What `main.js` has to do |
+`slot` is the running career, 0..2, or null outside of the career, like `lesson` and `dueling`. `careers` holds all three. `createUI()` gets these options:
+
+| Option | What happens |
 |---|---|
-| `onCareer()` | works already: shows the saves. It must also forget the running career |
-| `onCareerOpen(slot)` | `showTable` |
-| `onCareerNew(slot)` | `showPick` |
-| `onCareerDelete(slot)` | `putCareer(careers, slot, null)`, store, `showStart` again |
-| `onCareerCreate(slot, choice)` | `createCareer({ ...choice, seed })`, store, `showTable` |
-| `onCareerDifficulty(d)` | `setDifficulty()`, store. The screen has changed already |
-| `onCareerPlay()` | start the match |
-| `onCareerEnd()` | `showSeason` |
-| `onCareerNext(choice)` | `nextSeason()`, store, `showTable` |
+| `onCareer()` | the saves. The running career is forgotten, and the teams and the hall of the world trip come back |
+| `onCareerOpen(slot)`, `onCareerCreate(slot, choice)` | the career runs, the table opens |
+| `onCareerNew(slot)` | the choice of the team |
+| `onCareerDelete(slot)` | deletes the save, shows the saves again |
+| `onCareerDifficulty(d)` | stores it. The screen has changed already |
+| `onCareerPlay()` | TV intro, coin toss, match |
+| `onCareerTable()` | back to the table: from the end card with `moved: true`, from the pause without a result |
+| `onCareerEnd()`, `onCareerNext(choice)` | end of the season, next season |
 
-- `main.js` has `careers`, `loadCareers()` and the mode 'career'. A `saveCareers()` is missing. It needs the running slot, or null outside of the career, like `lesson` and `dueling`.
-- **Teams:** the child is always HOME in the sim, also in an away match. `dressPair(own, clubTeam(opponent))`, where `own` is `readyTeam(myTeam)` or `clubTeam(career.team)`. After the career `dress()` must bring back the teams of the world trip. `ui.setTeams()` also tells the world ranking who the child is.
-- **Match:** `newMatch()` takes `level`, `style`, `difficulty` and `help` from `nextMatch()`. Clean the difficulty with `playable(progress, d)`, because "legend" can be locked. This also goes for the data of `showPick`.
-- **Hall:** `view.setHall(hallOf(id of the home team))`. The TV intro must show the city of the club instead of the country: `ui.showIntro(countryId)` has no way to say this yet.
-- **After the match:** `finish()` calls `recordMatchday(career, state.score)`, stores it at once, and never calls `recordResult()`. The end card needs a form for the career: no stars, no "again", one button that goes to `showTable({ career, own, moved: true })`. `fillEnd()` in `ui/index.js` does not know this yet.
-- **A stopped match** does not count. "Restart" in the pause plays it again. "Menu" leads to the table or the menu, and nothing is stored.
-- The career never changes the progress of the world trip.
-- Browser tests: a whole season with `?intro=0&half=...`, and a reload in the middle. `tests/e2e/career.spec.js` has the way in and back. `window.__game` needs the careers for this.
+- **Storage:** every change is stored at once, a result before the end card opens. There is nothing to store for a running match: after a reload it starts again.
+- **Teams and hall:** the child is always HOME in the sim, also in an away match. `pairing(career)` says who plays where. `dressPair()` makes the teams, `hallOf()` of the home team the hall. Both are set when the table opens, so the kick-off does not wait for the hall.
+- **Match:** `opponent()` takes `level`, `style`, `difficulty` and `help` from `nextMatch()`.
+- **"Legend"** can be locked. `main.js` cleans the difficulty of all saves with `playable()` when the game starts, so every screen and the match get the clean one.
+- **TV intro:** `ui.showIntro({ club, mine })` shows "Arena <city>" and home or away match. The own team has no city: "Your arena".
+- **End card:** `ui.showEnd(state, { career: true })`: result, one line, one button to the table. No stars, no cup, no "again".
+- **Pause:** `ui.showPause({ career: true })`. "Restart" plays the match again from the coin toss, "Stop" leads to the table. Both store nothing.
+- **Leaving:** `leaveCareer()` brings back everything of the world trip. The duel and the training start only in the menu, where no career runs.
+- The career never changes the progress, the prizes or the difficulty of the world trip, and never calls `recordResult()`.
+- For tests: `__game.careers`, `__game.career` (the running one or null), `__game.view.hallId`.
 
 ## Sim: `src/sim/index.js`
 
@@ -560,7 +572,7 @@ What a gesture means depends on the state:
 ## UI: `src/ui/index.js`
 
     createUI(root, { teams, team, progress, settings, onWorld, onTeamOpen, onTeam(saved team), onTeamFocus(index | null), onTeamDone, onStart({country, difficulty}), onChoose(countryId), onRank, onFinal, onSkip, onTossPick(0 | 1), onTossDone, onReplay, onReplayDone, onSchool, onLesson(id), onCareer, onCareer...(), onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings(settings), project }) -> ui
-    ui.showMenu() / ui.showWorld(countryId) / ui.showTeam() / ui.showIntro(countryId) / ui.showMatch() / ui.showPause(duel) / ui.showHalftime(state) / ui.showEnd(state, result of recordResult)
+    ui.showMenu() / ui.showWorld(countryId) / ui.showTeam() / ui.showIntro(countryId | { club, mine }) / ui.showMatch() / ui.showPause({ duel, career }) / ui.showHalftime(state) / ui.showEnd(state, result of recordResult | { duel } | { career: true })
     ui.showRank() / ui.showFinal() // world ranking, ceremony of the World Cup (rank.js)
     ui.moveMap(view.mapSpots())   // every frame of the map
     ui.showWelcome() / ui.showSchool() / ui.showLesson(state, { ...result of recordLesson, id, tasks })

@@ -70,7 +70,7 @@ export const percent = ({ played, of }) => (of > 0 ? Math.round(Math.min(1, play
 // Everything on the card in one sentence, for screen readers.
 export function describe(name, o) {
   const run = o.over ? t('career.start.over') : t('career.start.played', { n: o.played, of: o.of });
-  return [name, t(`career.league.${o.league}`), t('career.place', { n: o.place }), t('career.seasonNr', { n: o.season }), run].join(', ');
+  return [name, t(`career.league.${o.league}`), o.played > 0 && t('career.place', { n: o.place }), t('career.seasonNr', { n: o.season }), run].filter(Boolean).join(', ');
 }
 
 // data: { slots: [3 x career | null], own: ready team }
@@ -90,7 +90,7 @@ export function createStart(node, on) {
     box.style.setProperty('--c', team.colors.shirt); box.style.setProperty('--c2', team.colors.accent);
     box.innerHTML = `<div class="band"><span class="cr"></span></div><u></u>${ask
       ? `<p class="sure">${t('career.start.sure')}</p>${button('go', 'keep', 'back', 'career.start.no')}${button('yes', 'remove', 'trash', 'career.start.yes')}`
-      : `<p class="rank" aria-hidden="true"><span>${t(`career.league.${o.league}`)}</span>${t('career.place', { n: o.place })}</p>
+      : `<p class="rank" aria-hidden="true"><span>${t(`career.league.${o.league}`)}</span>${o.played > 0 ? t('career.place', { n: o.place }) : '' /* nobody has earned a place yet */}</p>
         <div class="run${o.over ? ' over' : ''}" aria-hidden="true"><span>${t('career.seasonNr', { n: o.season })}</span><b>${o.over ? `${ICONS.check}${t('career.start.over')}` : `${ICONS.ball}${o.played}/${o.of}`}</b><i class="bar"><i style="width:${percent(o)}%"></i></i></div>
         ${button('go', 'open', 'play', 'career.start.go')}<button type="button" class="bin" data-do="ask">${ICONS.trash}</button>`}`;
     // fillTeam() gives crest and name together; here they stand in two places

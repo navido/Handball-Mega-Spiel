@@ -6,7 +6,7 @@ The matches are the same as in the world trip. What is new is everything between
 
 **The mode is a success if test children look at the table after a match and start the next matchday without being asked.**
 
-Status: draft. Nothing is built yet. Everything under "Decisions" was agreed in the interview. Everything under "Assumptions" is a proposal.
+Status: stage 1 can be played. The other stages are not built yet. Everything under "Decisions" was agreed in the interview. Everything under "Assumptions" is a proposal.
 
 ## Decisions
 

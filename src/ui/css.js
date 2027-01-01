@@ -272,6 +272,9 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms-won{position:absolute;left:calc(var(--sl) + 336px);right:calc(var(--sr) + 130px);bottom:calc(10vh + var(--sb));text-align:center}
 .hms-won b{display:block;font-size:3.2em;line-height:1.05;font-weight:900;color:var(--sun);animation:hms-pop .38s cubic-bezier(.2,1.7,.4,1)}
 .hms-won span{display:block;font-size:1.5em;font-weight:800;margin-top:.2em}
+/* small phones: long names of clubs need the whole width, so the winner stands above the two teams, and the teams of the intro are smaller */
+@media (max-width:740px){.hms-won{left:var(--sl);right:var(--sr);bottom:calc(10vh + 66px + var(--sb))}.hms-won b{position:absolute;right:0;bottom:1.2em;width:34%;font-size:2.6em}.hms-won span{white-space:nowrap} /* the word beside the coin, not on it */
+.hms-lower[data-card=teams]{max-width:calc(100% - var(--sl) - var(--sr) - 112px);gap:6px}.hms-lower[data-card=teams] .tm{font-size:14px;gap:6px;padding:8px 9px}.hms-lower[data-card=teams] .cr{width:28px;height:28px}.hms-lower[data-card=teams]>i{font-size:18px}}
 
 /* match HUD, in px so that it never grows above 44 px */
 .hms-hud{position:absolute;inset:0;font-size:16px}

@@ -6,7 +6,7 @@ import { CLUBS, LEAGUE_LEVELS, OWN } from '../../src/shared/clubs.js';
 import { createRng } from '../../src/shared/rng.js';
 import { simulate } from '../../src/shared/league-sim.js';
 import {
-  cleanCareers, createCareer, fixtures, isOver, leagueOf, LEAGUES, LENGTHS, levelOf, matchday, matchdays, nextMatch, nextSeason, overview, played, putCareer, recordMatchday, seasonEnd, setDifficulty, SLOTS, table,
+  cleanCareers, createCareer, fixtures, isOver, leagueOf, LEAGUES, LENGTHS, levelOf, matchday, matchdays, nextMatch, nextSeason, overview, pairing, played, putCareer, recordMatchday, seasonEnd, setDifficulty, SLOTS, table,
 } from '../../src/shared/league.js';
 import { createMatch } from '../../src/sim/index.js';
 
@@ -75,6 +75,16 @@ test('the next match says what the sim needs', () => {
   assert.equal(nextMatch(setDifficulty(c, 'legend')).difficulty, 'legend');
   assert.equal(nextMatch(setDifficulty(c, 'nope')).difficulty, 'hard');
   assert.equal(nextMatch(finish(c)), null);
+});
+
+test('the hall belongs to the next match, and to the last one when the season is over', () => {
+  let c = create();
+  for (; !isOver(c); c = recordMatchday(c, [9, 8])) {
+    const { opponent, home } = nextMatch(c);
+    assert.deepEqual(pairing(c), { home: home ? OWN : opponent, away: home ? opponent : OWN, opponent });
+  }
+  const { home, away } = matchday(c, matchdays(c)).find((m) => m.mine);
+  assert.deepEqual(pairing(c), { home, away, opponent: home === OWN ? away : home });
 });
 
 test('the levels fill the range of the league, with 10 and with 18 teams', () => {

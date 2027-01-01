@@ -106,6 +106,12 @@ export function nextMatch(career) {
   return { day, of: matchdays(career), opponent, home: home === career.team, level: levelOf(career, opponent), style: clubStyle(opponent), difficulty: career.difficulty, help: false };
 }
 
+// Who stands in the hall: the teams of the next match of the child, or of the last one when the season is over.
+export function pairing(career) {
+  const { home, away } = matchday(career, Math.min(played(career) + 1, matchdays(career))).find((m) => m.mine);
+  return { home, away, opponent: home === career.team ? away : home };
+}
+
 // score: [child, opponent], like state.score of the sim. All other matches of the day are simulated and stored.
 export function recordMatchday(career, score) {
   if (isOver(career)) return career;

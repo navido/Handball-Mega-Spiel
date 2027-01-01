@@ -1,6 +1,7 @@
 // League career: the home screen. The table or the results on the left, the next match on the right.
 // After a matchday the results come first. Then the teams move from their old places to the new ones.
 import { inkOn } from '../../shared/color.js';
+import { dressPair } from '../../shared/team.js';
 import { t } from '../../shared/i18n.js';
 import { isOver, leagueOf, LEAGUES, matchday, nextMatch, overview, played, table } from '../../shared/league.js';
 import { STARS } from '../../shared/world.js';
@@ -18,17 +19,24 @@ export function climbs(before, after) {
   const old = new Map(before.map((r) => [r.id, r.place]));
   return Object.fromEntries(after.map((r) => [r.id, (old.get(r.id) ?? r.place) - r.place]));
 }
+// Before the first match of a season nobody has earned a place: the teams stand in the order of their names, without places and zones.
+export const unranked = (rows, name) => [...rows].sort((a, b) => name(a.id).localeCompare(name(b.id), 'de')).map((r) => ({ ...r, place: null, zone: null }));
+// After the first matchday there is no old place to come from, so nothing climbs or falls.
+export const hasWay = (career, moved) => !!moved && played(career) > 1;
 // Where a list has to stand so that this place is in the middle of the box, as far as the list allows. All in px.
 // A whole row is at the top, a cut one only at the bottom: it shows that there is more.
 export const scrollFor = (place, rows, row, box) => Math.max(0, Math.min(Math.round(((place - 0.5) * row - box / 2) / row) * row, rows * row - GAP - box));
 // Names with a long word get smaller letters beside the large crest, so that the word stays in one piece.
 export const isFull = (name) => name.length > 13; // needs the whole width of a row on a small phone
+// A child may type only capitals: 13 of them need still smaller letters on a small phone.
+export const isWide = (name) => [...name].reduce((sum, c) => sum + (/[\p{Lu}mw]/u.test(c) ? 1 : 0.7), 0) > 12.8;
 export const isLong = (name) => name.split(/[\s-]/).some((word) => word.length > 11);
 // The symbol of a place: up, down, or the cup for the first of league 1.
 export const markOf = (row, league) => row.zone || (league === 1 && row.place === 1 ? 'first' : null);
 export const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 // What a screen reader says for a row of the table and for a result.
 export function rowText(row, name, league) {
+  if (!row.place) return [t('career.table.rowNew', { team: name }), row.mine && t('career.table.you')].filter(Boolean).join(' ');
   const mark = markOf(row, league);
   return [t('career.table.row', { n: row.place, team: name, played: row.played, diff: signed(row.diff), points: row.points }), row.mine && t('career.table.you'), mark && `(${t(`career.table.${mark}`)})`].filter(Boolean).join(' ');
 }
@@ -161,7 +169,7 @@ export const tableCss = `
 .hms-ctable .cols span,.hms-ctable .num{width:46px}.hms-ctable .cols span:first-child,.hms-ctable .num:nth-child(3){width:38px}.hms-ctable .cols span:nth-child(2),.hms-ctable .num:nth-child(4){width:40px}
 .hms-ctable .game{font-size:13px}.hms-ctable .game b{min-width:42px}.hms-ctable .tm{padding:0 4px;gap:4px}.hms-ctable .game .cr{width:16px;height:16px}.hms-ctable .game.own b{min-width:78px;font-size:22px}.hms-ctable .game.own .cr{width:25px;height:25px}
 .hms-ctable .own .tm,.hms-ctable .own .tm:first-child{flex-direction:column;justify-content:center;gap:1px;padding:0 3px;font-size:14px;text-align:center}.hms-ctable .own u{flex:none;max-width:100%;white-space:nowrap}
-.hms-ctable .who .cr{width:40px;height:40px}.hms-ctable .who{padding:7px 6px 7px 8px;gap:7px}.hms-ctable .who u{font-size:16px}.hms-ctable .who.long u{font-size:12px}.hms-ctable .who.long .cr{width:30px;height:30px}.hms-ctable .full u{font-size:12.500px;letter-spacing:-.01em}.hms-ctable .who .city{font-size:14px}.hms-ctable .next p{font-size:15px}.hms-ctable .next{padding:8px 9px 5px}
+.hms-ctable .who .cr{width:40px;height:40px}.hms-ctable .who{padding:7px 6px 7px 8px;gap:7px}.hms-ctable .who u{font-size:16px}.hms-ctable .who.long u{font-size:12px}.hms-ctable .who.long .cr{width:30px;height:30px}.hms-ctable .full u{font-size:12.500px;letter-spacing:-.01em}.hms-ctable .row .wide u{font-size:11px;letter-spacing:-.04em}.hms-ctable .who .city{font-size:14px}.hms-ctable .next p{font-size:15px}.hms-ctable .next{padding:8px 9px 5px}
 .hms-ctable .next{width:34.5%;gap:3px}.hms-ctable .next small{font-size:13px}.hms-ctable .next .go{font-size:22px}.hms-ctable .next h3{font-size:16px}.hms-ctable .next [data-do=end]{font-size:17px;padding-left:.6em;padding-right:.7em}}
 @media (max-height:350px){.hms-ctable{gap:6px}.hms-ctable .top{height:24px}.hms-ctable .row{flex-basis:18px}.hms-ctable .num{line-height:17px}.hms-ctable .game{flex-basis:20px}.hms-ctable .next .go{min-height:46px;padding-top:.2em;padding-bottom:.24em}.hms-ctable .next p svg{width:20px;height:20px}.hms-ctable .next .level{min-height:40px}}
 @keyframes hms-ctableScroll{from{transform:translateY(var(--shift))}}
@@ -196,27 +204,29 @@ export function createTable(node, on) {
 
   function tableRow(r, way) {
     const mark = markOf(r, league), icon = { up: ICONS.up, down: ICONS.down, first: ICONS.cup }[mark] || '';
-    const li = item(`row ${mark || ''} ${r.mine ? 'me' : ''}`, rowText(r, name(r.id), league), `<i aria-hidden="true">${icon}${r.place}</i><div aria-hidden="true"></div>`);
+    const li = item(`row ${mark || ''} ${r.mine ? 'me' : ''}`, rowText(r, name(r.id), league), `<i aria-hidden="true">${icon}${r.place ?? ''}</i><div aria-hidden="true"></div>`);
     const team = fillTeam(li.lastChild, teamFor(r.id, data.own));
     team.insertAdjacentHTML('beforeend', `<span class="num">${r.played}</span><span class="num">${signed(r.diff)}</span><span class="num p">${r.points}</span>`);
-    team.classList.toggle('full', isFull(name(r.id)));
+    team.classList.toggle('full', isFull(name(r.id))); team.classList.toggle('wide', isWide(name(r.id)));
     li.style.setProperty('--way', way || 0);
     return li;
   }
   function gameRow(m, i) {
     const li = item(`game ${m.mine ? 'own' : ''}`, resultText(m, name(m.home), name(m.away)), `<div aria-hidden="true"><div class="tm"></div><b>${m.goals.join(' : ')}</b><div class="tm"></div></div>`);
     li.style.setProperty('--i', i);
-    [m.home, m.away].forEach((id, k) => { const el = li.querySelectorAll('.tm')[k], team = teamFor(id, data.own); fillTeam(el, team).classList.toggle('full', isFull(team.name)); if (m.mine) paint(el, team); });
+    // the kits of the match, so that the two halves never have the same colour
+    const kits = m.mine ? dressPair(...[data.career.team, m.home === data.career.team ? m.away : m.home].map((id) => teamFor(id, data.own))) : null;
+    [m.home, m.away].forEach((id, k) => { const el = li.querySelectorAll('.tm')[k], team = teamFor(id, data.own); fillTeam(el, team).classList.toggle('full', isFull(team.name)); if (m.mine) paint(el, kits[id === data.career.team ? 0 : 1]); });
     return li;
   }
 
   function renderTable(move) {
-    const { career, moved } = data, rows = table(career, league), me = rows.find((r) => r.mine), chip = $('.top em');
-    const before = moved && me && played(career) > 0 ? table(career, league, played(career) - 1) : null, ways = before ? climbs(before, rows) : {};
+    const { career, moved } = data, rows = played(career) ? table(career, league) : unranked(table(career, league), name), me = rows.find((r) => r.mine), chip = $('.top em');
+    const before = hasWay(career, moved) && me ? table(career, league, played(career) - 1) : null, ways = before ? climbs(before, rows) : {};
     list.className = `${rows.length > 10 ? 'many' : ''}`;
     list.replaceChildren(...rows.map((r) => tableRow(r, ways[r.id])));
     $('.cols').hidden = false;
-    $('.top h3').textContent = me ? t('career.place', { n: me.place }) : t(`career.league.${league}`);
+    $('.top h3').textContent = me?.place ? t('career.place', { n: me.place }) : t(`career.league.${league}`);
     chip.className = ''; chip.replaceChildren();
     if (before) {
       const from = me.place + ways[me.id], way = wayOf(from, me.place);

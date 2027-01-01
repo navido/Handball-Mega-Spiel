@@ -1,13 +1,14 @@
 // Owns the loop and connects sim, view, ui, input and audio. See docs/architecture.md.
 import { AWAY, HALF_SECONDS, HOME, STEP } from './shared/constants.js';
-import { cleanTeam, dressTeams, readyTeam, rivalTeam } from './shared/team.js';
+import { cleanTeam, dressPair, dressTeams, readyTeam, rivalTeam } from './shared/team.js';
 import { COUNTRIES, cleanProgress, countryOf, isOpen, needsHelp, nextCountry, playable, recordResult, worldCup } from './shared/world.js';
 import { LESSONS, PRACTICE, PRACTICE_HALF, cleanSchool, createTasks, drillStars, lessonOf, recordLesson } from './shared/school.js';
 import { detectLanguage, setLanguage } from './shared/i18n.js';
 import { createPlayer, createRecorder } from './shared/replay.js';
 import { createToss, nextScene } from './shared/toss.js';
 import { TEAMS } from './shared/teams.js';
-import { CAREER_KEY, cleanCareers } from './shared/league.js';
+import { CAREER_KEY, cleanCareers, createCareer, nextMatch, nextSeason, pairing, putCareer, recordMatchday, setDifficulty } from './shared/league.js';
+import { clubTeam, hallOf, OWN } from './shared/clubs.js';
 import { AGAIN, CUP } from './shared/ceremony.js';
 import { createMatch } from './sim/index.js';
 import { createView } from './view/index.js';
@@ -50,6 +51,9 @@ function saveSchool() {
 function loadCareers() {
   try { return cleanCareers(JSON.parse(localStorage.getItem(CAREER_KEY))); } catch { return cleanCareers(null); }
 }
+function saveCareers() {
+  try { localStorage.setItem(CAREER_KEY, JSON.stringify(careers)); } catch { /* private mode: play without saving */ }
+}
 function saveTeam() {
   try { localStorage.setItem(TEAM_KEY, JSON.stringify(myTeam)); } catch { /* private mode: play without saving */ }
 }
@@ -58,6 +62,8 @@ let myTeam = loadTeam();
 let progress = loadProgress();
 let school = loadSchool();
 let careers = loadCareers(); // the league career
+careers.slots.forEach((c, i) => { if (c) careers = putCareer(careers, i, setDifficulty(c, playable(progress, c.difficulty))); }); // "legend" can be locked
+let slot = null; // 0..2 while a career runs, null = the world trip, the training or a duel
 let country = nextCountry(progress); // where the next or current match takes place
 let rival = null; // team of the child on the other phone
 let teams = dressTeams(myTeam, countryOf(country).team);
@@ -81,11 +87,16 @@ const seed = () => Number(params.get('seed')) || (Math.random() * 2 ** 31) | 0;
 const newMatch = (first = HOME) => createMatch({
   seed: seed(), first,
   teams,
-  ...(lesson
-    ? { difficulty: 'easy', help: true, drill: lesson === PRACTICE ? null : lesson }
-    : { difficulty: settings.difficulty, level: countryOf(country).level, style: countryOf(country).style, help: needsHelp(progress, country) }),
+  ...opponent(),
   halfSeconds: Number(params.get('half')) || (lesson ? PRACTICE_HALF : HALF_SECONDS),
 });
+// How strong the other team plays, and how.
+function opponent() {
+  if (lesson) return { difficulty: 'easy', help: true, drill: lesson === PRACTICE ? null : lesson };
+  const next = slot === null ? null : nextMatch(careers.slots[slot]);
+  if (next) return { difficulty: next.difficulty, level: next.level, style: next.style, help: next.help };
+  return { difficulty: settings.difficulty, level: countryOf(country).level, style: countryOf(country).style, help: needsHelp(progress, country) };
+}
 
 function setMode(next) {
   input.setEnabled(next === 'match'); // first, so that the sim still hears that the thumb is gone
@@ -94,7 +105,7 @@ function setMode(next) {
 }
 
 function dress() {
-  teams = dressTeams(myTeam, rival || countryOf(country).team);
+  teams = slot === null ? dressTeams(myTeam, rival || countryOf(country).team) : dressPair(careerTeam(careers.slots[slot].team), careerTeam(pairing(careers.slots[slot]).opponent));
   view.setTeams(teams);
   ui.setTeams(teams);
 }
@@ -111,6 +122,7 @@ function moveTo(id) {
 
 function finish() {
   if (lesson) { finishLesson(); return; }
+  if (slot !== null) { finishCareerMatch(); return; } // never touches the world trip
   if (dueling) { setMode('end'); ui.showEnd(match.state, { duel: dueling }); return; } // counts for nothing but the fun
   const result = recordResult(progress, country, match.state.score, settings.difficulty);
   progress = result.progress;
@@ -123,6 +135,38 @@ function finish() {
 }
 const showMap = (chosen, more) => { view.setMap({ progress, chosen, color: teams[0].colors.shirt, ...more }); ui.moveMap(view.mapSpots()); };
 let landed = nextCountry(progress); // where the plane stands. It flies once when a new country has opened
+
+// The league career, see docs/architecture.md. `slot` says which one runs. Everything that changes it is stored at once.
+const own = () => readyTeam(myTeam);
+const careerTeam = (id) => (id === OWN ? own() : clubTeam(id));
+function changeCareer(next) { careers = putCareer(careers, slot, next); saveCareers(); }
+// The home screen. The teams and the hall of the next match already stand behind it, so the match starts without a wait.
+function showCareer(moved = false) {
+  const career = careers.slots[slot];
+  dress();
+  view.setHall(hallOf(pairing(career).home));
+  match = newMatch();
+  view.setMode('menu'); ui.career.showTable({ career, own: own(), moved }); setMode('career');
+}
+function finishCareerMatch() {
+  changeCareer(recordMatchday(careers.slots[slot], match.state.score));
+  setMode('end');
+  ui.showEnd(match.state, { career: true });
+}
+function showSaves() {
+  leaveCareer();
+  lesson = null;
+  match = newMatch();
+  view.setMode('menu'); ui.career.showStart({ slots: careers.slots, own: own() }); setMode('career');
+}
+// Everything as it was before: the teams and the hall of the world trip.
+function leaveCareer() {
+  if (slot === null) return;
+  slot = null;
+  dress();
+  view.setHall(country);
+}
+
 // A lesson counts only for the training, never for the world trip.
 function finishLesson() {
   const result = recordLesson(school, lesson, tasks ? tasks.stars : drillStars(match.state.drill));
@@ -167,7 +211,8 @@ function startIntro() {
   audio.unlock();
   match = newMatch();
   view.setMode('intro');
-  ui.showIntro(country);
+  if (slot === null) ui.showIntro(country);
+  else { const { team } = careers.slots[slot], { home } = pairing(careers.slots[slot]); ui.showIntro({ club: home, mine: home === team }); }
   setMode('intro');
 }
 function endIntro() {
@@ -238,7 +283,7 @@ function endReplay() {
   player = null;
   view.setMode('match');
   view.render(match.state, STEP); // the pause shows a still picture
-  if (back === 'pause') { setMode('pause'); ui.showPause(); } else { ui.showMatch(); setMode('match'); }
+  if (back === 'pause') { setMode('pause'); ui.showPause({ career: slot !== null }); } else { ui.showMatch(); setMode('match'); }
 }
 function runReplay(dt) {
   for (const ev of player.step(dt)) {
@@ -257,7 +302,7 @@ const duel = createDuel({
   onLost() { endDuel(); view.setMode('menu'); setMode('link'); },
   onMessage(d) {
     const host = duel.role === 'host';
-    if (d.t === 'pause') { if (mode === 'match') { setMode('pause'); ui.showPause(true); } } else if (d.t === 'resume') resume();
+    if (d.t === 'pause') { if (mode === 'match') { setMode('pause'); ui.showPause({ duel: true }); } } else if (d.t === 'resume') resume();
     else if (host) {
       if (d.t === 'c' && dueling) match.remote(d.c, mode === 'match');
       if (d.t === 'next') nextHalf();
@@ -319,7 +364,7 @@ function pause() {
   if (mode === 'replay') { back = 'pause'; endReplay(); return; }
   if (mode !== 'match') return;
   setMode('pause');
-  ui.showPause(!!dueling);
+  ui.showPause({ duel: !!dueling, career: slot !== null });
   if (dueling) duel.send({ t: 'pause' });
 }
 
@@ -364,13 +409,16 @@ const ui = createUI(document.getElementById('ui'), {
     match = newMatch();
     view.setMode('menu'); ui.showSchool(); setMode('school');
   },
-  // The league career. Only the way in and back: the other options (onCareerOpen and so on) follow, see docs/architecture.md.
-  onCareer() {
-    audio.unlock();
-    lesson = null;
-    match = newMatch();
-    view.setMode('menu'); ui.career.showStart({ slots: careers.slots, own: readyTeam(myTeam) }); setMode('career');
-  },
+  onCareer() { audio.unlock(); showSaves(); },
+  onCareerOpen(i) { slot = i; showCareer(); },
+  onCareerNew(i) { ui.career.showPick({ slot: i, own: own(), difficulty: settings.difficulty }); },
+  onCareerDelete(i) { careers = putCareer(careers, i, null); saveCareers(); showSaves(); },
+  onCareerCreate(i, choice) { slot = i; changeCareer(createCareer({ ...choice, seed: seed() })); showCareer(); },
+  onCareerDifficulty(d) { changeCareer(setDifficulty(careers.slots[slot], d)); },
+  onCareerPlay() { startIntro(); },
+  onCareerTable() { showCareer(mode === 'end'); }, // from the end card, or out of a match that then does not count
+  onCareerEnd() { ui.career.showSeason({ career: careers.slots[slot], own: own() }); },
+  onCareerNext(choice) { changeCareer(nextSeason(careers.slots[slot], choice)); showCareer(); },
   onLesson(id) { lesson = lessonOf(id)?.id ?? LESSONS[0].id; start(); },
   onTeamOpen() { audio.unlock(); view.setMode('team'); ui.showTeam(); setMode('team'); },
   onTeam(team) {
@@ -383,7 +431,7 @@ const ui = createUI(document.getElementById('ui'), {
   onPause: pause,
   onResume() { resume(); if (dueling) duel.send({ t: 'resume' }); },
   onRestart() { if (dueling === 'host') startDuel(); else if (dueling) duel.send({ t: 'again' }); else if (lesson) start(); else startToss(); },
-  onQuit() { lesson = null; endDuel(); view.setMode('menu'); ui.showMenu(); setMode('menu'); },
+  onQuit() { leaveCareer(); lesson = null; endDuel(); view.setMode('menu'); ui.showMenu(); setMode('menu'); },
   onHalftimeDone: nextHalf,
   onLink() { audio.unlock(); lesson = null; view.setMode('menu'); setMode('link'); duel.open(); },
   on: {
@@ -500,6 +548,8 @@ window.__game = {
   get country() { return country; },
   get progress() { return progress; },
   get school() { return school; },
+  get careers() { return careers; },
+  get career() { return slot === null ? null : careers.slots[slot]; }, // the running one
   get ready() { return ui.ready; },
   get toss() { return toss; },
   get duel() { return { role: duel.role, code: duel.code, running: dueling, hall }; },

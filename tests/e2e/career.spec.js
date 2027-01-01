@@ -39,3 +39,217 @@ test('the buttons of the menu fit on small phones', async ({ page }) => {
     });
   }
 });
+
+const WORLD = { stars: { germany: 1, australia: 2 }, losses: { usa: 2 } }; // the trip goes on in the USA, with a hidden help
+const KEYS = ['handball-mega-spiel-world-1', 'handball-mega-spiel-school-1', 'handball-mega-spiel-team-1'];
+const stored = (page) => page.evaluate((keys) => keys.map((k) => localStorage.getItem(k)), KEYS);
+const scene = (page) => page.evaluate(() => [__game.country, __game.view.hallId, ...__game.teams.map((team) => team.id)]);
+const results = (page) => page.evaluate(() => __game.career.season.results.length);
+async function open(page, { query = 'intro=0', world = WORLD, careers } = {}) {
+  await page.addInitScript(([w, c]) => {
+    if (!localStorage.getItem('handball-mega-spiel-world-1')) localStorage.setItem('handball-mega-spiel-world-1', JSON.stringify(w));
+    if (c && !localStorage.getItem('handball-mega-spiel-career-1')) localStorage.setItem('handball-mega-spiel-career-1', JSON.stringify(c));
+  }, [world, careers]);
+  await page.goto(`/?seed=5&half=2&quality=low&replay=0&welcome=0&${query}`);
+  await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
+}
+const openSaves = (page) => page.locator('[data-screen=menu] [data-act=career]').tap();
+/** From the saves to the table of a new career. */
+async function create(page, slot, team, league = 1) {
+  await page.locator(`[data-slot="${slot}"] [data-do=create]`).tap();
+  if (league > 1) await page.locator(`[data-from="${league}"]`).tap();
+  if (team) await page.locator(`[data-club=${team}]`).tap();
+  await page.locator('[data-page=team] [data-do=next]').tap();
+  await expect(page.locator('[data-page=season]')).toBeVisible();
+  await page.waitForTimeout(400); // a double tap must not start the career
+  await page.locator('[data-screen=careerPick] [data-do=create]').tap();
+  await expect(page.locator('[data-screen=careerTable]')).toBeVisible();
+}
+async function kickOff(page) {
+  await page.evaluate(() => __game.manual(true));
+  await page.locator('[data-do=play]').tap();
+  expect(await mode(page)).toBe('match');
+}
+/** Plays the running match to the end, with about this score. -> the real one */
+const finish = (page, score) => page.evaluate((goals) => {
+  const g = __game;
+  for (let i = 0; i < 300 && g.mode !== 'end'; i++) {
+    if (g.mode === 'halftime') document.querySelector('[data-act=halftime]').click();
+    g.state.score.splice(0, 2, ...goals); g.run(1);
+  }
+  return [g.mode, ...g.state.score];
+}, score);
+
+test('a whole season from the first tap to the next season, and the world trip stays as it was', async ({ page }) => {
+  await open(page);
+  const before = [await stored(page), await scene(page)];
+  expect(before[1]).toEqual(['usa', 'usa', 'own', 'usa']);
+  await openSaves(page);
+  await create(page, 0);
+  const table = page.locator('[data-screen=careerTable]'), heading = table.locator('.top h3');
+  await expect(heading).toHaveText('3. Liga'); // nobody has earned a place yet
+  await expect(table.locator('.me i')).toHaveText('');
+  for (let day = 1; day <= 9; day++) {
+    const next = await page.evaluate(() => { const { season, team } = __game.career, d = season.plan[season.results.length], i = season.lists[2].indexOf(team), m = d.find((x) => x.includes(i)); return { home: m[0] === i, opponent: season.lists[2][m[0] === i ? m[1] : m[0]], hall: __game.view.hallId }; });
+    await kickOff(page);
+    expect(await scene(page)).toEqual(['usa', next.hall, 'own', next.opponent]); // the hall was there before the kick-off
+    const [end, us, them] = await finish(page, day === 2 ? [5, 9] : [15, 4]);
+    expect(end).toBe('end');
+    // stored at once: a child who closes the game now loses nothing
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('handball-mega-spiel-career-1')).slots[0].season.results);
+    expect(saved.length).toBe(day);
+    expect(saved[day - 1][2]).toContainEqual(next.home ? [us, them] : [them, us]);
+    const card = page.locator('[data-screen=end]');
+    await expect(card.locator('button:visible')).toHaveText(['Zur Tabelle']);
+    await expect(card.locator('[data-r=stars]')).toBeHidden();
+    await expect(card.locator('[data-r=text]')).toHaveText(day === 2 ? 'Das nächste Spiel packst du!' : '2 Punkte für dein Team!');
+    await card.getByRole('button', { name: 'Zur Tabelle' }).tap();
+    await expect(table.locator('.own')).toBeVisible(); // first the results, then the table
+    await expect(table.locator('.top h3')).toHaveText(`Spieltag ${day}`);
+    await table.locator('[data-view=table]').tap();
+    await expect(table.locator('.me .num').first()).toHaveText(String(day));
+    await expect(heading).toHaveText(/^Platz \d+$/);
+  }
+  await expect(heading).toHaveText('Platz 1');
+  await expect(table.locator('[data-do=play]')).toBeHidden();
+  await table.locator('[data-do=end]').tap();
+  const season = page.locator('[data-screen=careerSeason]');
+  await expect(season).toHaveAttribute('data-mood', 'up');
+  await expect(season.locator('h2')).toHaveText('Aufstieg!');
+  await season.locator('[data-length="10x1"]').tap();
+  await season.locator('[data-do=next]').tap();
+  await expect(table.locator('h2')).toHaveText('Saison 2');
+  await expect(heading).toHaveText('2. Liga');
+  await expect(table.locator('.next small')).toHaveText('Spieltag 1 von 9');
+  expect(await page.evaluate(() => __game.career.history)).toMatchObject([{ season: 1, league: 3, place: 1, mark: 'up' }]);
+
+  // back in the world trip everything is as before, and a match there does not count for the career
+  await table.locator('[data-act=quit]').tap();
+  expect(await mode(page)).toBe('menu');
+  expect([await stored(page), await scene(page)]).toEqual(before);
+  await expect(page.locator('.hms-versus [data-name="1"]')).toHaveText(await page.evaluate(() => __game.teams[1].name));
+  const careers = await page.evaluate(() => localStorage.getItem('handball-mega-spiel-career-1'));
+  await page.getByRole('button', { name: 'Spielen' }).tap();
+  await page.getByRole('button', { name: 'Anpfiff!' }).tap();
+  await finish(page, [15, 4]);
+  await expect(page.locator('[data-screen=end] [data-r=stars]')).toBeVisible();
+  await expect(page.locator('[data-screen=end] [data-act=table]')).toBeHidden();
+  expect(await page.evaluate(() => __game.progress.stars.usa)).toBe(1);
+  expect(await page.evaluate(() => localStorage.getItem('handball-mega-spiel-career-1'))).toBe(careers);
+});
+
+test('a stopped match does not count, and a reload goes on exactly there', async ({ page }) => {
+  await open(page);
+  await openSaves(page);
+  await create(page, 1, 'kassel');
+  await kickOff(page);
+  await finish(page, [8, 8]);
+  await page.locator('[data-screen=end] [data-act=table]').tap();
+  const career = () => page.evaluate(() => localStorage.getItem('handball-mega-spiel-career-1'));
+  const saved = await career();
+  const pause = page.locator('[data-screen=pause]');
+  // leave it
+  await kickOff(page);
+  await page.evaluate(() => { __game.run(1); __game.state.score.splice(0, 2, 9, 1); });
+  await page.locator('[data-act=pause]').tap();
+  await expect(pause.locator('[data-act=quit]')).toBeHidden();
+  await pause.getByRole('button', { name: 'Aufhören' }).tap();
+  await expect(page.locator('[data-screen=careerTable] .top h3')).toHaveText(/^Platz/); // the table, without the results of a new matchday
+  expect([await career(), await results(page)]).toEqual([saved, 1]);
+  // play it again from the start
+  await kickOff(page);
+  await page.evaluate(() => { __game.run(1); __game.state.score.splice(0, 2, 9, 1); });
+  const opponent = await page.evaluate(() => __game.teams[1].id);
+  await page.locator('[data-act=pause]').tap();
+  await pause.getByRole('button', { name: 'Neu starten' }).tap();
+  expect(await page.evaluate(() => [__game.mode, ...__game.state.score, __game.teams[1].id])).toEqual(['match', 0, 0, opponent]);
+  expect(await career()).toBe(saved);
+  // close the game in the middle of the match
+  await page.reload();
+  await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
+  expect(await page.evaluate(() => __game.career)).toBe(null);
+  await openSaves(page);
+  await expect(page.locator('[data-slot="1"] .run b')).toHaveText('1/9');
+  await page.locator('[data-slot="1"] [data-do=open]').tap();
+  await expect(page.locator('[data-screen=careerTable] .next small')).toHaveText('Spieltag 2 von 9');
+  expect(await career()).toBe(saved);
+  await kickOff(page);
+  expect(await page.evaluate(() => __game.teams.map((team) => team.id))).toEqual(['kassel', opponent]);
+  await finish(page, [9, 4]);
+  expect(await results(page)).toBe(2);
+});
+
+test('a club in English: the intro shows its city, the training works after it, and a save can be deleted', async ({ page }) => {
+  await open(page, { query: 'scene=0' }); // with intro and coin toss
+  await page.locator('[data-screen=menu] [data-v=en]').tap();
+  const before = await scene(page);
+  await openSaves(page);
+  await create(page, 2, 'koeln', 3);
+  await page.evaluate(() => __game.manual(true));
+  const home = () => page.evaluate(() => { const { season, team } = __game.career, m = season.plan[season.results.length].find((x) => x.some((i) => season.lists[2][i] === team)); return season.lists[2][m[0]] === team; });
+  const seen = new Set();
+  for (let day = 1; day <= 2; day++) { // once at home, once away
+    const here = await home(), city = await page.locator('.hms-ctable .who .city').textContent();
+    seen.add(here);
+    await page.getByRole('button', { name: 'Kick-off!' }).tap();
+    expect(await mode(page)).toBe('intro');
+    await page.evaluate(() => __game.run(1));
+    await expect(page.locator('.hms-lower.place')).toHaveText(here ? 'Cologne ArenaHome match' : `${city} ArenaAway match`);
+    await page.locator('[data-act=skip]').tap();
+    expect(await mode(page)).toBe('toss');
+    await page.locator('[data-act=tossDone]').tap();
+    await finish(page, [7, 7]);
+    await expect(page.locator('[data-screen=end] [data-r=text]')).toHaveText('1 point for your team!');
+    await page.getByRole('button', { name: 'To the table' }).tap();
+  }
+  expect([...seen].sort()).toEqual([false, true]);
+  await page.locator('[data-screen=careerTable] [data-act=career]').tap();
+  expect(await scene(page)).toEqual(before); // the saves belong to no career
+  const box = page.locator('[data-slot="2"]');
+  await box.locator('[data-do=ask]').tap();
+  await box.locator('[data-do=keep]').tap();
+  await box.locator('[data-do=ask]').tap();
+  await box.locator('[data-do=remove]').tap();
+  await expect(box.locator('[data-do=create]')).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('handball-mega-spiel-career-1')).slots)).toEqual([null, null, null]);
+  await page.locator('[data-screen=careerStart] [data-act=quit]').tap();
+  await page.locator('[data-screen=menu] [data-act=school]').tap();
+  await page.locator('[data-screen=school] .go').tap();
+  expect(await page.evaluate(() => [__game.mode, !!__game.state.drill, __game.career])).toEqual(['match', true, null]);
+});
+
+test('"legend" in a save is only kept when the world trip has opened it, and a change is stored', async ({ page }) => {
+  const save = { team: 'own', seed: 3, difficulty: 'legend', teams: 10, legs: 1 };
+  await open(page, { careers: { version: 1, slots: [save, null, null] } });
+  await openSaves(page);
+  await page.locator('[data-slot="0"] [data-do=open]').tap();
+  const level = page.locator('[data-screen=careerTable] .level');
+  await expect(level).toContainText('Schwer');
+  await expect(page.locator('[data-screen=careerTable] [data-v=legend]')).toBeHidden();
+  await kickOff(page);
+  await page.locator('[data-act=pause]').tap();
+  await page.getByRole('button', { name: 'Aufhören' }).tap();
+  await level.tap();
+  await page.locator('[data-screen=careerTable] [data-v=normal]').tap();
+  await expect(level).toContainText('Mittel');
+  expect(await page.evaluate(() => [JSON.parse(localStorage.getItem('handball-mega-spiel-career-1')).slots[0].difficulty, document.querySelector('[data-screen=world] [data-act=difficulty][aria-checked=true]').dataset.v])).toEqual(['normal', 'easy']);
+});
+
+test('the long names of clubs fit into the intro and the coin toss on a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await open(page, { query: 'scene=0' });
+  await openSaves(page);
+  await create(page, 0, 'berlin');
+  await page.evaluate(() => { __game.manual(true); __game.teams[1].name = 'HC Gibtsgarnicht'; document.querySelectorAll('[data-name="1"]').forEach((n) => { n.textContent = 'HC Gibtsgarnicht'; }); }); // the longest pair
+  await page.locator('[data-do=play]').tap();
+  await page.evaluate(() => __game.run(5));
+  const names = page.locator('[data-card=teams] [data-name]');
+  await expect(names.first()).toBeVisible();
+  for (const [inner, outer] of await names.evaluateAll((all) => all.map((n) => [n.scrollWidth, n.clientWidth]))) expect(inner).toBeLessThanOrEqual(outer);
+  await page.locator('[data-act=skip]').tap();
+  await page.evaluate(() => { document.querySelector('.hms-won').hidden = false; document.querySelector('.hms-won span').textContent = 'HC Gibtsgarnicht: Anwurf!'; document.querySelector('.hms-toss .hms-lower').hidden = false; });
+  const boxes = await page.evaluate(() => ['.hms-won span', '[data-act=tossDone]', '.hms-toss .hms-lower'].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.top, r.bottom, r.height]; }));
+  expect(boxes[0][2]).toBeLessThan(40); // one line
+  expect(boxes[0][1]).toBeLessThanOrEqual(boxes[2][0]);
+  expect(boxes[0][1]).toBeLessThanOrEqual(boxes[1][0] + 12); // the button has a border that cannot be seen
+});

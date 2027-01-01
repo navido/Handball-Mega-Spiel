@@ -36,7 +36,7 @@ test('every key of the league career that the UI uses exists', () => {
   assert.ok(used.length > 20);
   for (const k of used) assert.ok(k in TEXTS.de, k);
   // keys that the code puts together
-  for (const k of [...CLUBS.map((c) => `career.city.${c.id}`), ...LEAGUES.map((n) => `career.league.${n}`), ...MARKS.map((m) => `career.season.mark.${m}`), 'career.legs.1', 'career.legs.2']) assert.ok(k in TEXTS.de, k);
+  for (const k of [...CLUBS.map((c) => `career.city.${c.id}`), ...LEAGUES.map((n) => `career.league.${n}`), ...MARKS.map((m) => `career.season.mark.${m}`), 'career.legs.1', 'career.legs.2', ...['win', 'draw', 'loss'].map((r) => `career.end.${r}`)]) assert.ok(k in TEXTS.de, k);
 });
 
 test('the text files of the league career keep to their own keys', () => {
