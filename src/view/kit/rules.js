@@ -14,6 +14,7 @@ export const PLOT = { x0: -50, x1: [41, 49, 57], z: [31, 37, 43], h: [30, 38, 50
 // The way of the fans to the door, free up to 5 m. Poles with the flags of both teams stand beside it at z = +-20
 export const WAY = { x0: -138, x1: -44, z: 5, up: 5 };
 export const FLAGS = { x0: -88, x1: -50, z: [18.5, 22], up: 14 };
+export const LOW = { outside: -1.05, inside: -0.1 }; // nothing stands deeper. The ground and the court have no depth, so what lies below them shines through
 export const FLY = 2.5; // metres between the camera of the TV flight and everything else
 
 export const BUDGET = {
