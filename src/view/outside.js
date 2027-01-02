@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Builder, linear } from './geo.js';
 import { loft, post, quad } from './shapes.js';
 import { signMesh } from './kit/stadium.js';
-import { ground, painted, skyMaterial } from './paint.js';
+import { ground, painted, shining, skyMaterial } from './paint.js';
 import { createBeams, createWeather } from './weather.js';
 import { MIRROR } from './post.js';
 
@@ -48,9 +48,9 @@ export function buildOutside(parent, teams, plan) {
   // The court has no depth. This invisible plate hides what lies below it, such as the streets under a roof.
   const plate = new Builder(); loft(plate, [[-0.06, 48.5, 36.5], [-0.06, 0, 0]], { e: 8, seg: 48 });
   add(root, plate, flat({ colorWrite: false }), -9);
-  solid(root, p.land); add(root, p.glow, flat());
+  solid(root, p.land); add(root, p.glow, shining(flat()));
   add(root, p.air, flat({ transparent: true, opacity: 0.38, depthWrite: false }));
-  solid(shell, p.shell); add(shell, p.lamp, flat());
+  solid(shell, p.shell); add(shell, p.lamp, shining(flat()));
   add(shell, p.glass, flat({ transparent: true, opacity: 0.26, depthWrite: false }), 7);
   if (plan.signs?.length) shell.add(signMesh(plan.signs));
   // flags in the colours of both teams along the way to the entrance

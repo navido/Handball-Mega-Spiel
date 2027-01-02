@@ -45,7 +45,7 @@ test('the checker finds a stadium that breaks the game', () => {
   const same = checkStadium({ ...example, house: (o) => example.house({ ...o, size: 1, pick: (a) => a }), stands: (s) => example.stands({ ...s, size: 1, pick: (a) => a }) }).errors.join('\n');
   assert.match(same, /1\.3 times as many/); assert.match(same, /clearly larger/); assert.match(same, /front must be wider/);
   const text = (code) => readStadium(code).errors.join('\n');
-  assert.match(text("import * as T from 'three';"), /only import/); assert.match(text('export default Math.random()'), /Math\.random/); assert.match(text("const a = 'https://x.de/a.png';"), /address/); assert.match(text(`export default '${'x'.repeat(9100)}';`), /bytes/);
+  assert.match(text("import * as T from 'three';"), /only import/); assert.match(text('export default Math.random()'), /Math\.random/); assert.match(text("const a = 'https://x.de/a.png';"), /address/); assert.match(text(`export default '${'x'.repeat(10100)}';`), /bytes/);
   assert.equal(text("// Math.random and https://x.de in a comment are fine\nimport { block } from '../kit/parts.js';\nexport default block;"), '');
 });
 

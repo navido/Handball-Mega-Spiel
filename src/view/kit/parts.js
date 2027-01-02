@@ -5,7 +5,7 @@
 // In the coordinates of a wall x runs from the left end, y is up and z points out of the wall, to the viewer.
 import * as THREE from 'three';
 import { Builder, linear } from '../geo.js';
-import { beam, cone, loft, onion, post, quad } from '../shapes.js';
+import { beam, cone, dice, loft, onion, post, quad } from '../shapes.js';
 
 export { Builder };
 export { acacia, beam, boat, cone, dice, disc, eiffel, field, fir, house, loft, onion, palm, post, quad, tree } from '../shapes.js';
@@ -60,6 +60,14 @@ function evenly(n, rx, rz, e) {
 // Two neighbours [ring[i + 1], ring[i]] are a wall that looks to the outside, [ring[i], ring[i + 1]] one that looks to the inside.
 export const ringOf = (n, { x = 0, z = 0, rx = 20, rz = rx, e = 2 } = {}) => evenly(n, rx, rz, e).slice(0, n).map((a) => { const c = Math.cos(a), s = Math.sin(a); return [x + Math.sign(c) * Math.abs(c) ** (2 / e) * rx, z + Math.sign(s) * Math.abs(s) ** (2 / e) * rz]; });
 
+// The same kind of plan with straight walls: a rectangle from x0 to x1 and -z to z without its corners, 8 points. cut = metres that are missing at a corner.
+// One line for all plans of a house: terraces, the path around it, the roof inside. Wall 2 is the long side, 3 the corner beside the entrance, 4 the front.
+export const cutOf = (x0, x1, z, cut) => [[x1, cut - z], [x1, z - cut], [x1 - cut, z], [x0 + cut, z], [x0, z - cut], [x0, cut - z], [x0 + cut, -z], [x1 - cut, -z]];
+// The walls between the points of such a plan. All look to the outside: for (const wall of sidesOf(plan)) arcade(b, wall)
+export const sidesOf = (pts) => pts.map((p, i) => [pts[(i + 1) % pts.length], p]);
+// A star for extrude(), the first tip is at the top. r, q = radius of the tips and of the corners between them. With axis 'y' it is the plan of a fort
+export const starOf = (n = 5, r = 1, q = r * 0.45) => Array.from({ length: n * 2 }, (_, i) => { const a = i / n * PI, l = i % 2 ? q : r; return [Math.sin(a) * l, Math.cos(a) * l]; });
+
 // Flat face with any number of corners around the first one. It looks to `normal`. tris: other triangles than a fan
 export function face(b, pts, normal, color, tris = null) {
   const col = linear(color), k = b.size;
@@ -97,23 +105,26 @@ export const arch = (b, p, q, rise, width, color, n = 10, flat = false) => path(
 
 // ---- walls and fronts
 
-// A wall with n arches, also for bridges and viaducts. depth = thickness, out of the wall. pier = part of a bay that is stone.
+// Height of an arch over its middle line, 0..1. c = place from -1 to 1. point = two arcs that meet in a tip, like in a cathedral
+const bow = (c, point) => Math.sqrt(Math.max(0, point ? (4 - (1 + Math.abs(c)) ** 2) / 3 : 1 - c * c)), TIP = 1.73;
+
+// A wall with n arches, also for bridges and viaducts. depth = thickness, out of the wall. pier = part of a bay that is stone. point = pointed arches.
 // spring = height where the arch begins, 0..1 of h. pane: [Builder, colour] of the light behind the arches
-export function arcade(b, wall, { n = 5, y = 0, h = 6, depth = 1, pier = 0.3, spring = 0.5, color = '#e8dccb', edge = color, pane = null } = {}) {
+export function arcade(b, wall, { n = 5, y = 0, h = 6, depth = 1, pier = 0.3, spring = 0.5, color = '#e8dccb', edge = color, pane = null, point = false } = {}) {
   onWall(b, wall, (q, len) => {
-    const w = len / n, p = w * pier / 2, r = w / 2 - p, rise = Math.min(r, h * (0.94 - spring)), pts = [];
-    for (let i = 0; i <= 8; i++) { const a = PI - i / 8 * PI; pts.push([w / 2 + Math.cos(a) * r, h * spring + Math.sin(a) * rise]); }
+    const w = len / n, p = w * pier / 2, r = w / 2 - p, rise = Math.min(point ? r * TIP : r, h * (0.94 - spring)), pts = [];
+    for (let i = 0; i <= 8; i++) { const c = Math.cos(PI - i / 8 * PI); pts.push([w / 2 + c * r, h * spring + bow(c, point) * rise]); }
     for (let k = 0; k < n; k++) extrude(q, [[0, 0], [p, 0], ...pts, [w - p, 0], [w, 0], [w, h], [0, h]].map(([u, v]) => [u + k * w, v]), { to: depth, color, edge });
   }, y);
   if (pane) onWall(pane[0], wall, (q, len) => face(q, [[0, 0, depth * 0.2], [len, 0, depth * 0.2], [len, h * 0.93, depth * 0.2], [0, h * 0.93, depth * 0.2]], [0, 0, 1], pane[1]), y);
 }
 
-// Panes on a wall, n in a row and `rows` above each other. round = round at the top. off = metres in front of the wall.
+// Panes on a wall, n in a row and `rows` above each other. round = round at the top, 'point' = pointed. off = metres in front of the wall.
 // show(column, row) -> false leaves one out. color: '#..' or (column, row) => colour. frame: [Builder, colour] = a border behind the pane
 export function windows(b, wall, { n = 6, rows = 1, y = 2, w = 1.6, h = 2, gap = 3, margin = 0, round = false, off = 0.12, color = '#ffe9ae', show = null, frame = null } = {}) {
   const shape = (x, y0, m, z) => {
-    const l = x - w / 2 - m, r = x + w / 2 + m, top = y0 + h + m;
-    return round ? [[l, y0 - m, z], [r, y0 - m, z], ...Array.from({ length: 9 }, (_, i) => { const a = i / 8 * PI; return [x + Math.cos(a) * (w / 2 + m), top - w / 2 - m + Math.sin(a) * (w / 2 + m), z]; })] : [[l, y0 - m, z], [r, y0 - m, z], [r, top, z], [l, top, z]];
+    const l = x - w / 2 - m, r = x + w / 2 + m, top = y0 + h + m, R = w / 2 + m, up = round === 'point' ? R * TIP : R;
+    return round ? [[l, y0 - m, z], [r, y0 - m, z], ...Array.from({ length: 9 }, (_, i) => { const c = Math.cos(i / 8 * PI); return [x + c * R, top - up + bow(c, round === 'point') * up, z]; })] : [[l, y0 - m, z], [r, y0 - m, z], [r, top, z], [l, top, z]];
   };
   const all = (q, m, z, c) => onWall(q, wall, (_, len) => { for (let k = 0; k < rows; k++) for (let i = 0; i < n; i++) if (!show || show(i, k) !== false) face(q, shape(margin + (i + 0.5) * (len - 2 * margin) / n, y + k * gap, m, z), [0, 0, 1], typeof c === 'function' ? c(i, k) : c); });
   if (frame) all(frame[0], 0.28, off * 0.5, frame[1]);
@@ -139,6 +150,29 @@ export function timber(b, wall, { n = 6, y = 0, h = 3, color = '#5a3a28', t = 0.
     for (let i = 0; i <= n; i++) q.box(t, h, t * 0.9, { color, at: [i * len / n, h / 2, 0.02] });
     for (let i = 0; i < n; i++) { const x0 = i * len / n, x1 = (i + 1) * len / n; beam(q, [i % 2 ? x0 : x1, 0, 0], [i % 2 ? x1 : x0, h, 0], t * 0.8, color); }
   }, y);
+}
+// A wall around a castle or a town, with teeth and round towers on its corners. pts as in ringOf(), the wall looks to the outside. closed = false: open between the last and the first point.
+// tall = height of the towers compared with the wall, r = 0 leaves them out. roof = colour of pointed roofs, otherwise teeth
+export function rampart(b, pts, { y = 0, h = 8, t = 1.6, color = '#c8b48e', top = color, r = 2.6, tall = 1.4, roof = '', closed = true } = {}) {
+  for (const wall of sidesOf(pts).slice(0, closed ? pts.length : -1)) { onWall(b, wall, (q, len) => block(q, 0, 0, -t, len, h, 0, color), y); battlement(b, wall, { y: y + h, w: 1.3, gap: 1.1, d: t * 0.5, color: top }); }
+  if (r) for (const at of pts) tower(b, { at, y, seg: 10, parts: [[h * tall - 1, r, color], [1, r * 1.15, top]], roof: roof ? { h: r * 2.8, color: roof } : { kind: 'crown', h: 1.1, color: top } });
+}
+// A temple, or with m = 0 the front of a palace: steps, n columns in front, m on each side, a gable. It looks to +z, its middle is at the origin.
+// up = height of the steps, core = colour of the house behind the columns
+export function temple(b, { w = 30, d = 16, h = 12, n = 6, m = 0, r = w / n * 0.17, up = 2.4, rise = w * 0.15, color = '#f4ead6', shade = '#d6c6a4', core = shade, roof = '#b8694a' } = {}) {
+  const x = w / 2, z = d / 2, e = r * 1.5, in1 = r * 5, c = { y: up, h, r, color, cap: shade };
+  for (let i = 0; i < 3; i++) block(b, i - x - 2, i * up / 3, i - z - 2, x + 2 - i, (i + 1) * up / 3, z + 2 - i, i % 2 ? color : shade);
+  block(b, m ? in1 - x : 0.02 - x, up, m ? in1 - z : 0.02 - z, m ? x - in1 : x - 0.02, up + h, z - in1, core);
+  colonnade(b, [[e - x, z - e], [x - e, z - e]], { ...c, n });
+  if (m) { colonnade(b, [[x - e, e - z], [e - x, e - z]], { ...c, n }); for (const s of [-1, 1]) colonnade(b, [[s * (x - e), (z - e) * (1 - 2 / (m - 1))], [s * (x - e), (e - z) * (1 - 2 / (m - 1))]], { ...c, n: m - 2 }); }
+  block(b, -x, up + h, -z - 0.05, x, up + h * 1.12, z + 0.05, color); gableRoof(b, [-x, -z, x, z], { y: up + h * 1.12, h: rise, axis: 'z', over: 0.6, color: roof, ends: shade, rim: color });
+}
+// The long house of a church with pointed windows and buttresses. Its front (+z) is at z = 0, so towers and a gate can stand there. lit = [Builder, colour] of the windows.
+// Two of them, one turned by PI / 2, make a cross
+export function nave(b, { w = 13, l = 36, h = 15, rise = w * 0.95, n = 6, color = '#d9c6a0', shade = '#b9a47c', roof = '#5d6f7c', lit = [b, '#2f4f86'] } = {}) {
+  const x = w / 2, s = l / n;
+  block(b, -x, 0, -l, x, h, 0, color); gableRoof(b, [-x, -l, x, 0], { y: h, h: rise, axis: 'z', over: 0.4, color: roof, ends: color });
+  for (const q of [-1, 1]) { windows(lit[0], q > 0 ? [[x, 0], [x, -l]] : [[-x, -l], [-x, 0]], { n, y: h * 0.22, w: s * 0.4, h: h * 0.62, round: 'point', color: lit[1] }); for (let i = 0; i <= n; i++) { const z = -l + i * s, e = [x, x + s * 0.3].map((v) => v * q).sort((u, v) => u - v); block(b, e[0], 0, z - s * 0.12, e[1], h * 0.84, z + s * 0.12, shade); } }
 }
 // The face of a clock. turn as in put()
 export function clock(b, { at, r = 1.5, turn = -PI / 2, color = '#fff6dc', ink = '#2b2b33' }) {
@@ -209,7 +243,7 @@ export function dome(b, { at, r = 10, rz = r, h = r, seg = 28, rows = 7, color =
 // ---- towers and landmarks
 
 // A tower of parts from the bottom to the top: parts = [[height, half width, colour, half width at the top?], ...]. seg 4 = square, 8, 16 ... = round.
-// roof: { kind: 'spire' | 'dome' | 'onion' | 'crown' | 'tent', h, color, tip }. Returns the height of the top of the walls.
+// roof: { kind: 'spire' | 'dome' | 'onion' | 'crown' | 'tent' | 'lamp', h, color, tip }. 'lamp' = the top of a lighthouse, tip = colour of its light. Returns the height of the top of the walls.
 export function tower(b, { at: [x, z], y = 0, seg = 4, parts, roof = null }) {
   const o = seg === 4 ? { e: 0, seg: 8 } : { e: 2, seg }, last = parts[parts.length - 1], R = last[3] ?? last[1];
   let h = y;
@@ -224,6 +258,7 @@ export function tower(b, { at: [x, z], y = 0, seg = 4, parts, roof = null }) {
     if (seg === 4) for (const w of Object.values(wallsOf(x - R, z - R, x + R, z + R))) battlement(b, w, { y: h, h: up, w: R * 0.36, gap: R * 0.3, d: R * 0.25, color });
     else for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2; b.box(R * 0.3, up, R * 0.42, { color, at: [x + Math.cos(a) * R * 0.88, h + up / 2, z + Math.sin(a) * R * 0.88], rot: [0, -a, 0] }); }
   }
+  if (kind === 'lamp') { loft(b, [[0, R, R, '#ffffff'], [0.4, R * 1.35, R * 1.35, '#ffffff'], [1.3, R * 1.35, R * 1.35], [1.3, 0, 0]], { ...o, at }); post(b, x, h + 1.3, z, R * 0.7, up * 0.55, tip, R * 0.7, 10); dome(b, { at: [x, h + 1.3 + up * 0.55, z], r: R * 0.95, h: up * 0.45, seg: 12, rows: 3, color }); }
   if (kind === 'spire' || kind === 'tent') { b.ball(R * 0.14, { color: tip, at: [x, h + up, z] }, 7, 5); post(b, x, h + up, z, R * 0.05, R * 0.7, tip, R * 0.03, 5); }
   return h;
 }
@@ -231,6 +266,54 @@ export function tower(b, { at: [x, z], y = 0, seg = 4, parts, roof = null }) {
 export function lattice(b, { at: [x, z], y = 0, h = 30, w = 4, top = 1, n = 5, t = 0.5, color = '#7a8698' }) {
   const ring = (i) => { const f = i / n, r = w + (top - w) * f; return [[-r, -r], [r, -r], [r, r], [-r, r]].map(([p, q]) => [x + p, y + h * f, z + q]); };
   for (let i = 0; i < n; i++) { const a = ring(i), e = ring(i + 1); for (let k = 0; k < 4; k++) { const m = (k + 1) % 4; beam(b, a[k], e[k], t, color); beam(b, a[k], e[m], t * 0.6, color); beam(b, e[k], e[m], t * 0.7, color); } }
+}
+// A wheel with spokes, upright, looks to +z, its middle is at the origin. For a mine tower, a mill, a round window of a church, a Ferris wheel. Use it in put()
+export function wheel(b, { r = 5, n = 8, t = r * 0.09, color = '#c8402f', spoke = color, hub = spoke } = {}) {
+  const at = (i, k) => [Math.sin(i / k * PI * 2) * r, Math.cos(i / k * PI * 2) * r, 0], k = Math.max(16, n * 2);
+  path(b, Array.from({ length: k }, (_, i) => at(i, k)), t, color, true); for (let i = 0; i < n; i++) beam(b, [0, 0, 0], at(i, n), t * 0.6, spoke); b.ball(r * 0.16, { color: hub, at: [0, 0, 0], scale: [1, 1, 1.2] }, 8, 5);
+}
+// The sails of a windmill, upright, look to +z, hub at the origin. With n = 3, w = r * 0.15 and bars = 0 they are a propeller. turn = angle of the first one
+export function sails(b, { r = 11, n = 4, w = r * 0.24, turn = 0.5, color = '#f6efe0', spar = '#6b4630', bars = 5 } = {}) {
+  for (let k = 0; k < n; k++) {
+    const a = turn + k / n * PI * 2, at = (u, v, z) => [Math.sin(a) * v + Math.cos(a) * u, Math.cos(a) * v - Math.sin(a) * u, z], rot = [0, 0, -a];
+    beam(b, [0, 0, 0], at(0, r, 0), r * 0.045, spar); b.box(w, r * 0.76, r * 0.012, { color, at: at(bars ? w * 0.5 : 0, r * 0.6, r * 0.03), rot });
+    for (let i = 0; i < bars; i++) b.box(w, r * 0.02, r * 0.02, { color: spar, at: at(w * 0.5, r * (0.24 + i * 0.72 / (bars - 1)), r * 0.045), rot });
+  }
+  b.ball(r * 0.07, { color: spar, at: [0, 0, r * 0.04] }, 8, 5);
+}
+// A bridge with pylons and cables between two points [x, z]. y = height of the road, w = its width, h = pylons above it, at = their places 0..1.
+// kind 'fan': straight cables from the top of every pylon, 'hang': cables that hang from pylon to pylon. top = 1 upright pylons, 0 = their legs meet at the top
+export function bridge(b, from, to, { y = 7, w = 7, h = 22, at = [0.25, 0.75], kind = 'fan', n = 6, top = 1, t = 1.1, color = '#e8edf2', road: c = '#59616e', cable = color } = {}) {
+  onWall(b, [from, to], (q, len) => {
+    block(q, 0, y - 1, -w / 2, len, y, w / 2, color); block(q, 0, y, 0.6 - w / 2, len, y + 0.1, w / 2 - 0.6, c);
+    const up = y + h, line = [0, ...at.map((v) => v * len), len];
+    for (const s of [-1, 1]) {
+      const z = s * (w / 2 + t / 2), zt = z * top;
+      for (const x of line.slice(1, -1)) path(q, [[x, 0, z], [x, y, z], [x, up, zt]], t, color);
+      for (let i = 0; i < line.length - 1; i++) {
+        const [a, e] = [line[i], line[i + 1]], first = i === 0, last = i === line.length - 2;
+        if (kind === 'fan') { const half = first || last ? e - a : (e - a) / 2; for (let k = 1; k <= n; k++) { if (!last) beam(q, [e, up - 0.5, zt], [e - half * k / n, y, z], 0.2, cable); if (!first) beam(q, [a, up - 0.5, zt], [a + half * k / n, y, z], 0.2, cable); } } else {
+          const ends = [[a, first ? y : up, first ? z : zt], [e, last ? y : up, last ? z : zt]], pts = arcOf(...ends, first || last ? -h * 0.12 : 1.5 - h, 10, true); path(q, pts, 0.4, cable); for (const [x, v, u] of pts.slice(1, -1)) if (v > y + 0.4) beam(q, [x, y, z], [x, v, u], 0.16, cable);
+        }
+      }
+    }
+    for (const x of line.slice(1, -1)) if (top > 0.2) for (const v of [y + h * 0.5, up - t]) beam(q, [x, v, -w / 2 - t / 2], [x, v, w / 2 + t / 2], t * 0.8, color);
+  });
+}
+// A sailing ship with decks. It lies along x with the bow at +x and swims at y = 0. boat() is the small one. rows = sails on each mast, flag = colour of the pennants
+export function ship(b, { len = 36, hull = '#7a4a2c', trim = '#e8b84a', deck = '#d9b482', sail = '#fff6e2', masts = 3, rows = 3, flag = '#d9342f' } = {}) {
+  const l = len / 2, w = len * 0.13, h = len * 0.13, up = len * 0.72;
+  loft(b, [[-0.5, l * 0.74, w * 0.6, hull], [h * 0.7, l * 0.92, w * 0.96, trim], [h * 0.84, l * 0.95, w, hull], [h, l * 0.98, w * 1.02]], { seg: 16 }); loft(b, [[h * 0.9, l * 0.96, w, deck], [h * 0.9, 0, 0]], { seg: 16 });
+  block(b, -l * 0.95, h * 0.5, -w * 0.72, -l * 0.5, h * 1.7, w * 0.72, hull); block(b, -l * 0.98, h * 1.7, -w * 0.8, -l * 0.46, h * 1.85, w * 0.8, trim); windows(b, [[-l * 0.95, -w * 0.7], [-l * 0.95, w * 0.7]], { n: 3, y: h * 1.05, w: w * 0.28, h: h * 0.35 });
+  beam(b, [l * 0.85, h, 0], [l * 1.35, h * 2, 0], len * 0.014, hull);
+  for (let i = 0; i < masts; i++) {
+    const x = masts > 1 ? l * (-0.55 + 1.15 * i / (masts - 1)) : 0, top = up * (i === masts >> 1 ? 1 : 0.84); post(b, x, h * 0.8, 0, len * 0.014, top, hull, len * 0.007, 6);
+    for (let k = 0; k < rows; k++) { // turned a little and full of wind, so that they are seen from the side too
+      const y0 = h * 1.9 + (top - h * 1.6) * k / rows, y1 = y0 + (top - h * 1.6) / rows * 0.86, a = w * (1.5 - k * 0.3), e = a - w * 0.18, p = (s, y, q) => [x + s * 0.6 * q + (y > y0 && y < y1 ? len * 0.035 : 0.3), y, s * q], m = (y0 + y1) / 2;
+      quad(b, p(1, y0, a), p(-1, y0, a), p(-1, m, a), p(1, m, a), sail); quad(b, p(1, m, a), p(-1, m, a), p(-1, y1, e), p(1, y1, e), sail); beam(b, p(-1.05, y1, e), p(1.05, y1, e), len * 0.008, hull);
+    }
+    const y = h * 0.8 + top; quad(b, [x, y - len * 0.05, 0], [x - len * 0.12, y - len * 0.03, 0.6], [x - len * 0.12, y - len * 0.03, 0.6], [x, y, 0], flag);
+  }
 }
 // A person of stone or bronze, 1 unit high, feet at the origin, looks to +z. Use it in put() with a scale.
 // left, right = place of the hands [x, y, z]. robe = a long coat instead of legs. hat: 'crown' | 'helmet' | 'bishop' | 'cap'
@@ -258,6 +341,29 @@ export function beast(b, { color = '#8a7a5c', dark = color, len = 2, leg = 0.9, 
   beam(b, [0, y + fat * 0.3, -l * 0.95], [0, y + fat * 0.3 + tail[1], -l * 0.95 + tail[0]], fat * 0.2, dark);
 }
 
+// ---- water and smoke
+
+// A blue without any red, from about '#0080c0' to '#00c0ff', flows down in lamp, glow and the glow of the hall. In `ground` every clear blue moves like a lake. Other blues of lamp and glow stand still.
+export const WATER = '#00a0ea';
+// Falling water on a wall, in the coordinates of onWall(): from u0 to u1, from the height y1 down to y0, d = metres in front of the wall. Best in a Builder that shines: lamp, glow.
+// A sheet with streaks of different length, white at the top, and with balls of foam at its foot: foam = their size, 0.5 to 1
+export function fall(b, u0, u1, y0, y1, d = 0.1, foam = 0, color = WATER) {
+  const w = u1 - u0, n = Math.round(w * 1.6), some = dice(Math.round(w * 91) + 5), pale = '#bdeaff', white = '#ffffff';
+  block(b, u0, y0, d - 0.08, u1, y1, d, color); block(b, u0, y1 - 0.2, d, u1, y1 + 0.02, d + 0.07, white);
+  for (let i = 0; i < n; i++) { // even stripes would look like a curtain
+    const u = u0 + (i + some(0.25, 0.75)) * w / n, r = some(0.06, 0.1) + (y1 - y0) * 0.012, top = y1 - some(0, 0.35) * (y1 - y0), low = y0 + some(0, 0.3) * (y1 - y0), m = (low + top) / 2, z = d + 0.04 + (i % 3) * 0.01;
+    quad(b, [u, low, z], [u + r, m, z], [u, top, z], [u - r, m, z], i % 3 ? white : pale);
+    if (foam && i % 2) b.ball(some(0.8, 1.3) * foam, { color: i % 4 > 1 ? white : pale, at: [u, y0, d + 0.2] }, 6, 4);
+  }
+}
+// A fountain: a jet of the height h, and water that falls down around it, r metres wide
+export function fountain(b, x, y, z, h = 8, r = h * 0.4, color = WATER) {
+  post(b, x, y, z, h * 0.06, h, '#ffffff', h * 0.03);
+  for (let i = 0; i < 8; i++) path(b, [[0, 0.94], [0.25, 1.04], [0.55, 0.9], [0.8, 0.55], [1, 0]].map(([q, v]) => [x + Math.cos(i * PI / 4) * r * q, y + h * v, z + Math.sin(i * PI / 4) * r * q]), h * 0.032, i % 2 ? color : '#bdeaff');
+}
+// Smoke or steam from a chimney, in the Builder `air`. h = height of the cloud, r = size at its end, drift = metres it moves along x
+export function smoke(air, x, y, z, { h = 12, r = 3, drift = 7, n = 6, color = '#ffffff' } = {}) { for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; air.ball(r * (0.3 + t * 0.7), { color, at: [x + drift * t * t, y + h * t, z + (i % 2 ? 0.25 : -0.25) * r * t] }, 8, 6); } }
+
 // ---- land
 
 // A hill or a mountain: rx, rz = half size. color, cap = below and at the top. rough = 0 smooth .. 0.3 rocks. flat = part of the top that is level, for a castle
@@ -279,7 +385,7 @@ export function gabled(b, { w = 9, h = 8, d = 10, top = 6, wall = '#f0e6d2', roo
   if (gable !== 'plain') {
     const n = 4, pts = [[-l, h - 0.5]]; // higher than the roof behind it
     if (gable === 'step') { for (let i = 0; i < n; i++) pts.push([-l + i * l / n, h + (i + 1) * (top + 1) / n], [-l + (i + 1) * l / n, h + (i + 1) * (top + 1) / n]); } else for (let i = 0; i <= 6; i++) pts.push([-l + l * Math.sin(i / 6 * PI / 2) ** 2, h + (top + 1) * Math.sin(i / 6 * PI / 2)]);
-    extrude(b, [...pts, ...pts.slice(0, -1).reverse().map(([x, y]) => [-x, y])], { from: z - 0.5, to: z, color: wall });
+    extrude(b, [...pts, ...pts.slice(0, -1).reverse().map(([x, y]) => [-x, y])], { from: z - 0.47, to: z, color: wall });
   }
   const front = [[-l, z], [l, z]], n = Math.max(2, Math.round(w / 3));
   windows(b, front, { n, rows: floors, y: h / floors * 0.35, gap: h / floors, w: w / n * 0.42, h: h / floors * 0.42, color: panes });
@@ -292,3 +398,16 @@ export const hedge = (b, wall, { h = 1.3, d = 1.2, color = '#3f7f45' } = {}) => 
 export const lamppost = (b, glow, x, z, h = 6, color = '#3a4458') => { post(b, x, 0, z, 0.14, h, color, 0.1, 5); glow.ball(0.55, { color: '#fff0b8', at: [x, h + 0.4, z] }, 7, 5); };
 // A flag on a pole, the cloth blows to +x
 export const flagpole = (b, x, z, { y = 0, h = 10, colors = ['#ffffff'], w = 3.4, d = 2.2 } = {}) => { post(b, x, y, z, 0.13, h, '#eef2f7', 0.09, 5); colors.forEach((c, i) => { const t = y + h - 0.2 - i * d / colors.length, l = d / colors.length; quad(b, [x, t - l, z], [x + w, t - l - 0.3, z + 0.5], [x + w, t - 0.3, z + 0.5], [x, t, z], c); }); };
+
+// ---- the wall picture
+
+// Short names to paint with in mural(g, w, h): const { box, disk, poly, sky } = brush(g);
+// box(c, x, y, width, height), disk(c, x, y, rx, ry), poly(c, [[x, y], ...], line) with line = width of an open line, without it a filled area, sky(w, h, top, low) = from the one colour to the other
+export function brush(g) {
+  const box = (c, x, y, a, b) => { g.fillStyle = c; g.fillRect(x, y, a, b); };
+  return {
+    box, disk(c, x, y, r, q = r) { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, r, q, 0, 0, 7); g.fill(); },
+    poly(c, p, line) { g.fillStyle = g.strokeStyle = c; g.lineWidth = line; g.lineCap = 'round'; g.beginPath(); p.forEach((q) => g.lineTo(...q)); if (line) g.stroke(); else g.fill(); },
+    sky(w, h, top, low) { const c = g.createLinearGradient(0, 0, 0, h); c.addColorStop(0, top); c.addColorStop(1, low); box(c, 0, 0, w, h); },
+  };
+}
