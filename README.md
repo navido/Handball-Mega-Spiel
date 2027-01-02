@@ -17,9 +17,10 @@ This is an open source hobby project that I build for my nephews. It has no ads,
 - **On fire:** after three goals in a row a team burns until the other one scores. Every shot is then a fast spin throw, also from far away.
 - **Training:** seven short lessons with stars teach every move, and the last one is a practice match. New players are asked on the first start, and the menu always has it.
 - **World trip:** twelve countries from Germany to Denmark, and every opponent is stronger than the one before. Each win opens the next country and unlocks a crest symbol or shirt pattern. The trip starts on a 3D world map.
-- **League career:** lead one of 54 German clubs or your own team from the third league to the first, with tables, results, top scorers, promotion and relegation. The other teams have good and bad runs and change from season to season. Four lengths of a season, and three careers can be saved.
+- **League career:** lead one of 54 German clubs or your own team from the third league to the first, with tables, results, top scorers, promotion and relegation. The other teams have good and bad runs and change from season to season. Your stadium grows with the league, and wins bring more fans. Four lengths of a season, and three careers can be saved.
+- **Eurotops:** the best two teams of the first league play against 14 teams from all over Europe, in groups and knockout matches. A draw leads to a seven-metre shoot-out. The winners get a ceremony, and a trophy cabinet collects everything you have won.
 - **World Cup:** a world ranking, a golden cup and a ceremony on a Viking podium.
-- **Twelve stadiums:** each country has its own stands, light and weather. A TV camera flies in before the match.
+- **Stadiums:** each of the twelve countries has its own stands, light and weather, and every team of the league career has a stadium in its colours. A TV camera flies in before the match.
 - **Coin toss:** star or ball? Two referees toss a coin in the spotlights, filmed in three different ways. The winner throws off.
 - **Duel:** two phones in the same Wi-Fi or hotspot connect directly with two QR codes, without a server. Each child plays with the own team.
 - **Own team:** choose the name, crest, kit and players. Everything stays on the device.

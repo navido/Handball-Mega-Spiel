@@ -2,7 +2,7 @@
 // Empty shelves show the outlines of what can be won. Going down is not mentioned anywhere.
 import { t } from '../../shared/i18n.js';
 import { cupWinner } from '../../shared/euro.js';
-import { leagueOf, seasonEnd } from '../../shared/league.js';
+import { bestScorer, leagueOf, seasonEnd } from '../../shared/league.js';
 import { ICONS } from '../icons.js';
 import { fillTeam, teamFor } from './parts.js';
 
@@ -35,6 +35,12 @@ export function bestPlace(career) {
   const all = [...career.history, seasonEnd(career)].filter(Boolean);
   return all.reduce((best, { league, place }) => (!best || league < best.league || (league === best.league && place < best.place) ? { league, place } : best), null);
 }
+// The child's best scorer in one season of the league -> { season, player: 0..6, goals } or null. With the same number the first one stays.
+// Seasons of version 5.6 and older know none.
+export function recordOf(career) {
+  const all = [...career.history.map(({ season, best }) => best && { season, ...best }), { season: career.season.nr, ...bestScorer(career) }].filter((r) => r?.goals);
+  return all.reduce((top, r) => (!top || r.goals > top.goals ? r : top), null);
+}
 // How wide the longest word of a name is, in capital letters. A name may take two lines, but a long word needs smaller letters.
 export const widest = (name) => Math.max(...name.split(/[ -]/).map((word) => [...word].reduce((sum, c) => sum + (/[\p{Lu}mw]/u.test(c) ? 1 : 0.7), 0)));
 // What a screen reader says for a prize
@@ -48,7 +54,9 @@ const star = (x, y, r) => `M${Array.from({ length: 10 }, (_, i) => { const a = (
 const disc = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0-${2 * r} 0z`;
 
 // Each one: the outline for an empty place, from the back to the front, and the picture
-const EURO = { ears: 'M14 9C0 6 0 25 17 29M46 9C60 6 60 25 43 29', foot: 'M27 40h6l2 13h6v6H19v-6h6z', bowl: 'M14 5H46V19C46 33 39 41 30 41S14 33 14 19z', base: 'M15 72V61a2 2 0 0 1 2-2h26a2 2 0 0 1 2 2v11z' };
+// The Eurotops: the same cup as in the ceremony (view/euro-cup.js), silver with handles like a lyre, a blue band and golden stars
+const HANDLE = (x) => `M${x(43)} 18C${x(50)} 13 ${x(56)} 17 ${x(55.5)} 28C${x(55)} 42 ${x(47)} 52 ${x(46.3)} 62C${x(46)} 67 ${x(43)} 69 ${x(38)} 69.300`;
+const EURO = { ears: `${HANDLE((x) => x)}${HANDLE((x) => 60 - x)}`, bowl: 'M14.500 13.500h31c0 3-2.300 3.500-2.300 8v17c0 9-5.700 13.500-9.700 16.500h-7c-4-3-9.700-7.500-9.700-16.500v-17c0-4.500-2.300-5-2.300-8z', foot: 'M27.500 55h5l.5 5 6.500 5.500h-19L27 60z', base: 'M19.500 66h21l.800 6H18.700z' };
 const DISH = { foot: 'M24 52h12l2 13h8v7H14v-7h8z', dish: disc(30, 29, 27) };
 const SMALL = { ears: 'M18 31C9 30 9 42 20 44M42 31C51 30 51 42 40 44', foot: 'M28 52h4l1.500 7H37v4H23v-4h3.500z', bowl: 'M18 28H42V38C42 48 36 53 30 53S18 48 18 38z', base: 'M19 72v-7a2 2 0 0 1 2-2h18a2 2 0 0 1 2 2v7z' };
 const FLAG = { pole: 'M28.500 47h3v21h-3z', foot: 'M18 72a3 3 0 0 1 3-4h18a3 3 0 0 1 3 4z', flag: 'M13 11H47V57L30 47 13 57z' };
@@ -58,10 +66,13 @@ const smallCup = (n, [light, main, dark]) => [
 ].join('');
 const ART = {
   euro: [EURO, [
-    `<path d="${EURO.ears}" fill="none" stroke="#e79a00" stroke-width="5"/>`, `<path d="${EURO.ears}" fill="none" stroke="#ffd94f" stroke-width="2"/>`,
-    p(EURO.foot, '#e79a00'), p(EURO.bowl, '#ffc629'), p('M36 5h10v14c0 13-6 21-14 22 5-6 6-18 4-36z', '#f0a500'), p('M17 8h5v14c0 7 2 13 5 18-6-2-10-9-10-20z', '#fff0a8'),
-    p('M12.500 2h35a2.700 2.700 0 0 1 0 5.400h-35a2.700 2.700 0 0 1 0-5.400z', '#ffe67a'), p(star(30, 22, 10.5), '#fff', 'stroke="#2456d6" stroke-width="2.400" stroke-linejoin="round"'),
-    p(EURO.base, '#2456d6'), p('M15 63v-2a2 2 0 0 1 2-2h26a2 2 0 0 1 2 2v2z', '#6f9bff'),
+    `<path d="${EURO.ears}" fill="none" stroke="#7585b0" stroke-width="4.400" stroke-linecap="round"/>`, `<path d="${EURO.ears}" fill="none" stroke="#e9effb" stroke-width="2" stroke-linecap="round"/>`,
+    ...[[17, 10, 4], [43, 10, 4], [23, 9.5, 4.600], [37, 9.5, 4.600], [30, 7.600, 7]].map(([x, y, r]) => p(star(x, y, r), '#ffd23f', 'stroke="#c98300" stroke-width=".8" stroke-linejoin="round"')),
+    p(EURO.foot, '#8a99c2'), p(EURO.bowl, '#c3cfe8'), p('M37 17h6.500c-.300 2-.300 3-.300 4.500v17c0 9-5.700 13.500-9.700 16.500h-2c4-6 5.500-12 5.500-19z', '#8796bf'), p('M19.500 17h4v21c0 6 2 11 4.500 15-5-3-8.500-7-8.500-14z', '#ffffff'),
+    '<path d="M24.500 41c.5 5 2 9 3.500 12M30 41v13M35.500 41c-.5 5-2 9-3.500 12" fill="none" stroke="#6f7fab" stroke-width="1"/>',
+    p('M14.500 12.500h31a1.800 1.800 0 0 1 0 3.600h-31a1.800 1.800 0 0 1 0-3.600z', '#f3f6fd'), p('M16.300 29h27.400v10.500H16.300z', '#1b2f9c'), p('M16 27.800h28v2H16zM16 38.800h28v2H16z', '#ffd23f'),
+    ...[[21, 34.400, 3], [30, 34.500, 3.800], [39, 34.400, 3]].map(([x, y, r]) => p(star(x, y, r), '#ffd23f')), ...[16.500, 43.500].map((x) => p(disc(x, 18, 2.300), '#ffc629')), ...[6, 54].map((x) => p(disc(x, 36, 2), '#ffc629')),
+    p('M25.800 57a4.200 2.900 0 1 0 8.400 0a4.200 2.900 0 1 0-8.400 0z', '#ffc629'), p('M19.500 64.800h21v2h-21z', '#ffd23f'), p(EURO.base, '#1b2f9c'), p('M19.300 67h21.400l.2 1.300H19.100z', '#4660d8'),
   ].join('')],
   league: [DISH, [
     p(DISH.foot, '#a82a46'), p('M24 52h12l.800 6H23.200z', '#6e1830'), p('M14 65h32v2.500H14z', '#e0587a'), p(DISH.dish, '#e79a00'), p(disc(30, 28, 26), '#ffd23f'), p(disc(30, 28, 18.5), '#e79a00'), p(disc(30, 28, 17), '#f4f7ff'),
@@ -185,12 +196,13 @@ export function createCabinet(node, on) {
   const fact = (key, value, small) => { const el = make('div'), dd = make('dd', '', value); dd.append(' ', make('small', '', small)); el.append(make('dt', '', t(key)), dd); return el; };
   function render() {
     if (!data) return;
-    const { career, own } = data, prizes = trophiesOf(career), best = bestPlace(career);
+    const { career, own } = data, prizes = trophiesOf(career), best = bestPlace(career), record = recordOf(career);
     const team = teamFor(career.team, own);
     fillTeam($('.team'), team).lastChild.style.setProperty('--wide', widest(team.name).toFixed(1));
+    // there is room for two: the best place (in the first season where the team plays now), and the record or the word for an empty cabinet
     $('dl').replaceChildren(
-      fact('career.cabinet.now', t(`career.league.${leagueOf(career)}`), t('career.seasonNr', { n: career.season.nr })),
-      ...(best ? [fact('career.cabinet.best', t('career.place', { n: best.place }), t(`career.league.${best.league}`))] : []),
+      best ? fact('career.cabinet.best', t('career.place', { n: best.place }), t(`career.league.${best.league}`)) : fact('career.cabinet.now', t(`career.league.${leagueOf(career)}`), t('career.seasonNr', { n: career.season.nr })),
+      ...(record && prizes.length ? [fact('career.cabinet.record', team.players[record.player].name, t('career.cabinet.goals', { n: record.goals }))] : []),
     );
     $('.none').hidden = prizes.length > 0;
     const boxes = shelvesOf(prizes).map((s) => shelf(s, prizes[0])), cols = node.querySelectorAll('.col');

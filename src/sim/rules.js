@@ -353,7 +353,7 @@ export function startSeven(m, p) {
   m.readyT = 0;
   m.sevenWait = m.rng.range(1, 1.7);
   m.setPhase('seven');
-  m.emit('seven', { team: p.team, player: p.id });
+  m.emit('seven', { team: p.team, player: p.id, ...(s.shootout && { shootout: true }) });
 }
 
 export function updateSeven(m, dt) {

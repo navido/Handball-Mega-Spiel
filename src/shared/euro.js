@@ -103,6 +103,12 @@ export function cupStatus(cup, id) {
   const round = [6, 5, 4].find(plays) || 3, done = roundsPlayed(cup) >= round;
   return { stage: ROUNDS[round - 1], alive: !done };
 }
+// The city of the final, where nobody is at home: another one of the 14 in every season, never that of a finalist. nr = any number that goes up by
+// one with every season. null = the finalists are not known yet
+export function finalCity(cup, nr) {
+  const [{ home, away }] = cupRound(cup, 6), n = EURO_CLUBS.length;
+  return home && EURO_CLUBS.map((_, i) => EURO_CLUBS[(nr * 5 + i) % n].id).find((id) => id !== home && id !== away); // 5: no city twice in 14 years
+}
 // Who stands on the podium: [winner, other finalist, the better loser of the semi-finals] | null before the final
 export function podiumOf(cup) {
   if (!isCupOver(cup)) return null;

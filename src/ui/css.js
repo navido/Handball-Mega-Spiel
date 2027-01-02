@@ -320,6 +320,7 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms-msg.star b{font-size:4em;color:var(--sun)}
 .hms-msg.star span{margin-top:.1em}
 .hms-msg.big b{font-size:3.6em;color:#fff}
+.hms-msg.call b{font-size:min(3.2em,7.4vw);color:var(--sun)}
 .hms-msg.calm b{font-size:2.2em}
 .hms-msg.small{top:calc(56px + var(--st))}
 .hms-msg.small b{font-size:1.9em}
@@ -363,6 +364,7 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms-stars .on{color:var(--sun);filter:drop-shadow(0 .12em 0 var(--sunDeep));animation:hms-star .3s .15s backwards cubic-bezier(.3,.1,.4,1)}
 .hms-stars .on:nth-child(2){animation-delay:.4s}.hms-stars .on:nth-child(3){animation-delay:.65s}
 .hms-prize:not(:empty){animation:hms-land .3s .7s backwards ease-out}
+.hms-pens{margin-top:-.25em;font-weight:900;color:var(--sun)}
 .hms-stats{display:flex;gap:.7em}
 .hms-stats div{display:flex;align-items:center;gap:.35em;background:rgba(255,255,255,.1);border-radius:999px;padding:.15em .8em}
 .hms-stats b{font-size:1.25em;font-weight:900}
@@ -420,6 +422,8 @@ ${careerCss}${shootoutCss}
 @keyframes hms-trail{0%,12%{clip-path:inset(-20px 100% -20px 0)}65%,85%{clip-path:inset(-20px -30px -20px 0);opacity:1}100%{clip-path:inset(-20px -30px -20px 0);opacity:0}}
 @keyframes hms-turn{0%,25%{transform:none}60%,100%{transform:rotate(-90deg)}}
 /* small phones: beside the task of a lesson only the symbol has room. Screen readers still get the text */
+/* beside the scoreboard of a small phone */
+@media (max-width:600px){.hms-turn{font-size:13px;gap:4px;padding:0 9px 0 6px}}
 @media (max-width:760px){.hms-hud.drill .hms-turn{padding:0 9px}.hms-hud.drill .hms-turn span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .hms-opt .dots i{width:27px;height:27px}.hms-opt>span{width:54px}}
 .hms .hms-opt .pics .pat{flex:none}

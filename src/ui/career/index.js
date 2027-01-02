@@ -17,7 +17,7 @@ export function createCareerUi(screens, show, call) {
   const start = createStart(screens.careerStart, { open: (slot) => call('onCareerOpen', slot), create: (slot) => call('onCareerNew', slot), remove: (slot) => call('onCareerDelete', slot) });
   const pick = createPick(screens.careerPick, { start: (slot, choice) => call('onCareerCreate', slot, choice) });
   let shown = null; // the data of the table
-  const table = createTable(screens.careerTable, { scorers: (league) => api.showScorers({ ...shown, league }), euro: () => openEuro({ ...shown, moved: false }, 'table'), play: () => call('onCareerPlay'), end: () => call('onCareerEnd'), difficulty: (d) => call('onCareerDifficulty', d) });
+  const table = createTable(screens.careerTable, { scorers: (league) => api.showScorers({ ...shown, league }), euro: () => openEuro({ ...shown, moved: false }, 'table'), cabinet: () => openCabinet(shown, () => toTable('cabinet')), play: () => call('onCareerPlay'), end: () => call('onCareerEnd'), difficulty: (d) => call('onCareerDifficulty', d) });
   const season = createSeason(screens.careerSeason, { next: (choice) => call('onCareerNext', choice) });
   // Without set() the table stays as it was. The focus goes back to the button that has opened the list.
   const toTable = (button) => { show('careerTable'); screens.careerTable.querySelector(`[data-do=${button}]`).focus({ preventScroll: true }); };
@@ -26,11 +26,14 @@ export function createCareerUi(screens, show, call) {
   let cup = null, from = 'table';
   const euro = createEuro(screens.careerEuro, {
     back: () => (from === 'table' ? toTable('euro') : call('onCareerTable')),
-    cabinet: () => api.showCabinet(cup),
+    cabinet: () => openCabinet(cup, () => { show('careerEuro'); screens.careerEuro.querySelector('[data-do=cabinet]').focus({ preventScroll: true }); }),
     party: () => call('onCareerChampion'),
   });
   const openEuro = (data, way) => { cup = data; from = way; euro.set(data); show('careerEuro'); };
-  const cabinet = createCabinet(screens.careerCabinet, { back: () => { show('careerEuro'); screens.careerEuro.querySelector('[data-do=cabinet]').focus({ preventScroll: true }); } });
+  // The cabinet opens from the table, from the Eurotops or from main.js after the ceremony, and leads back there.
+  let leave = null;
+  const cabinet = createCabinet(screens.careerCabinet, { back: () => leave() });
+  const openCabinet = (data, back) => { leave = back; cabinet.set(data); show('careerCabinet'); };
   const champion = createChampion(screens.careerChampion, { done: () => call('onCareerChampionDone') });
   const open = (part, name) => (data) => { part.set(data); show(name); };
   const api = {
@@ -41,7 +44,7 @@ export function createCareerUi(screens, show, call) {
     showSeason: open(season, 'careerSeason'), // { career, own }
     showScorers: open(scorers, 'careerScorers'), // { career, own, league }. The button of the table opens it, and its own one leads back
     showEuro: (data) => openEuro(data, 'main'), // { career, own, moved }
-    showCabinet: open(cabinet, 'careerCabinet'), // { career, own }
+    showCabinet: (data) => openCabinet(data, () => call('onCareerTable')), // { career, own }
     showChampion: open(champion, 'careerChampion'), // { career, own }
   };
   return api;

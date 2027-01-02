@@ -69,7 +69,7 @@ const radio = (value) => `<button type="button" role="radio" data-view="${value}
 export const euroHtml = `<div class="hms-screen hms-career hms-ceuro" data-screen="careerEuro" role="dialog" data-l="career.euro.title" hidden>
   <header><button type="button" class="go" data-do="back">${ICONS.back}<span data-t="career.table.title"></span></button><h2 data-t="career.euro.title"></h2>
     <div class="hms-seg" role="radiogroup" data-l="career.euro.views">${['matches', 'groups', 'tree'].map(radio).join('')}</div>
-    <button type="button" class="round" data-do="cabinet" data-l="career.cabinet.title">${ICONS.cup}</button></header>
+    <button type="button" class="round" data-do="cabinet" data-l="career.cabinet.title">${ICONS.cabinet}</button></header>
   <div class="line"><span class="cr" aria-hidden="true"></span><p class="note" role="status"></p><span class="key">${ICONS.up}<span></span></span></div>
   <div class="scroll" tabindex="0" role="region"></div>
 </div>`;
@@ -254,7 +254,7 @@ export function createEuro(node, on) {
     });
     // The cup stands above the final. It waits for its winner.
     const winner = cupWinner(cup), you = winner === data.career.team, champ = make('div', `champ ${winner ? 'there' : ''} ${you ? 'you' : ''}`), ol = columns[2].lastChild;
-    champ.innerHTML = ICONS.cup;
+    champ.innerHTML = ICONS.euro;
     if (winner) { const who = make('div'); champ.append(make('span', 'sr', `${t('career.euro.winner')}: `), mark(fillTeam(who, team(winner)), team(winner))); }
     ol.firstChild.append(champ);
     if (you) { const b = make('button'); b.type = 'button'; b.dataset.do = 'party'; b.innerHTML = `${ICONS.podium}<span></span>`; b.lastChild.textContent = t('career.euro.party'); ol.firstChild.append(b); }
@@ -286,7 +286,7 @@ export function createEuro(node, on) {
     for (const b of node.querySelectorAll('[data-view]')) { const on_ = b.dataset.view === view; b.setAttribute('aria-checked', String(on_)); b.tabIndex = on_ ? 0 : -1; }
     node.classList.toggle('empty', !cup); $('.hms-seg').hidden = box.hidden = !cup;
     line.className = `line ${tone}`;
-    if (tone === 'off') crest.innerHTML = ICONS.cup; else crest.innerHTML = fillTeam(make('div'), team(career.team)).firstChild.innerHTML;
+    if (tone === 'off') crest.innerHTML = ICONS.euro; else crest.innerHTML = fillTeam(make('div'), team(career.team)).firstChild.innerHTML;
     $('.note').textContent = t(key, vars);
     $('.key').hidden = !cup || view !== 'groups'; $('.key').lastChild.textContent = t(cup && roundsPlayed(cup) ? 'career.euro.next' : 'career.euro.rule');
     box.setAttribute('aria-label', t(`career.euro.${view}`));

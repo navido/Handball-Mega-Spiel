@@ -11,7 +11,7 @@ const SPIES = {
   'league-sim.js': 'export const simulate = (o) => { hookCalls.simulate.push(o); o.rng.next(); return [6, 4]; };',
   'league-scorers.js': 'export const drawScorers = (o) => { const first = o.rng.next(); hookCalls.draw.push({ ...o, first }); return o.goals.map((n) => [0, n, 0, 0, 0, 0, 0]); }; export const rankScorers = (o) => { hookCalls.rank.push(o); return ["list"]; };',
   // The Eurotops: the European teams are weaker than every German club. Two of its matches end in a draw, then there is a shoot-out.
-  'euro-sim.js': 'export const euroLevel = () => 0.5; export const simulateShootout = () => [3, 4]; export const simulateTie = (o) => { hookCalls.tie.push(o); o.rng.next(); return { goals: [5, 5], shootout: o.knockout ? [4, 3] : null }; };',
+  'euro-sim.js': 'export const euroLevelIn = () => 0.5; export const simulateShootout = () => [3, 4]; export const simulateTie = (o) => { hookCalls.tie.push(o); o.rng.next(); return { goals: [5, 5], shootout: o.knockout ? [4, 3] : null }; };',
   'league-growth.js': 'export const grow = (o) => { hookCalls.grow.push(o); return { kiel: 0.91234, aue: 7, berlin: -5 }; };',
 };
 registerHooks({

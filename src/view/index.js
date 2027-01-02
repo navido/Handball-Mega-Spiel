@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { AWAY, HOME, ROLES, offCourt } from '../shared/constants.js';
 import { TEAMS } from '../shared/teams.js';
 import { brightness } from '../shared/color.js';
+import { decider } from '../shared/shootout.js';
 import { Builder, clamp, num, smooth } from './geo.js';
 import { B, HAND, makeFigure, makeShirtTexture } from './figure.js';
 import { animate, newMotion } from './anim.js';
@@ -133,7 +134,8 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     if (state.phase !== 'goal' && Number.isInteger(b.owner)) thrower = b.owner;
     if (mode !== 'replay' && score) ctx.goals = num(score[0]) + num(score[1]); // a replay has no score, and shows the same celebration again
     // the team that has a reason to be happy: 0, 1, 2 = both, -1 = none
-    const winner = state.phase === 'goal' && thrower !== null ? (thrower < 7 ? HOME : AWAY) : state.phase === 'end' && score ? (score[0] === score[1] ? 2 : score[0] > score[1] ? HOME : AWAY) : -1;
+    const final = decider(state); // a draw can have a winner
+    const winner = state.phase === 'goal' && thrower !== null ? (thrower < 7 ? HOME : AWAY) : state.phase === 'end' && final ? (final[0] === final[1] ? 2 : final[0] > final[1] ? HOME : AWAY) : -1;
     ctx.tense = !!state.shot; ctx.duel = !!state.duel;
     for (let i = 0; i < 14; i++) {
       const f = figures[i], p = list[i];
@@ -312,6 +314,8 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   function closePodium() { if (podium) { podium.dispose(); podium = null; lit = ''; } }
 
   // The old stadium goes completely before the new one is built, so that there is never memory for two.
+  // Another greeting on the boards, when the match is no match of this hall
+  const greet = (plan, hello) => (hello ? { ...plan, key: `${plan.key} ${hello}`, look: { ...plan.look, hello }, guest: hello } : plan);
   function changeHall(plan) {
     if (plan.key === hall.plan.key) return;
     hall.dispose();
@@ -320,7 +324,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
       if (!plan.club || plan.id === 'own') throw error;
       console.warn(`stadium ${plan.id}: ${error.message}`);
       for (const o of scene.children.slice(before)) { scene.remove(o); o.traverse((m) => { m.geometry?.dispose(); m.material?.map?.dispose(); m.material?.dispose(); }); }
-      hall = buildHall(scene, T, { ...clubPlan('own', plan), key: plan.key, id: plan.id }, mirror.uniforms);
+      hall = buildHall(scene, T, { ...greet(clubPlan('own', plan), plan.guest), key: plan.key, id: plan.id }, mirror.uniforms);
     }
     hallId = plan.id; rig.setPlace(hall); show.setHall(hall); post.film(hall.filmed);
   }
@@ -397,7 +401,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
         case 'block': smash('block', shirt); rig.shake(0.4); hall.crowd.cheer(0.5, ev.team); break;
         case 'steal': case 'intercept': hall.crowd.cheer(0.5, ev.team); break;
         case 'suspension': case 'foul': rig.shake(0.3); break;
-        case 'end': confetti.burst(clamp(rig.focus.x, -17, 17) + 2, 0, ['#ffe11a', '#ff4f8b', '#35d0ff', '#ffffff', '#25e06b'], few); hall.crowd.cheer(1, !ev.score || ev.score[0] === ev.score[1] ? undefined : ev.score[0] > ev.score[1] ? HOME : AWAY); break;
+        case 'end': confetti.burst(clamp(rig.focus.x, -17, 17) + 2, 0, ['#ffe11a', '#ff4f8b', '#35d0ff', '#ffffff', '#25e06b'], few); { const s = decider(ev); hall.crowd.cheer(1, !s || s[0] === s[1] ? undefined : s[0] > s[1] ? HOME : AWAY); } break;
         case 'champion': if (podium) { podium.burst(few); break; } confetti.burst(clamp(rig.focus.x, -17, 17) + 2, 0, ['#ffe11a', T[HOME].colors.shirt, '#35d0ff', '#ffffff', '#ff4f8b'], few); hall.crowd.cheer(1, HOME); break; // the ceremony of the World Cup
         default:
       }
@@ -472,9 +476,9 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     get hallId() { return hallId; },
     get hello() { return hall.plan.look.hello; }, // the greeting on the boards
     // own: another greeting for a match whose home team is not from this country, null = the one of the hall
-    setHall(id, own = null) { if (!isCountry(id)) return; const plan = countryPlan(id); changeHall(own ? { ...plan, key: `${plan.key} ${own}`, look: { ...plan.look, hello: own } } : plan); },
-    // The stadium of a club, or 'own' = of the child's team. size: 1 = small (league 3) .. 3 = big (league 1). fill: 0..1, how full the stands are
-    setStadium(id, { size = 1, fill = 0.7 } = {}) { const c = T[HOME].colors; changeHall(clubPlan(id, { size, fill }, [c.shirt, c.accent])); },
+    setHall(id, own = null) { if (!isCountry(id)) return; changeHall(greet(countryPlan(id), own)); },
+    // The stadium of a club, or 'own' = of the child's team. size: 1 = small (league 3) .. 3 = big (league 1). fill: 0..1, how full the stands are. hello as in setHall()
+    setStadium(id, { size = 1, fill = 0.7, hello = null } = {}) { const c = T[HOME].colors; changeHall(greet(clubPlan(id, { size, fill }, [c.shirt, c.accent]), hello)); },
     // The stadium that stands now, or null in a country of the world trip. name, landmark: in the language of the game
     get stadium() { const { club, id, size, fill, name, landmark } = hall.plan; return club ? { id, size, fill, name, landmark } : null; },
     setTeams(list) { T = readTeams(list); dress(); hall.setTeams(T); show.setTeams(T); },

@@ -6,7 +6,7 @@ The matches are the same as in the world trip. What is new is everything between
 
 **The mode is a success if test children look at the table after a match and start the next matchday without being asked.**
 
-Status: stages 1 and 2 can be played, version 5.6. The other stages are not built yet. Everything under "Decisions" was agreed in the interview. Everything under "Assumptions" is a proposal.
+Status: stages 1 to 3 can be played, version 5.7. The base of stage 4 is in the game: the stadiums grow with the league and the fans. Stage 5, an own stadium for each of the 68 teams, is being built. Until then a team plays in a standard stadium in its colours. Everything under "Decisions" was agreed in the interview. Everything under "Assumptions" is a proposal.
 
 ## Decisions
 
@@ -26,7 +26,7 @@ Status: stages 1 and 2 can be played, version 5.6. The other stages are not buil
 | Simulation | Results follow from strength, home advantage and form. Every goal has a scorer, and each league has a list of top scorers. Teams get a little stronger or weaker after each season |
 | Stadiums | 68 different stadiums, one for each of the 54 German teams and the 14 European teams, each with its own building, roof and stands. They grow with the league and the fans. Wins bring fans, defeats cost a few. More fans fill the stands. Nothing to buy or manage |
 | Cities | Each stadium shows its city, with a 3D landmark beside it, for example the Hercules in Kassel |
-| Stadiums of the Eurotops | The 14 European teams get their own stadiums too. Until they exist, European halls of the world trip are used, with a neutral greeting |
+| Stadiums of the Eurotops | The 14 European teams have their own stadiums too, always in the big size. The boards say "EUROTOPS!" in every city. The final is in another European city every season, where neither team is at home |
 | Draw in a knockout match | A seven-metre shoot-out without extra time. This is the only new part in a match |
 | Model | The season 2026/27. The list of teams is in `career-teams.md` |
 | End | Winning the Eurotops is the big final with a ceremony. Then the career goes on without an end, and a trophy cabinet collects the titles |
@@ -95,7 +95,7 @@ Each stage can be played and tested. `career-plan.md` says which agent builds wh
 2. **Top scorers, form and development** of the teams over many seasons.
 3. **Eurotops:** groups, knockout, shoot-out, ceremony, trophy cabinet.
 4. **Base for the stadiums:** they grow with the league and the fans. One complete stadium with its landmark as a pattern.
-5. **All 68 stadiums,** league by league, then Europe. Until then a team plays in a hall that exists today.
+5. **All 68 stadiums,** league by league, then Europe. Until then a team plays in a standard stadium in its colours.
 
 ## Risks
 

@@ -77,6 +77,8 @@ export const seasonCss = `
 .hms-cseason h2{font-size:min(5.2vw,11vh,42px);line-height:1.05;color:#fff}
 .hms-cseason[data-mood=champion] h2,.hms-cseason[data-mood=up] h2{color:var(--sun);font-size:min(5.6vw,12vh,48px);animation:hms-prize .4s .3s backwards ease-out}
 .hms-cseason .sub{font-size:min(5.3vh,21px);font-weight:800;line-height:1.15;max-width:15em;text-wrap:balance}
+.hms-cseason .cup{display:flex;align-items:center;gap:.4em;max-width:none;padding:.25em .9em .3em .5em;border-radius:99px;font-size:min(5vh,2.25vw,18px);white-space:nowrap;background:linear-gradient(100deg,#5a35ee,#e0389c);box-shadow:0 0 0 3px var(--sun),0 4px 14px rgba(0,0,0,.45);text-align:left;font-weight:900;animation:hms-prize .5s 1s backwards cubic-bezier(.2,1.6,.4,1)}
+.hms-cseason .cup svg{flex:none;width:1.700em;height:1.700em;color:var(--sun)}
 .hms-cseason .name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:min(5.3vh,21px);font-weight:900;line-height:1.2}
 .hms-cseason .sum{display:flex;gap:8px;font-size:min(5.3vh,20px)}
 .hms-cseason .sum b{padding:3px 14px;border-radius:99px;background:var(--panel);font-weight:900;white-space:nowrap}
@@ -136,7 +138,9 @@ export function createSeason(node, on) {
     $('.nr').textContent = t('career.season.title', { n: end.season });
     $('.badge').innerHTML = crestSvg(team.crest);
     $('h2').textContent = t(s.title);
-    $('.sub').textContent = t(s.sub, { league: league(s.to) });
+    const sub = $('.sub'), words = make('span'), cup = !!end.euro.qualified; // a place in the Eurotops gets a ribbon of its own
+    words.textContent = t(s.sub, { league: league(s.to) });
+    sub.className = `sub ${cup ? 'cup' : 'ink'}`; sub.innerHTML = cup ? ICONS.euro : ''; sub.append(words);
     $('.name').textContent = team.name; // typed by a child: text, never HTML
     const [place, points] = $('.sum').children;
     place.textContent = t('career.place', { n: end.place }); points.textContent = t('career.points', { n: overview(career).points });

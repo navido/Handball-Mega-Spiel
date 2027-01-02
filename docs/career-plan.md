@@ -2,7 +2,7 @@
 
 How the work from `career-goal.md` is split between agents. One lead agent plans, hands out and checks. About 95 other agents each have one small task.
 
-**Status: steps 1 to 4 are done, version 5.6. The league can be played, with top scorers, form and development of the teams. Steps 5 to 8 are not built yet.**
+**Status: steps 1 to 6 are done, version 5.7. The league and the Eurotops can be played, and the stadiums grow with the league and the fans. Step 7 has begun: until an agent has built a stadium, the standard one stands there. Step 8 is not done yet.**
 
 ## Rules for all agents
 

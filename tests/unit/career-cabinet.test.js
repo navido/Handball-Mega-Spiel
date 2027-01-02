@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { careerIn, playUntil } from '../../dev/ui/states.js';
 import { createCareer, nextSeason } from '../../src/shared/league.js';
 import { getLanguage, setLanguage } from '../../src/shared/i18n.js';
-import { bestPlace, cabinetCss, cabinetHtml, prizeText, shelvesOf, trophiesOf, widest } from '../../src/ui/career/cabinet.js';
+import { bestPlace, cabinetCss, cabinetHtml, prizeText, recordOf, shelvesOf, trophiesOf, widest } from '../../src/ui/career/cabinet.js';
 
 const fresh = createCareer({ team: 'own', teams: 10, legs: 1, difficulty: 'easy', seed: 5 });
 const after = (...seasons) => ({ ...fresh, history: seasons.map(([league, place, mark, stage], i) => ({ season: i + 1, league, place, mark, teams: 10, legs: 1, difficulty: 'easy', ...(stage !== undefined && { euro: { winner: stage === 'winner' ? 'own' : 'paris', stage } }) })), season: { ...fresh.season, nr: seasons.length + 1 } });
@@ -55,6 +55,16 @@ test('the best place: a higher league counts more, then the place', () => {
   assert.equal(bestPlace(fresh), null);
   assert.deepEqual(bestPlace(after([3, 1, 'up'], [2, 9, 'down'], [3, 1, 'up'], [2, 4, 'stay'])), { league: 2, place: 4 });
   assert.deepEqual(bestPlace(playUntil(fresh, () => false)), { league: 3, place: 1 }, 'a season that is just over counts');
+});
+
+test('the goal record: the best season of one player, the running one counts too, old seasons know none', () => {
+  const with_ = (...bests) => ({ ...fresh, history: bests.map((best, i) => ({ season: i + 1, league: 3, place: 4, mark: 'stay', ...(best && { best: { player: best[0], goals: best[1] } }) })) });
+  assert.equal(recordOf(fresh), null);
+  assert.equal(recordOf(with_(null, null)), null);
+  assert.deepEqual(recordOf(with_([3, 12], null, [2, 20], [1, 20])), { season: 3, player: 2, goals: 20 });
+  const run = playUntil(fresh, (c) => c.season.results.length === 5), { season, goals } = recordOf(run);
+  assert.ok(season === 1 && goals > 5);
+  assert.equal(recordOf({ ...with_([6, 99]), season: run.season }).goals, 99);
 });
 
 test('a screen reader hears one sentence for each prize', () => {

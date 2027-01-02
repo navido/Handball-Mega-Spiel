@@ -3,6 +3,7 @@
 // Synthetic kit adapted from kick-manager/z_sound.js (same owner, MIT). Without AudioContext every call is a silent no-op.
 import { CUP, RISE, STEPS } from '../shared/ceremony.js';
 import { introStage } from '../shared/intro.js';
+import { decider } from '../shared/shootout.js';
 import { LOOP_START, LOOPS, SAMPLES } from './samples.js';
 import { BEAT, drumming, excitement, layers, panOf, PHRASES, RHYTHM } from './mix.js';
 
@@ -277,13 +278,16 @@ export function createAudio() {
     ceremony: () => { for (const s of STEPS) { sfx.drum(s.at); sfx.drum(s.at + 0.22); sfx.drum(s.at + RISE); } for (let i = 0; i < 12; i++) sfx.drum(CUP.at + i * 0.13); }, // a step comes up, then the cup comes down
     toss: (e) => toss[e.part]?.(e),
     champion: () => { sfx.win(); sfx.cheer(1); }, // the ceremony of the World Cup
+    shootout: () => { for (let i = 0; i < 10; i++) sfx.drum(0.9 + i * 0.13, 0.3 + i * 0.07); sfx.applause(); }, // everybody walks to the middle line
+    sudden: () => { sfx.drum(0.5, 1.2); sfx.drum(0.75, 1.2); },
     drill: (e) => e.good && (e.id === 'move' || e.id === 'pass') && sfx.nice(), // the other lessons have their own sounds
     halftime: () => every('whistle', 400) && sfx.whistle(2, true),
     end: (e) => {
       if (every('whistle', 400)) sfx.whistle(3, true);
       setTimeout(() => {
         if (!ready()) return;
-        if (e.score && e.score[0] > e.score[1]) { sfx.win(); sfx.cheer(0.9); } else { sfx.end(); sfx.applause(); }
+        const score = decider(e);
+        if (score && score[0] > score[1]) { sfx.win(); sfx.cheer(0.9); } else { sfx.end(); sfx.applause(); }
       }, 1500);
     },
   };

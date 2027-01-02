@@ -136,7 +136,8 @@ test('the shoot-out decides the match and leaves its score alone', () => {
     throws.forEach((e, i) => assert.equal(e.team, i % 2 ? 1 - shootout.first : shootout.first));
     assert.deepEqual(throws.at(-1).score, shootout.score);
     assert.deepEqual(events.filter((e) => e.type === 'goal' && e.shootout).map((e) => [e.player, e.score]), throws.filter((e) => e.good).map((e) => [e.player, e.score]));
-    assert.equal(events.filter((e) => e.type === 'seven').length, throws.length);
+    assert.equal(events.filter((e) => e.type === 'seven' && e.shootout).length, throws.length);
+    assert.ok(!events.some((e) => e.type === 'seven' && !e.shootout && events.indexOf(e) > events.findIndex((x) => x.type === 'shootout')));
     assert.equal(events.filter((e) => e.type === 'sudden').length, Number(shootout.sudden));
     assert.equal(shootout.sudden, throws.length > 2 * THROWS);
     assert.deepEqual(events.filter((e) => e.type === 'end').map((e) => [e.score, e.shootout]), [[[9, 9], shootout.score]]);

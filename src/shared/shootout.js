@@ -26,5 +26,7 @@ export function throwAll(scores, first = 0) {
   while (winnerOf(throws) === null) { const team = nextTeam(throws, first); throws[team].push(!!scores(team)); }
   return throws;
 }
+// The score that says who has won: of the shoot-out when there was one. Takes the state of a match and its event 'end'
+export const decider = ({ score, shootout }) => shootout?.score || shootout || score;
 // Is this a possible result? [goals, goals]
 export const isResult = (v) => Array.isArray(v) && v.length === 2 && v.every((n) => Number.isInteger(n) && n >= 0 && n <= 99) && v[0] !== v[1];

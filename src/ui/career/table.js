@@ -3,7 +3,7 @@
 import { inkOn } from '../../shared/color.js';
 import { dressPair } from '../../shared/team.js';
 import { t } from '../../shared/i18n.js';
-import { isOver, leagueOf, matchday, nextMatch, overview, played, table } from '../../shared/league.js';
+import { arenaOf, isOver, leagueOf, matchday, nextMatch, overview, played, table } from '../../shared/league.js';
 import { STARS } from '../../shared/world.js';
 import { ICONS } from '../icons.js';
 import { starRow } from '../stars.js';
@@ -70,7 +70,7 @@ export const tableHtml = `<div class="hms-screen hms-career hms-ctable" data-scr
   <header><button type="button" class="round" data-act="career" data-l="career.back">${ICONS.back}</button><h2></h2>
     <div class="hms-seg" role="radiogroup" data-l="career.table.views">${radio('view', 'table', '<span data-t="career.table.title"></span>')}${radio('view', 'results', '<span data-t="career.table.results"></span>')}</div>
     ${leaguesHtml}
-    <button type="button" class="round" data-do="euro" data-l="career.cup">${ICONS.cup}</button>
+    <button type="button" class="round" data-do="euro" data-l="career.cup">${ICONS.euro}</button>
     <button type="button" class="round" data-do="scorers" data-l="career.scorers.title">${ICONS.ball}</button>
     <button type="button" class="round" data-act="quit" data-l="common.menu">${ICONS.home}</button></header>
   <div class="both">
@@ -80,7 +80,8 @@ export const tableHtml = `<div class="hms-screen hms-career hms-ctable" data-scr
     <div class="next"><small></small><h3></h3><div class="who"></div><p></p>
       <button type="button" class="go" data-do="play">${ICONS.play}<span data-t="career.table.play"></span></button>
       <button type="button" class="go" data-do="end">${ICONS.podium}<span data-t="career.table.end"></span></button>
-      <button type="button" class="level" data-do="level" aria-expanded="false"><span class="st"></span><span></span></button>
+      <div class="foot"><button type="button" class="level" data-do="level" aria-expanded="false"><span class="st"></span><span></span></button>
+        <button type="button" class="room" data-do="cabinet" data-l="career.cabinet.title">${ICONS.cabinet}</button></div>
       <div class="levels" hidden>${levelHtml}</div></div>
   </div>
   <div class="sr" role="status"></div>
@@ -152,7 +153,7 @@ export const tableCss = `
 /* the next match */
 .hms-ctable .next{position:relative;flex:none;width:36%;max-width:330px;padding:9px 12px 8px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:5px;text-align:center}
 .hms-ctable .next small{font-size:14px;color:#b9c6f5}
-.hms-ctable .euro{background:linear-gradient(165deg,#7a5a00,rgba(16,26,66,.97) 52%)}.hms-ctable .euro small{color:var(--sun);font-weight:900}
+.hms-ctable .euro{background:linear-gradient(165deg,#7a5a00,rgba(16,26,66,.97) 52%)}.hms-ctable .euro small{color:var(--sun);font-weight:900;white-space:nowrap}
 .hms-ctable .next h3{font-size:19px;font-weight:900;line-height:1.1}
 .hms-ctable .who{align-self:stretch;display:flex;align-items:center;gap:10px;text-align:left;line-height:1.12;background:linear-gradient(105deg,rgba(255,255,255,.22),rgba(255,255,255,0) 60%) var(--c);color:var(--ink);border-radius:14px;padding:9px 10px;box-shadow:0 4px 0 rgba(0,0,0,.28)}
 .hms-ctable .who .cr{width:50px;height:50px}
@@ -166,6 +167,12 @@ export const tableCss = `
 .hms-ctable .next .go:focus-visible{outline-offset:1px}
 .hms-ctable .next [data-do=end]{font-size:21px}
 .hms-ctable .call{animation:hms-ctableCall .45s 2.300s 4 alternate ease-in-out}
+.hms-ctable .next p{max-width:100%}.hms-ctable .next p .fans{display:flex;align-items:center;gap:3px;margin-left:3px;padding:2px 8px 2px 6px;border-radius:99px;background:rgba(255,255,255,.14);font-size:.88em;white-space:nowrap}
+.hms-ctable .next p .fans svg{width:18px;height:18px;color:var(--sky)}
+.hms-ctable .foot{align-self:stretch;display:flex;align-items:center;justify-content:center}
+.hms-ctable .foot .level{margin:0 auto}
+.hms-ctable .foot .room{flex:none;min-width:48px;min-height:44px;padding:0;background:none;color:#d5defc}
+.hms-ctable .room svg{width:26px;height:26px}
 .hms-ctable .level{min-height:44px;padding:0 12px;background:none;font-size:14px;gap:7px;color:#d5defc}
 .hms-ctable .level .st{display:flex;color:#4a5890}.hms-ctable .level .st .on{color:var(--sun)}
 .hms-ctable .level svg{width:17px;height:17px}
@@ -182,8 +189,8 @@ export const tableCss = `
 .hms-ctable .own .tm,.hms-ctable .own .tm:first-child{flex-direction:column;justify-content:center;gap:1px;padding:0 3px;font-size:14px;text-align:center}.hms-ctable .own u{flex:none;max-width:100%;white-space:nowrap}
 .hms-ctable .who .cr{width:40px;height:40px}.hms-ctable .who{padding:7px 6px 7px 8px;gap:7px}.hms-ctable .who u{font-size:16px}.hms-ctable .who.long u{font-size:12px}.hms-ctable .who.long .cr{width:30px;height:30px}.hms-ctable .full u{font-size:12.500px;letter-spacing:-.01em}.hms-ctable .game .full u{font-size:12px;letter-spacing:-.035em}.hms-ctable .row .wide u{font-size:11px;letter-spacing:-.04em}.hms-ctable .who .city{font-size:14px}.hms-ctable .next p{font-size:15px}.hms-ctable .next{padding:8px 9px 5px}
 .hms-ctable .next{width:34.5%;gap:3px}.hms-ctable .next small{font-size:13px}.hms-ctable .next .go{font-size:22px}.hms-ctable .next h3{font-size:16px}.hms-ctable .next [data-do=end]{font-size:17px;padding-left:.6em;padding-right:.7em}}
-@media (max-width:600px){.hms-ctable header{gap:3px}.hms-ctable header .hms-seg button{padding:0 4px;font-size:14px}}
-@media (max-height:350px){.hms-ctable{gap:6px}.hms-ctable .top{height:24px}.hms-ctable .row{flex-basis:18px}.hms-ctable .num{line-height:17px}.hms-ctable .game{flex-basis:20px}.hms-ctable .next .go{min-height:46px;padding-top:.2em;padding-bottom:.24em}.hms-ctable .next p svg{width:20px;height:20px}.hms-ctable .next .level{min-height:40px}}
+@media (max-width:600px){.hms-ctable .next p{gap:5px}.hms-ctable .next .in{gap:4px;font-size:14px;white-space:nowrap}.hms-ctable .next p .fans{margin:0;padding:0;gap:2px;background:none}.hms-ctable .next p .fans svg{width:16px;height:16px}.hms-ctable header{gap:3px}.hms-ctable header .hms-seg button{padding:0 4px;font-size:14px}}
+@media (max-height:350px){.hms-ctable{gap:6px}.hms-ctable .top{height:24px}.hms-ctable .row{flex-basis:18px}.hms-ctable .num{line-height:17px}.hms-ctable .game{flex-basis:20px}.hms-ctable .next .go{min-height:46px;padding-top:.2em;padding-bottom:.24em}.hms-ctable .next p svg{width:20px;height:20px}.hms-ctable .next .level,.hms-ctable .foot .room{min-height:40px}}
 @keyframes hms-ctableScroll{from{transform:translateY(var(--shift))}}
 @keyframes hms-ctableClimb{from{transform:translateY(calc(var(--way)*(100% + ${GAP}px)))}}
 @keyframes hms-ctablePlace{from{background:rgba(255,255,255,.05);color:#fff}}
@@ -194,7 +201,7 @@ export const tableCss = `
 `;
 
 // data: { career, own: ready team, moved: bool }   moved = a matchday was just played
-// on: { play(), end(), scorers(league), euro(), difficulty(d) }   end = to the end of the season, only when isOver(career). difficulty = the child has changed it
+// on: { play(), end(), scorers(league), euro(), cabinet(), difficulty(d) }   end = to the end of the season, only when isOver(career). difficulty = the child has changed it
 export function createTable(node, on) {
   const $ = (sel) => node.querySelector(sel), all = (sel) => [...node.querySelectorAll(sel)];
   const doc = node.ownerDocument, win = doc.defaultView;
@@ -294,8 +301,14 @@ export function createTable(node, on) {
     city.className = 'city'; city.textContent = cityOf(id);
     text.append(who.lastChild, city); who.append(text);
     const p = $('.next p');
-    p.innerHTML = `${over ? ICONS.table : next.neutral ? ICONS.cup : PLACE[next.home ? 'home' : 'away']}<span></span>`;
-    p.lastChild.textContent = over ? t('career.place', { n }) : next.neutral ? t('career.finalPlace') : t(next.home ? 'career.home' : 'career.away');
+    p.innerHTML = `${over ? ICONS.table : next.neutral ? ICONS.euro : PLACE[next.home ? 'home' : 'away']}<span></span>`;
+    p.lastChild.textContent = over ? t('career.place', { n }) : next.neutral ? t('career.finalIn', { city: cityOf(arenaOf(career).id) }) : t(next.home ? 'career.home' : 'career.away');
+    const home = !over && next.home && !next.neutral; p.className = home ? 'in' : '';
+    if (home) { // at home: how full the stadium will be
+      const fans = doc.createElement('span'), n = t('career.percent', { n: Math.round(career.fans * 100) });
+      fans.className = 'fans'; fans.innerHTML = `${ICONS.fans}<span aria-hidden="true">${n}</span><span class="sr">${t('career.fans', { n })}</span>`;
+      p.append(fans);
+    }
     for (const [act, off] of [['play', over], ['end', !over]]) { const b = $(`[data-do=${act}]`); b.hidden = off; b.classList.toggle('call', call); }
     level.hidden = over;
   }

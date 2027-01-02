@@ -123,7 +123,7 @@ const careerOptions = {
   },
   onCareerTable: () => { log.push(['careerTable']); openCareer(); },
   onCareerChampion: () => { log.push(['careerChampion']); openChampion(); },
-  onCareerChampionDone: () => { log.push(['careerChampionDone']); openEuro(); },
+  onCareerChampionDone: () => { log.push(['careerChampionDone']); ui.career.showCabinet({ career: careers.slots[slot], own }); },
   onCareerDifficulty: (d) => { log.push(['careerDifficulty', d]); change((c) => setDifficulty(c, d)); },
   onCareerEnd: () => { log.push(['careerEnd']); ui.career.showSeason({ career: careers.slots[slot], own }); },
   onCareerNext: (choice) => { log.push(['careerNext', choice]); change((c) => nextSeason(c, choice)); openCareer(); },

@@ -7,13 +7,13 @@ import { detectLanguage, setLanguage } from './shared/i18n.js';
 import { createPlayer, createRecorder } from './shared/replay.js';
 import { createToss, nextScene } from './shared/toss.js';
 import { TEAMS } from './shared/teams.js';
-import { CAREER_KEY, cleanCareers, createCareer, nextMatch, nextSeason, pairing, putCareer, recordMatch, setDifficulty } from './shared/league.js';
-import { clubTeam, hallOf, OWN } from './shared/clubs.js';
+import { arenaOf, CAREER_KEY, cleanCareers, createCareer, nextMatch, nextSeason, pairing, putCareer, recordMatch, setDifficulty } from './shared/league.js';
+import { clubTeam, OWN } from './shared/clubs.js';
 import { cupStatus, podiumOf } from './shared/euro.js';
-import { FINAL_HALL } from './shared/euro-clubs.js';
 import { AGAIN, CUP } from './shared/ceremony.js';
 import { createMatch } from './sim/index.js';
 import { createView } from './view/index.js';
+import { sizeOf } from './view/kit/rules.js';
 import { createUI } from './ui/index.js';
 import { createInput } from './input/index.js';
 import { createAudio } from './audio/index.js';
@@ -144,12 +144,13 @@ let landed = nextCountry(progress); // where the plane stands. It flies once whe
 const own = () => readyTeam(myTeam);
 const careerTeam = (id) => (id === OWN ? own() : clubTeam(id));
 function changeCareer(next) { careers = putCareer(careers, slot, next); saveCareers(); }
-// The teams and the hall of the next match already stand behind the screens of the career, so the match starts without a wait.
-// In the Eurotops the hall is borrowed: its boards do not greet in the language of a country.
+// The teams and the stadium of the next match already stand behind the screens of the career, so the match starts without a wait.
+// In the Eurotops the boards greet with the name of the cup, in every city.
 function prepare() {
   const career = careers.slots[slot], next = nextMatch(career);
   dress();
-  view.setHall(next?.neutral ? FINAL_HALL : hallOf(pairing(career).home), next?.competition === 'euro' ? 'EUROTOPS!' : null);
+  const arena = arenaOf(career);
+  view.setStadium(arena.id, { size: sizeOf(arena.league), fill: arena.fill, hello: next?.competition === 'euro' ? 'EUROTOPS!' : null });
   match = newMatch();
   view.setMode('menu'); setMode('career');
   return { career, own: own() };
@@ -158,13 +159,15 @@ function prepare() {
 function showCareer(moved = false) { after = null; ui.career.showTable({ ...prepare(), moved }); }
 function showEuro(moved = false) { after = null; ui.career.showEuro({ ...prepare(), moved }); }
 function finishCareerMatch() {
-  const { competition, round } = nextMatch(careers.slots[slot]);
+  const { competition, round } = nextMatch(careers.slots[slot]), { fans } = careers.slots[slot];
   changeCareer(recordMatch(careers.slots[slot], { score: match.state.score, shootout: match.state.shootout?.score, scorers }));
   const { team, season } = careers.slots[slot], euro = competition === 'euro' ? { round, ...cupStatus(season.euro, team) } : null;
   after = !euro ? null : euro.stage === 'winner' ? 'champion' : 'euro';
   setMode('end');
-  ui.showEnd(match.state, { career: true, euro });
+  ui.showEnd(match.state, { career: true, euro, fans: { now: careers.slots[slot].fans, before: fans } });
 }
+// The cup that was just won stands in the trophy cabinet. The way back from there leads to the home screen.
+function showCabinet() { after = null; ui.career.showCabinet(prepare()); }
 // The ceremony of the Eurotops, after the final and again from the screen of the Eurotops.
 function showChampion() {
   const { career, own: mine } = prepare(), [first, second, third] = podiumOf(career.season.euro).map(careerTeam);
@@ -239,7 +242,7 @@ function startIntro() {
   match = newMatch();
   view.setMode('intro');
   if (slot === null) ui.showIntro(country);
-  else { const career = careers.slots[slot], { home } = pairing(career), { round, neutral } = nextMatch(career); ui.showIntro({ club: home, mine: home === career.team, round, neutral }); }
+  else { const career = careers.slots[slot], { id, neutral } = arenaOf(career); ui.showIntro({ club: id, mine: id === career.team, round: nextMatch(career).round, neutral, hall: view.stadium.name }); }
   setMode('intro');
 }
 function endIntro() {
@@ -443,7 +446,7 @@ const ui = createUI(document.getElementById('ui'), {
     if (mode !== 'end') showCareer(); else if (after === 'champion') showChampion(); else if (after === 'euro') showEuro(true); else showCareer(true);
   },
   onCareerChampion: showChampion,
-  onCareerChampionDone: () => showEuro(),
+  onCareerChampionDone: showCabinet,
   onCareerEnd() { ui.career.showSeason({ career: careers.slots[slot], own: own() }); },
   onCareerNext(choice) { changeCareer(nextSeason(careers.slots[slot], choice)); showCareer(); },
   onLesson(id) { lesson = lessonOf(id)?.id ?? LESSONS[0].id; start(); },
@@ -496,7 +499,7 @@ function advance(seconds) {
 }
 // After every step: tells everybody what has happened.
 function happen() {
-  const events = match.drainEvents(), goalClip = recorder?.step(match.state, events);
+  const events = match.drainEvents(), goalClip = recorder?.step(match.state, match.state.shootout ? [] : events); // no replay of a shoot-out: the next throw comes at once
   for (const ev of events) {
     if (ev.type === 'goal' && !ev.shootout) { clip = null; scorers[ev.team][ev.player % 7]++; } // the button must not show an older goal
     view.event(ev);

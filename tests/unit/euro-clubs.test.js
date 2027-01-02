@@ -2,27 +2,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { CLUBS, clubOf, clubStyle, clubTeam, hallOf, OWN } from '../../src/shared/clubs.js';
-import { EURO_CLUBS, euroClubOf, FINAL_HALL } from '../../src/shared/euro-clubs.js';
+import { CLUBS, clubOf, clubStyle, clubTeam, OWN } from '../../src/shared/clubs.js';
+import { EURO_CLUBS, euroClubOf } from '../../src/shared/euro-clubs.js';
 import { TEXTS } from '../../src/shared/i18n.js';
 import { cleanName, cleanTeam, dressPair, HAIR_COLORS, HAIR_STYLES, PALETTE, PATTERNS, PLAYER_NAME_MAX, readyTeam, SKINS } from '../../src/shared/team.js';
 import { crestSvg, SHAPES, SYMBOLS } from '../../src/shared/crest.js';
 import { tooClose } from '../../src/shared/color.js';
+import { CITIES, EUROPE } from '../../src/view/cities/index.js';
 import { TEAMS } from '../../src/shared/teams.js';
 import { COUNTRIES } from '../../src/shared/world.js';
 import { STYLES } from '../../src/sim/tuning.js';
 
 const unique = (list) => new Set(list).size === list.length;
 const at = (path) => new URL(`../../${path}`, import.meta.url);
-// | place | **name** | real club | country | city | colours | landmark | joke | hall |
+// | place | **name** | real club | country | city | colours | landmark | joke |
 const rows = readFileSync(at('docs/career-europe.md'), 'utf8').split('\n').filter((l) => /^\| \d+ \|/.test(l)).map((l) => l.split('|').slice(1, -1).map((s) => s.trim()));
 
 test('the 14 teams are the ones of the document, and no name of a real club is in the game', () => {
   assert.equal(rows.length, 14);
   assert.equal(EURO_CLUBS.length, 14);
   EURO_CLUBS.forEach((c, i) => {
-    const [place, name, , country, city, colours, , , hall] = rows[i];
-    assert.deepEqual([String(c.place), c.name, c.country, c.cityEn, c.colours.join(', '), c.hall], [place, name.replaceAll('*', ''), country.toLowerCase(), city, colours, hall.toLowerCase()]);
+    const [place, name, , country, city, colours] = rows[i];
+    assert.deepEqual([String(c.place), c.name, c.country, c.cityEn, c.colours.join(', ')], [place, name.replaceAll('*', ''), country.toLowerCase(), city, colours]);
   });
   const code = readdirSync(at('src/'), { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => readFileSync(new URL(f.replaceAll('\\', '/'), at('src/')), 'utf8')).join('\n');
   for (const [, , real] of rows) assert.ok(!code.includes(real), real);
@@ -41,10 +42,9 @@ test('ids, names and cities are unique among all 68 teams, and every city has a 
   for (const bad of ['nope', 'kiel', undefined, null, {}, 'constructor']) assert.equal(euroClubOf(bad), null);
 });
 
-test('a European team plays in the borrowed hall of the document', () => {
-  const halls = COUNTRIES.map((c) => c.id);
-  for (const c of EURO_CLUBS) assert.ok(hallOf(c.id) === c.hall && halls.includes(c.hall), c.id);
-  assert.ok(halls.includes(FINAL_HALL));
+test('every European team has the stadium of its own city', () => {
+  assert.deepEqual(EURO_CLUBS.map((c) => c.id).sort(), [...EUROPE].sort());
+  for (const c of EURO_CLUBS) assert.equal(CITIES[c.id].id, c.id);
 });
 
 test('every European team is a complete team', () => {

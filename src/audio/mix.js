@@ -4,6 +4,7 @@ const num = (v) => (Number.isFinite(v) ? v : 0);
 
 // How exciting is the play? 0..1
 export function excitement(state) {
+  if (state?.phase === 'shootout') return 0.45; // between two throws of a shoot-out the hall stays loud
   if (!state || (state.phase !== 'play' && state.phase !== 'seven')) return 0.1;
   const near = clamp((Math.abs(num(state.ball?.x)) - 6) / 12, 0, 1);
   const late = state.half === 2 && state.clock <= 15 && Math.abs(state.score[0] - state.score[1]) <= 1 ? 0.2 : 0;

@@ -5,26 +5,25 @@
 // that still has the old id is then dropped or drawn again, see cleanCup() in euro.js.
 import { lookOf } from './euro-looks.js';
 
-// id, name, city in German, city in English, country, colours, hall of the world trip until the team has its own stadium
+// id, name, city in German, city in English, country, colours
 const LIST = [
-  ['barcelona', 'Mosaik Molche', 'Barcelona', 'Barcelona', 'spain', 'blue red', 'france'],
-  ['veszprem', 'HC Windbeutel', 'Veszprém', 'Veszprém', 'hungary', 'red white', 'iceland'],
-  ['paris', 'Seine Majestät', 'Paris', 'Paris', 'france', 'navy red', 'france'],
-  ['aalborg', 'HC Aalglatt', 'Aalborg', 'Aalborg', 'denmark', 'red white', 'denmark'],
-  ['lissabon', 'Ölsardinen', 'Lissabon', 'Lisbon', 'portugal', 'green white', 'france'],
-  ['szeged', 'Paprika Piraten', 'Szeged', 'Szeged', 'hungary', 'blue white', 'denmark'],
-  ['nantes', 'Keks Kapitäne', 'Nantes', 'Nantes', 'france', 'purple white', 'france'],
-  ['kielce', 'Flinke Keiler', 'Kielce', 'Kielce', 'poland', 'yellow blue', 'norway'],
-  ['trondheim', 'HC Thronheim', 'Trondheim', 'Trondheim', 'norway', 'red blue', 'norway'],
-  ['bukarest', 'Bücherwürmer', 'Bukarest', 'Bucharest', 'romania', 'red white', 'france'],
-  ['zagreb', 'Krawatten Kater', 'Zagreb', 'Zagreb', 'croatia', 'blue white', 'france'],
-  ['athen', 'HC Donnerkeil', 'Athen', 'Athens', 'greece', 'yellow black', 'france'],
-  ['porto', 'HC Briefmarke', 'Porto', 'Porto', 'portugal', 'blue white', 'france'],
-  ['goeteborg', 'Zimt Elche', 'Göteborg', 'Gothenburg', 'sweden', 'yellow black', 'denmark'],
+  ['barcelona', 'Mosaik Molche', 'Barcelona', 'Barcelona', 'spain', 'blue red'],
+  ['veszprem', 'HC Windbeutel', 'Veszprém', 'Veszprém', 'hungary', 'red white'],
+  ['paris', 'Seine Majestät', 'Paris', 'Paris', 'france', 'navy red'],
+  ['aalborg', 'HC Aalglatt', 'Aalborg', 'Aalborg', 'denmark', 'red white'],
+  ['lissabon', 'Ölsardinen', 'Lissabon', 'Lisbon', 'portugal', 'green white'],
+  ['szeged', 'Paprika Piraten', 'Szeged', 'Szeged', 'hungary', 'blue white'],
+  ['nantes', 'Keks Kapitäne', 'Nantes', 'Nantes', 'france', 'purple white'],
+  ['kielce', 'Flinke Keiler', 'Kielce', 'Kielce', 'poland', 'yellow blue'],
+  ['trondheim', 'HC Thronheim', 'Trondheim', 'Trondheim', 'norway', 'red blue'],
+  ['bukarest', 'Bücherwürmer', 'Bukarest', 'Bucharest', 'romania', 'red white'],
+  ['zagreb', 'Krawatten Kater', 'Zagreb', 'Zagreb', 'croatia', 'blue white'],
+  ['athen', 'HC Donnerkeil', 'Athen', 'Athens', 'greece', 'yellow black'],
+  ['porto', 'HC Briefmarke', 'Porto', 'Porto', 'portugal', 'blue white'],
+  ['goeteborg', 'Zimt Elche', 'Göteborg', 'Gothenburg', 'sweden', 'yellow black'],
 ];
-export const FINAL_HALL = 'germany'; // the hall of the final, where nobody is at home
-// { id, name, city, cityEn, country, colours: [words], hall: countryId, place: 1..14 }
-export const EURO_CLUBS = LIST.map(([id, name, city, cityEn, country, colours, hall], i) => ({ id, name, city, cityEn, country, colours: colours.split(' '), hall, place: i + 1 }));
+// { id, name, city, cityEn, country, colours: [words], place: 1..14 }
+export const EURO_CLUBS = LIST.map(([id, name, city, cityEn, country, colours], i) => ({ id, name, city, cityEn, country, colours: colours.split(' '), place: i + 1 }));
 const BY_ID = new Map(EURO_CLUBS.map((c) => [c.id, c])), ready = new Map();
 export const euroClubOf = (id) => BY_ID.get(id) || null;
 

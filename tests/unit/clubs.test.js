@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { CLUBS, clubOf, clubStyle, clubTeam, hallOf, LEAGUE_LEVELS, OWN } from '../../src/shared/clubs.js';
+import { CITIES } from '../../src/view/cities/index.js';
+import { CLUBS, clubOf, clubStyle, clubTeam, LEAGUE_LEVELS, OWN } from '../../src/shared/clubs.js';
 import { lookOf } from '../../src/shared/club-looks.js';
 import { cleanTeam, dressPair, dressTeams, HAIR_COLORS, HAIR_STYLES, PATTERNS, PLAYER_NAME_MAX, readyTeam, SKINS } from '../../src/shared/team.js';
 import { crestSvg, SHAPES, SYMBOLS } from '../../src/shared/crest.js';
@@ -67,9 +68,9 @@ test('every club is a complete team', () => {
       assert.ok(SKINS.includes(p.look.skin) && HAIR_COLORS.includes(p.look.hair) && HAIR_STYLES.includes(p.look.hairStyle), `${c.id} ${p.name}`);
     }
     assert.ok(Object.hasOwn(STYLES, clubStyle(c.id)), c.id);
-    assert.equal(hallOf(c.id), 'germany', `${c.id}: a German club plays in a German hall`);
+    assert.equal(CITIES[c.id]?.id, c.id, `${c.id}: every club has a stadium of its own`);
   }
-  assert.equal(hallOf(OWN), 'germany');
+  assert.equal(CITIES[OWN].id, OWN);
 });
 
 test('any two teams of a career can be told apart', () => {

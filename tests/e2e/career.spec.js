@@ -101,9 +101,12 @@ test('a whole season from the first tap to the next season, and the world trip s
   await expect(heading).toHaveText('3. Liga'); // nobody has earned a place yet
   await expect(table.locator('.me i')).toHaveText('');
   for (let day = 1; day <= 9; day++) {
-    const next = await page.evaluate(() => { const { season, team } = __game.career, d = season.plan[season.results.length], i = season.lists[2].indexOf(team), m = d.find((x) => x.includes(i)); return { home: m[0] === i, opponent: season.lists[2][m[0] === i ? m[1] : m[0]], hall: __game.view.hallId }; });
+    const next = await page.evaluate(() => { const { season, team } = __game.career, d = season.plan[season.results.length], i = season.lists[2].indexOf(team), m = d.find((x) => x.includes(i)); return { home: m[0] === i, opponent: season.lists[2][m[0] === i ? m[1] : m[0]], stadium: __game.view.stadium, fans: __game.career.fans }; });
     await kickOff(page);
-    expect(await scene(page)).toEqual(['usa', next.hall, 'own', next.opponent]); // the hall was there before the kick-off
+    const hall = next.home ? 'own' : next.opponent;
+    expect(await scene(page)).toEqual(['usa', hall, 'own', next.opponent]);
+    expect(next.stadium).toMatchObject({ id: hall, size: 1 }); // it was there before the kick-off, and it is small in league 3
+    if (next.home) expect(next.stadium.fill).toBe(next.fans);
     const [end, us, them] = await finish(page, day === 2 ? [5, 9] : [15, 4]);
     expect(end).toBe('end');
     // stored at once: a child who closes the game now loses nothing
@@ -147,6 +150,35 @@ test('a whole season from the first tap to the next season, and the world trip s
   await expect(page.locator('[data-screen=end] [data-act=table]')).toBeHidden();
   expect(await page.evaluate(() => __game.progress.stars.usa)).toBe(1);
   expect(await page.evaluate(() => localStorage.getItem('handball-mega-spiel-career-1'))).toBe(careers);
+});
+
+test('a league match is played in the stadium of the club, which grows after a promotion and fills with fans', async ({ page }) => {
+  const career = playedCareers(9, 'kassel').slots[0]; // place 1 of league 3
+  await open(page, { careers: { version: 1, slots: [{ ...career, fans: 0.5 }, null, null] } });
+  await openSaves(page);
+  await page.locator('[data-slot="0"] [data-do=open]').tap();
+  const table = page.locator('[data-screen=careerTable]'), stadium = () => page.evaluate(() => __game.view.stadium), sizes = new Set();
+  expect((await stadium()).size).toBe(1);
+  await table.locator('[data-do=end]').tap();
+  await page.locator('[data-screen=careerSeason] [data-do=next]').tap();
+  expect(await page.evaluate(() => __game.career.fans)).toBe(0.6); // promotion
+  for (let day = 1, home = 0; home < 2; day++) {
+    const fans = await page.evaluate(() => __game.career.fans), here = await table.locator('.next .fans').isVisible(), now = await stadium();
+    if (here) {
+      home++;
+      await expect(table.locator('.next .fans')).toContainText(`${Math.round(fans * 100)} %`);
+      expect(now).toMatchObject({ id: 'kassel', size: 2, fill: fans });
+    } else expect(now.id).not.toBe('kassel');
+    sizes.add(now.size);
+    await kickOff(page);
+    await page.evaluate(() => __game.run(0.5));
+    expect(await stadium()).toEqual(now);
+    await finish(page, [15, 4]);
+    await expect(page.locator('[data-screen=end] .fans')).toContainText('Neue Fans!');
+    await page.locator('[data-screen=end] [data-act=table]').tap();
+    expect(await page.evaluate(() => __game.career.fans)).toBe(Math.round((fans + 0.06) * 100) / 100);
+  }
+  expect([...sizes]).toEqual([2]);
 });
 
 test('a stopped match does not count, and a reload goes on exactly there', async ({ page }) => {
@@ -205,7 +237,10 @@ test('a club in English: the intro shows its city, the training works after it, 
     await page.getByRole('button', { name: 'Kick-off!' }).tap();
     expect(await mode(page)).toBe('intro');
     await page.evaluate(() => __game.run(1));
-    await expect(page.locator('.hms-lower.place')).toHaveText(here ? 'Cologne ArenaHome match' : `${city} ArenaAway match`);
+    const card = page.locator('.hms-lower.place');
+    await expect(card.locator('b')).toHaveText(await page.evaluate(() => __game.view.stadium.name)); // the name of the stadium
+    await expect(card).toContainText(here ? 'Cologne' : city);
+    await expect(card.locator('span')).toHaveText(here ? /Home match$/ : /Away match$/);
     await page.locator('[data-act=skip]').tap();
     expect(await mode(page)).toBe('toss');
     await page.locator('[data-act=tossDone]').tap();
@@ -448,8 +483,8 @@ test('the head of the table fits on every phone', async ({ page }) => {
 });
 
 /** A career after some matchdays, as it is stored on the device. */
-function playedCareers(days) {
-  let career = createCareer({ team: 'own', teams: 10, legs: 1, difficulty: 'easy', seed: 4 });
+function playedCareers(days, team = 'own') {
+  let career = createCareer({ team, teams: 10, legs: 1, difficulty: 'easy', seed: 4 });
   for (let day = 0; day < days && !isOver(career); day++) career = recordMatchday(career, [12, 6]);
   return putCareer({ version: 1, slots: [null, null, null] }, 0, career);
 }
