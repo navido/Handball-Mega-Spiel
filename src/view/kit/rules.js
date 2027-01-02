@@ -21,8 +21,10 @@ export const BUDGET = {
   inside: [60000, 85000, 105000], // triangles in a match: stands + 2 x room (the floor mirrors it) + full crowd. Players and the rest need up to 140000 more
   outside: 50000, // triangles in the TV flight: building, land and landmark
   landmark: 15000, // of them the landmark
-  file: 9000, // bytes of the file after minifying, without comments and spaces
+  file: 10000, // bytes of the file after minifying, without comments and spaces
 };
+export const PICTURE = { menu: 0.02, flight: 0.008, break: [0.03, 0, 0] }; // least part of the screen that the wall picture fills: behind the menus, when the flight comes in, in a fast break for each size
+export const SEEN = { time: 1.8, size: 0.14, top: 0.96 }; // seconds of the flight with the landmark well in the picture, its size there, and how high its top may stand. 1 = upper edge
 export const NEAR = 4.4; // metres behind the front edge: fans further back have simpler bodies
 export const FILL = [0.12, 0.97]; // part of the places that are taken with fill 0 and fill 1
 export const TEXT = { name: 22, hello: 14, landmark: 40 }; // most letters

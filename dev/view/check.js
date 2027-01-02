@@ -1,16 +1,18 @@
-// Measures one stadium file without a browser: checkStadium(file, options) -> { errors: [text], numbers: [per size] }.
-// readStadium(source) -> { errors, size } reads its text.
+// Measures one stadium file without a browser: checkStadium(file, options) -> { errors: [text], numbers: [per size], form: text with the numbers that are the same in all sizes }.
+// readStadium(source) -> { errors, size } reads its text. tableOf(result of checkStadium(), size) -> lines of text: every number beside its limit.
 // The test (tests/unit/cities.test.js) and the preview (scripts/stadium-preview.mjs) use it. The limits are in src/view/kit/rules.js.
 import { transformSync } from 'esbuild';
 import * as THREE from 'three';
 import { INTRO } from '../../src/shared/intro.js';
 import { fanGeometry } from '../../src/view/crowd.js';
 import { AISLES, blockOf, depthOf } from '../../src/view/fans.js';
+import { createRig } from '../../src/view/camera.js';
 import { flight } from '../../src/view/flight.js';
 import { floorOf, lightOfHall, moodOf } from '../../src/view/kit/moods.js';
-import { AIR, BUDGET, EDGE, FILL, FLAGS, FLY, NEAR, PLOT, ROOM, TEXT, WAY } from '../../src/view/kit/rules.js';
+import { AIR, BUDGET, EDGE, FILL, FLAGS, FLY, NEAR, PICTURE, PLOT, ROOM, SEEN, TEXT, WAY } from '../../src/view/kit/rules.js';
 import { seated } from '../../src/view/kit/stands.js';
 import { planOf, shapesOf } from '../../src/view/kit/stadium.js';
+import { STATES } from './states.js';
 
 const FAN = fanGeometry().index.count / 3, FAR_FAN = fanGeometry(true).index.count / 3;
 const count = (...list) => list.reduce((n, b) => n + b.i.length / 3, 0);
@@ -59,6 +61,8 @@ function near(tris, p, r) {
   return false;
 }
 function cameraAt([x, y, z, lx, ly, lz]) { const c = new THREE.PerspectiveCamera(38, 844 / 390, 0.3, 1200); c.position.set(x, y, z); c.lookAt(lx, ly, lz); c.updateMatrixWorld(); return c; }
+// The camera of the match in a fast break
+function breakCamera() { const rig = createRig(); rig.resize(844, 390); rig.setMode('match'); rig.update(STATES.break(), 0.1); return rig.cam; }
 
 // Flat faces of two colours in the same place. They flicker when the camera moves. Faces that something covers do not count.
 function flicker(tris) {
@@ -97,14 +101,14 @@ export function readStadium(source) {
   const errors = [], code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
   for (const [, from] of source.matchAll(/^\s*(?:import|export)\b[^;]*?\bfrom\s*['"]([^'"]+)['"]/gm)) if (!/^\.\.\/kit\/(parts|standard)\.js$/.test(from)) errors.push(`it may only import ../kit/parts.js, not ${from}`);
   for (const [what, name] of [[/Math\.random/, 'Math.random'], [/\b(https?:|data:)/, 'an address or picture data'], [/\bimport\s*\(/, 'import()'], [/\b(fetch|document|window|globalThis|localStorage|eval|Date|performance|setTimeout)\b/, 'the browser or the clock'], [/\bImage\b|drawImage/, 'a picture file']]) if (what.test(code)) errors.push(`it must not use ${name}`);
-  const size = transformSync(source, { minify: true, format: 'esm', charset: 'utf8' }).code.length;
+  const size = Buffer.byteLength(transformSync(source, { minify: true, format: 'esm', charset: 'utf8' }).code);
   if (size > BUDGET.file) errors.push(`${size} bytes after minifying, at most ${BUDGET.file}`);
   return { errors, size };
 }
 
 // sizes: [3] for the European clubs
 export function checkStadium(file, { sizes = [1, 2, 3] } = {}) {
-  const errors = [], numbers = [], need = (ok, text) => { if (!ok) errors.push(text); return ok; };
+  const errors = [], numbers = [], letters = (text) => `${text?.de?.length ?? '-'} and ${text?.en?.length ?? '-'}`, need = (ok, text) => { if (!ok) errors.push(text); return ok; };
   // the form of the export
   need(/^[a-z]+$/.test(file.id || ''), 'id: small letters a-z'); need(Array.isArray(file.colors) && file.colors.length >= 2 && file.colors.every((c) => HEX.test(c)), 'colors: two or more "#rrggbb"');
   for (const [key, text, most] of [['name', file.name, TEXT.name], ['hello', file.hello, TEXT.hello], ['landmark.name', file.landmark?.name, TEXT.landmark]]) for (const l of ['de', 'en']) need(typeof text?.[l] === 'string' && text[l].trim().length > 1 && text[l].length <= most, `${key}.${l}: a text with 2 to ${most} letters`);
@@ -115,11 +119,12 @@ export function checkStadium(file, { sizes = [1, 2, 3] } = {}) {
   if (file.art) need(file.art.every((v) => [256, 512, 1024, 2048].includes(v)) && file.art[0] * file.art[1] <= 1024 * 512, 'art: powers of two, at most 1024 x 512 points');
   try { const m = moodOf(file.mood); lightOfHall(file.light); floorOf(file.floor); need(m.sun[1] >= 0.25 && m.sun[2] >= 0.3, 'mood.sun: [x, y, z] with y >= 0.25 and z >= 0.3, or the front lies in the dark'); for (const k of ['light', 'sky', 'warm', 'shade', 'top', 'low', 'cloud', 'earth', 'land']) need(HEX.test(m[k]), `mood.${k}: "#rrggbb"`);
     for (const k of ['sun', 'sky']) { const c = lightOfHall(file.light)[k]; need([1, 3, 5].every((i) => parseInt(c.slice(i, i + 2), 16) >= 0xa8), `light.${k}: a pale colour, every part at least a8`); } } catch (e) { errors.push(e.message); }
-  if (errors.length) return { errors, numbers };
+  let form = `letters de and en: name ${letters(file.name)} (2 to ${TEXT.name}), hello ${letters(file.hello)} (2 to ${TEXT.hello}), landmark ${letters(file.landmark?.name)} (2 to ${TEXT.landmark})`;
+  if (errors.length) return { errors, numbers, form };
 
-  if (file.mural) { const paper = paperOf(errors), [w, h] = file.art || [1024, 256]; try { file.mural(paper.context, w, h); need(paper.calls >= 20, `mural: only ${paper.calls} strokes, paint a picture of the city`); } catch (e) { errors.push(`mural: ${e.message}`); } }
+  if (file.mural) { const paper = paperOf(errors), [w, h] = file.art || [1024, 256]; try { file.mural(paper.context, w, h); form += `. Wall picture: ${paper.calls} strokes (>= 20)`; need(paper.calls >= 20, `mural: only ${paper.calls} strokes, paint a picture of the city`); } catch (e) { errors.push(`mural: ${e.message}`); } }
 
-  if (!sizes.length) return { errors, numbers }; // only the form
+  if (!sizes.length) return { errors, numbers, form }; // only the form
 
   // the same picture every time
   const print = (size) => { const q = shapesOf(file, size); return [...Object.values(q.outside), q.stands.solid].map((b) => b.p.reduce((a, v, i) => (a * 31 + Math.round(v * 1000) * (i % 7 + 1)) % 1000000007, 7)).join(); };
@@ -146,9 +151,17 @@ export function checkStadium(file, { sizes = [1, 2, 3] } = {}) {
     // the TV flight
     const scene = [...shell, ...land];
     for (let t = 0; t < INTRO.inside - 0.05; t += 0.1) { const p = flight(t, !!file.open).slice(0, 3); if (near(scene, p, FLY)) { ask(false, `the camera of the TV flight comes closer than ${FLY} m at ${t.toFixed(1)} s, at ${p.map((v) => v.toFixed(0))}`); break; } }
-    const pts = [], V = new THREE.Vector3(), step = Math.max(1, Math.floor(s.landmark.p.length / 3 / 48)); for (let k = 0; k < s.landmark.p.length / 3; k += step) pts.push([s.landmark.p[k * 3], s.landmark.p[k * 3 + 1], s.landmark.p[k * 3 + 2]]);
-    let seen = 0; for (let t = 0.4; t < 4.9; t += 0.3) { const at = flight(t, !!file.open), cam = cameraAt(at); let n = 0, lo = [9, 9], hi = [-9, -9]; for (const p of pts) { V.fromArray(p).project(cam); if (V.z < 1 && Math.abs(V.x) < 0.98 && Math.abs(V.y) < 0.98 && !blocked(shell, at.slice(0, 3), p)) { n++; lo = [Math.min(lo[0], V.x), Math.min(lo[1], V.y)]; hi = [Math.max(hi[0], V.x), Math.max(hi[1], V.y)]; } } if (n > pts.length * 0.5 && Math.max((hi[1] - lo[1]) / 2, (hi[0] - lo[0]) / 2) > 0.14) seen += 0.3; }
-    ask(seen >= 1.8, `the landmark is well seen for only ${seen.toFixed(1)} s of the TV flight, at least 1.8. Good places: x 60 to 190, z -70 to -170`);
+    // the landmark: half of it in the picture, large enough, and its top neither cut off nor behind the building
+    const lp = s.landmark.p, pts = [], V = new THREE.Vector3(), step = Math.max(1, Math.floor(lp.length / 3 / 48)); let peak = 0;
+    for (let k = 0; k < lp.length; k += 3) { if (k % (step * 3) === 0) pts.push([lp[k], lp[k + 1], lp[k + 2]]); if (lp[k + 1] > lp[peak + 1]) peak = k; }
+    const top = [lp[peak], lp[peak + 1], lp[peak + 2]]; let seen = 0, whole = 0;
+    for (let t = 0.4; t < 4.9; t += 0.3) {
+      const at = flight(t, !!file.open), eye = at.slice(0, 3), cam = cameraAt(at), lo = [9, 9], hi = [-9, -9]; let n = 0;
+      for (const p of pts) { V.fromArray(p).project(cam); if (V.z < 1 && Math.abs(V.x) < 0.98 && Math.abs(V.y) < 0.98 && !blocked(shell, eye, p)) { n++; [V.x, V.y].forEach((v, a) => { lo[a] = Math.min(lo[a], v); hi[a] = Math.max(hi[a], v); }); } }
+      if (n <= pts.length * 0.5 || Math.max(hi[0] - lo[0], hi[1] - lo[1]) / 2 <= SEEN.size) continue;
+      whole += 0.3; V.fromArray(top).project(cam); if ((V.y + 1) / 2 <= SEEN.top && Math.abs(V.x) < 0.98 && !blocked(shell, eye, top)) seen += 0.3;
+    }
+    ask(seen >= SEEN.time - 0.01, whole >= SEEN.time - 0.01 ? `the top of the landmark (${Math.round(top[1])} m high) is cut off or behind the building: seen with its top for only ${seen.toFixed(1)} s of the TV flight, at least ${SEEN.time}. Good: 40 to 55 m high at about x 80, z -120` : `the landmark is well seen for only ${seen.toFixed(1)} s of the TV flight, at least ${SEEN.time}. Good: 40 to 55 m high at about x 80, z -120`);
     ask(!inside(mark, [plot.x0 - 3, -5, -plot.z[2] - 3], [plot.x1[2] + 3, 300, plot.z[2] + 3]) || file.open, 'the landmark touches the place of the big stadium');
 
     // inside: free air, seats, stairs, view
@@ -157,7 +170,7 @@ export function checkStadium(file, { sizes = [1, 2, 3] } = {}) {
     const b = boundsOf(all); if (room) ask(b.hi[0] <= dims.x + 0.3 && b.hi[2] <= dims.z + 0.3 && b.lo[2] >= -dims.z - 0.3, `the stands go through the walls: up to x ${b.hi[0].toFixed(1)}, z ${b.lo[2].toFixed(1)} to ${b.hi[2].toFixed(1)}`);
     const seats = stands.seats, [least, most] = BUDGET.seats[size - 1];
     ask(seats.length >= least && seats.length <= most, `${seats.length} seats, allowed ${least} to ${most}`);
-    for (const [team, name] of [[0, 'left'], [1, 'right']]) { const n = seats.filter((q) => blockOf(q[0], q[2]) === team).length; ask(n >= 40, `only ${n} seats for the fans of the team on the ${name}, at least 40`); }
+    const sides = [0, 1].map((team) => seats.filter((q) => blockOf(q[0], q[2]) === team).length); sides.forEach((n, i) => ask(n >= 40, `only ${n} seats for the fans of the team on the ${i ? 'right' : 'left'}, at least 40`));
     const cells = new Map(); let close = 0;
     for (const q of seats) {
       const [x, y, z] = q;
@@ -180,22 +193,50 @@ export function checkStadium(file, { sizes = [1, 2, 3] } = {}) {
     ask(bad <= rays * 0.06, `${Math.round(bad / rays * 100)} % of the looks from the seats to the court are blocked, for example from ${where}`);
     const counts = [0, 0.5, 1].map((f) => planOf(file, { size, fill: f }).stands(['#ff0000', '#0000ff']).seats.length); ask(counts[0] >= 12 && counts[0] < counts[1] && counts[1] < counts[2], `fans with fill 0, 0.5 and 1: ${counts}`);
 
-    // the picture of the city must be seen behind the menus and when the flight comes in
-    let picture = 0;
-    if (room) { const { p } = room.pictures, block = [...solid, ...walls, ...roof]; for (const [at, least2] of [[[-9, 3.4, 1.7, 7, 0.9, 0], 0.02], [flight(7.6, false), 0.008]]) { const cam = cameraAt(at); let sum = 0; for (let k = 0; k < p.length; k += 12) { const c = [0, 1, 2, 3].map((q) => p.slice(k + q * 3, k + q * 3 + 3)), on = (u, v) => [0, 1, 2].map((a) => (c[0][a] * (1 - u) + c[1][a] * u) * (1 - v) + (c[3][a] * (1 - u) + c[2][a] * u) * v), flat = c.map((q) => new THREE.Vector3(...q).project(cam)), area = Math.abs((flat[2].x - flat[0].x) * (flat[3].y - flat[1].y) - (flat[3].x - flat[1].x) * (flat[2].y - flat[0].y)) / 8; if (flat.some((q) => q.z > 1)) continue; let n = 0; for (let i = 0; i < 12; i++) for (let j = 0; j < 4; j++) { const q = on((i + 0.5) / 12, (j + 0.5) / 4); V.fromArray(q).project(cam); const to = q.map((v, a) => at[a] + (v - at[a]) * 0.985); if (Math.abs(V.x) < 1 && Math.abs(V.y) < 1 && !blocked(block, at.slice(0, 3), to)) n++; } sum += area * n / 48; } if (least2 === 0.02) picture = sum; ask(sum >= least2, `the wall picture fills only ${(sum * 100).toFixed(1)} % of the screen ${least2 === 0.02 ? 'behind the menus (at least 2)' : 'when the flight comes in (at least 0.8)'}. Hang it lower, or make it larger`); } }
+    // the picture of the city must be seen behind the menus, when the flight comes in, and in the small hall in a fast break. In an attack at the goal the camera looks too far down
+    const picture = {};
+    if (room) {
+      const { p } = room.pictures, block = [...solid, ...walls, ...roof];
+      for (const [name, where, cam, least2] of [['menu', 'behind the menus', cameraAt([-9, 3.4, 1.7, 7, 0.9, 0]), PICTURE.menu], ['flight', 'when the flight comes in', cameraAt(flight(7.6, false)), PICTURE.flight], ['break', 'in a fast break', breakCamera(), PICTURE.break[size - 1]]]) {
+        const eye = cam.position.toArray(); let sum = 0;
+        for (let k = 0; k < p.length; k += 12) {
+          const c = [0, 1, 2, 3].map((q) => p.slice(k + q * 3, k + q * 3 + 3)), on = (u, v) => [0, 1, 2].map((a) => (c[0][a] * (1 - u) + c[1][a] * u) * (1 - v) + (c[3][a] * (1 - u) + c[2][a] * u) * v), flat = c.map((q) => new THREE.Vector3(...q).project(cam)); if (flat.some((q) => q.z > 1)) continue;
+          const area = Math.abs((flat[2].x - flat[0].x) * (flat[3].y - flat[1].y) - (flat[3].x - flat[1].x) * (flat[2].y - flat[0].y)) / 8; let n = 0;
+          for (let i = 0; i < 12; i++) for (let j = 0; j < 4; j++) { const q = on((i + 0.5) / 12, (j + 0.5) / 4); V.fromArray(q).project(cam); if (Math.abs(V.x) < 1 && Math.abs(V.y) < 1 && !blocked(block, eye, q.map((v, a) => eye[a] + (v - eye[a]) * 0.985))) n++; }
+          sum += area * n / 48;
+        }
+        picture[name] = sum; ask(sum >= least2, `the wall picture fills only ${(sum * 100).toFixed(1)} % of the screen ${where}, at least ${least2 * 100}. Hang it lower, or make it larger`);
+      }
+    }
 
     for (const [name, list] of [['stands', all], ['walls', walls], ['building', shell], ['landmark', mark]]) { const f = flicker(list); ask(!f.length, `${name}: ${f.length} faces of two colours lie in the same place and flicker. Move one by 2 cm: ${f.slice(0, 3).join(' | ')}`); }
 
     // budgets. The floor mirrors the room, and land that is seen in the match is drawn once more for its shadow
     const full = seated(seats, FILL[1]), back = full.filter((q) => depthOf(q) > NEAR).length, people = (full.length - back) * FAN + back * FAR_FAN;
-    const n = { size, seats: seats.length, inside: Math.round(count(stands.solid, stands.glow) + (room ? 2 * count(room.walls, room.glow, room.beams, room.lamps) : 0) + people + (file.open || file.glass ? count(o.ground, o.land, o.land, o.glow, o.air) : 0)), outside: Math.round(count(o.ground, o.land, o.glow, o.air, o.shell, o.lamp, o.glass)), landmark: Math.round(count(s.landmark, s.landmarkGlow)), ms, picture: Math.round(picture * 1000) / 10, seen: Math.round(seen * 10) / 10, bulk: (out.hi[0] - out.lo[0]) * (out.hi[1] - out.lo[1]) * (out.hi[2] - out.lo[2]), front: out.hi[2] - out.lo[2], light: [...trisOf(o.lamp), ...(room ? trisOf(room.glow, room.lamps) : []), ...trisOf(stands.glow)].reduce((a, q) => a + areaOf(q.t), 0) };
+    const n = { size, seats: seats.length, inside: Math.round(count(stands.solid, stands.glow) + (room ? 2 * count(room.walls, room.glow, room.beams, room.lamps) : 0) + people + (file.open || file.glass ? count(o.ground, o.land, o.land, o.glow, o.air) : 0)), outside: Math.round(count(o.ground, o.land, o.glow, o.air, o.shell, o.lamp, o.glass)), landmark: Math.round(count(s.landmark, s.landmarkGlow)), ms, picture, seen: Math.round(seen * 10) / 10, bulk: (out.hi[0] - out.lo[0]) * (out.hi[1] - out.lo[1]) * (out.hi[2] - out.lo[2]), front: out.hi[2] - out.lo[2], light: [...trisOf(o.lamp), ...(room ? trisOf(room.glow, room.lamps) : []), ...trisOf(stands.glow)].reduce((a, q) => a + areaOf(q.t), 0) };
     ask(n.inside <= BUDGET.inside[size - 1], `${n.inside} triangles inside with a full crowd, at most ${BUDGET.inside[size - 1]}`); ask(n.outside <= BUDGET.outside, `${n.outside} triangles outside, at most ${BUDGET.outside}`); ask(n.landmark <= BUDGET.landmark, `${n.landmark} triangles for the landmark, at most ${BUDGET.landmark}`);
     ask(n.landmark >= 60, 'the landmark is almost empty'); ask(s.signs.length <= 4, 'at most 4 signs');
+    const sum = (v) => Math.round(v * 10) / 10, span = (a, e) => `${sum(a)} to ${sum(e)}`, [lo, hi] = [out.lo, out.hi];
+    n.facts = { // what the preview and the test print: [value, limit]
+      'hall x, z, height': room ? [`${dims.x}, ${dims.z}, ${dims.h}`, ['x', 'z', 'h'].map((k) => ROOM[k][size - 1].join('-')).join(', ')] : ['open', ''],
+      'building x': [span(lo[0], hi[0]), `${plot.x0} to ${plot.x1[size - 1]}`], 'building z': [span(lo[2], hi[2]), `+-${plot.z[size - 1]}`], 'building height': [sum(hi[1]), `<= ${plot.h[size - 1]}`],
+      seats: [n.seats, `${least} to ${most}`], 'seats left, right': [sides.join(', '), '>= 40'], 'fans with fill 0, 0.5, 1': [counts.join(', '), 'more and more'], 'stairs left, right, m': [[-1, 1].map((q) => sum(stands.climb(q))).join(', '), '>= 1.2'], 'looks that are blocked %': [Math.round(bad / rays * 100), '<= 6'],
+      'triangles inside': [n.inside, `<= ${BUDGET.inside[size - 1]}`], 'triangles outside': [n.outside, `<= ${BUDGET.outside}`], 'triangles landmark': [n.landmark, `<= ${BUDGET.landmark}`],
+      'landmark seen with its top, s': [n.seen, `>= ${SEEN.time}`], 'landmark top, m': [Math.round(top[1]), 'good: 40 to 55'], ...Object.fromEntries(room ? [['behind the menus', 'menu', PICTURE.menu], ['in the flight', 'flight', PICTURE.flight], ['in a fast break', 'break', PICTURE.break[size - 1]]].map(([t, k, v]) => [`wall picture ${t} %`, [sum(picture[k] * 100), `>= ${v * 100}`]]) : []), signs: [s.signs.length, '<= 4'],
+    };
     numbers.push(n); errors.push(...own);
   }
   for (let i = 1; i < numbers.length; i++) { // the same stadium, but clearly larger
     const [a, b] = [numbers[i - 1], numbers[i]], t = `size ${b.size} compared with size ${a.size}`;
     need(b.seats >= a.seats * 1.3, `${t}: ${a.seats} -> ${b.seats} seats, at least 1.3 times as many`); need(b.bulk >= a.bulk * 1.25, `${t}: the building must be clearly larger`); need(b.front >= a.front + 2, `${t}: the front must be wider`); need(b.light > a.light, `${t}: more lamps and lit windows`);
+    Object.assign(b.facts, { 'seats, times the size before': [(b.seats / a.seats).toFixed(2), '>= 1.3'], 'building, times the size before': [(b.bulk / a.bulk).toFixed(2), '>= 1.25'], 'front wider than before, m': [(b.front - a.front).toFixed(1), '>= 2'], 'lit area, times the size before': [(b.light / a.light).toFixed(2), '> 1'] });
   }
-  return { errors, numbers };
+  return { errors, numbers, form };
+}
+
+// Every number of the test beside its limit, one row for each, as text. size = bytes of the file from readStadium()
+export function tableOf({ numbers, form }, size = null) {
+  const rows = [['', ...numbers.flatMap((n) => [`size ${n.size}`, 'limit'])], ...[...new Set(numbers.flatMap((n) => Object.keys(n.facts)))].map((key) => [key, ...numbers.flatMap((n) => n.facts[key] || ['', ''])])].map((r) => r.map(String));
+  const wide = rows[0].map((_, i) => Math.max(...rows.map((r) => r[i].length)));
+  return [...(size === null ? [] : [`file: ${size} of ${BUDGET.file} bytes after minifying${size > BUDGET.file ? ', TOO LARGE' : `, ${BUDGET.file - size} left`}`]), form, ...(numbers.length ? rows.map((r) => r.map((v, i) => (i % 2 ? v.padStart(wide[i]) : v.padEnd(wide[i]))).join('  ').trimEnd()) : [])].join('\n');
 }

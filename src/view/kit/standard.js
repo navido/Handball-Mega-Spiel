@@ -49,7 +49,7 @@ export const standard = ({ id, city = null, name = null, colors }) => ({
 
   // A stand-in for the landmark of the city: an old tower with a clock.
   landmark: {
-    name: { de: 'Uhrturm', en: 'Clock tower' }, at: [112, -92],
+    name: { de: 'Uhrturm', en: 'Clock tower' }, at: [112, -92], scale: 0.84,
     build({ land, glow, colors: [main] }) {
       block(land, -8, 0, -8, 8, 5, 8, '#c9b79a'); tower(land, { at: [0, 0], y: 5, parts: [[22, 5.4, '#e0cfae', 5], [1, 5.8, '#c9b79a'], [11, 5, '#e8d9bc'], [1.2, 6, '#c9b79a']], roof: { kind: 'tent', h: 20, color: main } });
       for (const s of Object.values(wallsOf(-5, -5, 5, 5)).slice(0, 2)) windows(glow, s, { n: 2, rows: 3, y: 9, gap: 6, w: 1.5, h: 3, round: true, off: 0.5 });
