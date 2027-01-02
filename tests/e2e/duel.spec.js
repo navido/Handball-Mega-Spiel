@@ -42,6 +42,7 @@ async function connect([host, guest]) {
 }
 
 test('two phones connect, choose a hall, play both halves, play again and part', async ({ phones }) => {
+  test.slow(); // two pages without a graphics card: close to the normal limit when other work runs on the machine
   const [host, guest] = phones;
   await save(host, 'world', { stars: { germany: 1 }, losses: {} });
   await save(guest, 'team', { name: 'Superbären', kit: { shirt: 'blue' } });

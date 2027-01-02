@@ -1,17 +1,18 @@
 // The match. See docs/architecture.md for the contract. No DOM, no Math.random.
 //
-//   rng.js       seeded random numbers        lanes.js   pass and shot lanes
-//   tuning.js    all balance numbers          ball.js    passes, shots, loose balls
+//   tuning.js    all balance numbers          lanes.js   pass and shot lanes
+//   ../shared/rng.js  seeded random numbers   ball.js    passes, shots, loose balls
 //   geometry.js  distances, 6 m area          ai.js      positions and decisions
 //   movement.js  running, jumping, facing     rules.js   phases, fouls, seven metres
 //   defence.js   defence of a child           legend.js   the opponent that learns
-//   drills.js    the tasks of the training
+//   drills.js    the tasks of the training    shootout.js  after a draw in a knockout match
 //
 // `m` is the match with everything that is not public; `m.state` is public.
 import { AWAY, COURT, HALF_SECONDS, HOME, ROLES } from '../shared/constants.js';
 import { clamp, dirOf, dist, goalDist } from './geometry.js';
-import { createRng } from './rng.js';
+import { createRng } from '../shared/rng.js';
 import { AIM_SLOWMO, DUEL, FIRE, TIME, tune } from './tuning.js';
+import { onThrow, updateShootout } from './shootout.js';
 import { fieldPlayers, goTo, movePlayers, nearest } from './movement.js';
 import { aimPoint, canCatch, commandSave, goalChance, moveBall, moveWindup, startShot, throwPass } from './ball.js';
 import { awayTackles, chaseLoose, moveAttack, moveDefence, moveKeeper, passList, thinkAway, thinkChild } from './ai.js';
@@ -19,14 +20,14 @@ import { moveChildDefence } from './defence.js';
 import { newLessons, planOf } from './legend.js';
 import { DRILLS, drillAllows, holdDrill, onDrillEvent, startDrill, updateDrill, updateWalk } from './drills.js';
 import {
-  commandDefend, endHalf, lineUp, onFoul, onGoal, onSteal, resume, shotFoul, updateGoal, updateKickoff,
+  commandDefend, endHalf, endMatch, lineUp, onFoul, onGoal, onSteal, resume, shotFoul, updateGoal, updateKickoff,
   settle, updateSeven, updateSuspensions, updateTackle,
 } from './rules.js';
 
 const SHOT_RANGE = 14; // no shots from further away
 const number = (v, fallback) => (Number.isFinite(v) ? v : fallback);
 
-export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style = 'balanced', help = false, teams = [], halfSeconds = HALF_SECONDS, drill = null, duel = false, first = HOME } = {}) {
+export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style = 'balanced', help = false, teams = [], halfSeconds = HALF_SECONDS, drill = null, duel = false, first = HOME, shootout = false } = {}) {
   const rng = createRng(seed);
   let events = [];
 
@@ -48,6 +49,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     passOptions: [], fire: null, shot: null, seven: null, aim: null,
     stats: [0, 1].map(() => ({ shots: 0, goals: 0, saves: 0, steals: 0 })),
     duel, away: duel ? { controlled: null, passOptions: [], aim: null } : null,
+    shootout: null,
     drill: DRILLS[drill] ? { id: drill, done: 0, need: DRILLS[drill].need, misses: 0, t: 0, target: null } : null,
   };
 
@@ -55,12 +57,13 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     state, rng, diff: duel ? { ...tune(), ...DUEL } : tune({ difficulty, level, style, help }), halfSeconds,
     first: first === AWAY && !DRILLS[drill] ? AWAY : HOME, // this team throws off in the first half, the other one in the second
     human: [true, duel], // which teams are played by a child
+    shootout: shootout && !duel && !DRILLS[drill], // a draw at the end leads to a shoot-out
     time: 0,
     drill: state.drill && { def: DRILLS[drill], info: state.drill, tries: 0, wait: null }, // wait: seconds until the next try, null = this one runs
     place: [], // place on the court of each player in this half, null = bench
     body: players.map((p) => ({
       vx: 0, vz: 0, tx: 0, tz: 0, vmax: 0, steered: false, face: 0, faceT: 0, jump: null, dive: null, landing: false,
-      comingBack: false, cool: 0, fouls: [], slot: p.role, seed: rng.range(0, 6.28),
+      comingBack: false, away: false, cool: 0, fouls: [], slot: p.role, seed: rng.range(0, 6.28),
     })),
     attack: null, // timers and plans of the current attack
     windup: null, // a throw that has started but not left the hand
@@ -82,6 +85,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     lastTouch: HOME, holdT: 0, looseT: 0, idleT: 0, dribble: 0, freeThrow: 0, safeT: 0, heat: 0,
     lessons: newLessons(), // what AWAY has learned about the child, see legend.js
     teamFouls: [[], []], readyT: 0, sevenWait: 1, scorer: HOME, star: null,
+    show: null, // the moment after a throw of a shoot-out: { happy: team, goal }, see shootout.js
     emit(type, data) {
       events.push({ type, ...data });
       if (m.drill) onDrillEvent(m, type, data?.team);
@@ -105,6 +109,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
       for (const p of players) if (p.team === team) m.body[p.id].slot = m.place[p.id];
     },
     onGoal: (team, player) => onGoal(m, team, player),
+    onThrow: (team, player, good) => onThrow(m, team, player, good),
     onSteal: (d) => onSteal(m, d),
     onFoul: (d, p) => onFoul(m, d, p),
   };
@@ -214,7 +219,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     m.time += dt;
     state.phaseT += dt;
     const running = state.phase === 'play' || state.phase === 'seven';
-    if (running && !m.drill) state.clock = Math.max(0, state.clock - dt);
+    if (running && !m.drill && !state.shootout) state.clock = Math.max(0, state.clock - dt);
     updateSuspensions(m, dt, running);
 
     if (m.drill) holdDrill(m);
@@ -222,6 +227,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     else if (state.phase === 'kickoff') { if (m.drill) updateWalk(m); else updateKickoff(m); }
     else if (state.phase === 'seven') { updateSeven(m, dt); moveKeeper(m, HOME); moveKeeper(m, AWAY); }
     else if (state.phase === 'goal') updateGoal(m);
+    else if (state.phase === 'shootout') updateShootout(m, dt, endMatch);
 
     if (state.phase !== 'halftime' && state.phase !== 'end') {
       moveWindup(m, dt);

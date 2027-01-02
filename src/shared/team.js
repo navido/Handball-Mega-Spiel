@@ -70,23 +70,29 @@ const shortOf = (name) => [...name.replace(/[^\p{L}\p{N}]/gu, '').toUpperCase()]
 const KEEPERS = [PALETTE.yellow, '#35c26b', PALETTE.pink, PALETTE.purple, PALETTE.orange];
 const keeperColor = (first, avoid) => [first, ...KEEPERS].find((c) => !avoid.some((a) => tooClose(a, c, 180)));
 
-// Saved team + opponent -> [home, away], ready for sim, view and UI.
-// The opponent changes its shirts when they look like the child's. Each keeper stands out from all others.
-export function dressTeams(saved, opponent) {
+// Saved team -> a ready team, in the same form as an entry of TEAMS.
+export function readyTeam(saved) {
   const color = (name) => PALETTE[name];
-  const shirt = color(saved.kit.shirt);
-  const kits = [opponent.colors, ...(opponent.spare || [])];
-  // with a large pattern the second colour counts as well
-  const seen = saved.kit.pattern === 'sides' ? [shirt] : [shirt, color(saved.kit.accent)];
-  const away = kits.find((k) => !seen.some((c) => tooClose(c, k.shirt))) || kits.find((k) => !tooClose(shirt, k.shirt)) || kits[0];
-  const homeKeeper = keeperColor(PALETTE.yellow, [shirt, away.shirt]);
-  const home = {
+  return {
     id: 'own', name: saved.name, short: shortOf(saved.name), pattern: saved.kit.pattern,
     crest: { ...saved.crest, color: color(saved.crest.color) },
-    colors: { shirt, shorts: color(saved.kit.shorts), accent: color(saved.kit.accent), keeper: homeKeeper },
+    colors: { shirt: color(saved.kit.shirt), shorts: color(saved.kit.shorts), accent: color(saved.kit.accent), keeper: PALETTE.yellow },
     players: saved.players,
   };
-  return [home, { ...opponent, colors: { ...away, keeper: keeperColor(away.keeper, [shirt, away.shirt, homeKeeper]) } }];
+}
+
+// Saved team + opponent -> [home, away], ready for sim, view and UI.
+export const dressTeams = (saved, opponent) => dressPair(readyTeam(saved), opponent);
+
+// The same with two ready teams, for example two clubs of the league career. The child is always the first one and keeps its kit.
+// The opponent changes its shirts when they look like the child's. Each keeper stands out from all others.
+export function dressPair(own, opponent) {
+  const { shirt, accent } = own.colors, kits = [opponent.colors, ...(opponent.spare || [])];
+  // with a large pattern the second colour counts as well
+  const seen = own.pattern === 'sides' ? [shirt] : [shirt, accent];
+  const away = kits.find((k) => !seen.some((c) => tooClose(c, k.shirt))) || kits.find((k) => !tooClose(shirt, k.shirt)) || kits[0];
+  const keeper = keeperColor(own.colors.keeper, [shirt, away.shirt]);
+  return [{ ...own, colors: { ...own.colors, keeper } }, { ...opponent, colors: { ...away, keeper: keeperColor(away.keeper, [shirt, away.shirt, keeper]) } }];
 }
 
 // The saved team of the child on the other phone as an opponent for dressTeams(). own = name of the team on this phone.

@@ -56,12 +56,16 @@ export function messageFor(ev, teams) {
   const m = (key, kind, prio, ms, sub = null, vars = {}) => ({ key, kind, prio, ms, sub, vars: { name, ...vars } });
   switch (ev.type) {
     case 'goal':
+      if (ev.shootout) return us ? m('msg.goal', 'party', 9, 1000, name && 'msg.goalBy') : m('msg.conceded', 'calm', 9, 1000, null, { team: teams[1].name }); // short: the next one is already on the way
       if (ev.score && isSixSeven(ev.score)) return m('msg.sixSeven', 'star', 9, 3500, us ? name && 'msg.goalBy' : 'msg.conceded', { team: teams[1].name });
       if (us && ev.fire) return m('msg.superGoal', 'party', 9, 2400, name && 'msg.goalBy');
       return us ? m('msg.goal', 'party', 9, 2200, name && 'msg.goalBy') : m('msg.conceded', 'calm', 9, 1900, 'msg.concededSub', { team: teams[1].name });
     case 'fire': return us ? m('msg.fire', 'party', 8, 1500, 'msg.fireSub') : m('msg.fireThem', 'calm', 8, 1500, 'msg.fireThemSub', { team: teams[1].name });
     case 'save': return us ? m('msg.save', 'party', 7, 900, name && 'msg.saveSub') : m('msg.saveAway', 'small', 5, 1100);
-    case 'seven': return m('msg.seven', 'big', 8, 1800, us ? 'msg.sevenUs' : 'msg.sevenThem');
+    // A shoot-out has a row of throws: then a short word is enough.
+    case 'shootout': return m('msg.shootout', 'call', 10, 2300, us ? 'msg.shootoutUs' : 'msg.shootoutThem', { team: teams[1].name });
+    case 'sudden': return m('msg.sudden', 'call', 10, 1600, 'msg.suddenSub');
+    case 'seven': return ev.shootout ? m(us ? 'msg.throwUs' : 'msg.throwThem', 'small', 6, 1100) : m('msg.seven', 'big', 8, 1800, us ? 'msg.sevenUs' : 'msg.sevenThem');
     case 'suspension': return m('msg.suspension', 'small', 7, 1800, name && 'msg.suspensionSub');
     case 'post': return m('msg.post', 'small', 5, 1100);
     case 'miss': return m('msg.miss', 'small', 4, 1000);

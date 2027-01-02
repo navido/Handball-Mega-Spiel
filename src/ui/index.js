@@ -14,15 +14,21 @@ import { createRank, rankHtml } from './rank.js';
 import { starRow, starText } from './stars.js';
 import { createSchool, schoolHtml } from './school.js';
 import { createLinkUi, linkHtml } from './link.js';
+import { createShootoutUi, shootoutHtml } from './shootout.js';
+import { careerHtml, createCareerUi } from './career/index.js';
 import { createTeamEditor, teamHtml } from './team.js';
+import { cityOf } from './career/parts.js';
+import { OWN } from '../shared/clubs.js';
+import { ROUNDS } from '../shared/euro.js';
 import { introStage } from '../shared/intro.js';
+import { decider } from '../shared/shootout.js';
 import { VERSION } from '../shared/version.js';
 import { cleanProgress, isLegendOpen, METALS, STARS } from '../shared/world.js';
 import { crestSvg } from '../shared/crest.js';
 import { inkOn } from '../shared/color.js';
 
 export function createUI(root, options) {
-  const { onTeamOpen, onTeam, onTeamFocus, onTeamDone, onStart, onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings, onWorld, onSkip, onTossPick, onTossDone, onReplay, onReplayDone, onRank, onFinal, onChoose, onSchool, onLesson, onLink, on = {}, project } = options;
+  const { onTeamOpen, onTeam, onTeamFocus, onTeamDone, onStart, onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings, onWorld, onSkip, onTossPick, onTossDone, onReplay, onReplayDone, onRank, onFinal, onChoose, onSchool, onLesson, onLink, onCareer, on = {}, project } = options;
   let teams = options.teams, progress = options.progress || cleanProgress(null);
   const doc = root.ownerDocument, win = doc.defaultView;
   const settings = { sound: true, difficulty: 'easy', language: getLanguage(), ...options.settings };
@@ -56,6 +62,7 @@ export function createUI(root, options) {
     <div class="ck"><b data-r="clock">0:00</b><small data-r="half"></small></div>
     <div class="sc" data-r="s1">0</div><div class="tm" data-kit="1" data-short="1"></div></div>
   ${btn('pause', 'hms-pause', 'pause', 'hud.pause', true)}
+  ${shootoutHtml}
   <div class="hms-task" role="img" hidden></div><div class="hms-tasks" hidden></div>
   <div class="hms-out h" data-kit="0"></div><div class="hms-out a" data-kit="1"></div>
   <div class="hms-msg" hidden><b class="ink"></b><span class="ink"></span></div>
@@ -69,7 +76,8 @@ export function createUI(root, options) {
 <div class="hms-screen hms-menu" data-screen="menu" hidden>
   <h1 class="hms-title ink"><span data-t="title.a"></span><span data-t="title.b"></span></h1>
   <div class="hms-versus ink">${crest(0)}<span data-name="0"></span><i>–</i>${crest(1)}<span data-name="1"></span></div>
-  <div class="hms-row">${btn('world', 'go', 'play', 'menu.play')}<button type="button" class="hms-mine" data-act="team">${crest(0)}<span data-t="menu.team"></span></button>${btn('school', 'hms-mine', 'school', 'menu.school')}${btn('link', 'hms-mine', 'duel', 'menu.duel')}</div>
+  <div class="hms-modes"><div class="hms-row">${btn('world', 'go', 'play', 'menu.play')}${btn('career', 'hms-mine', 'table', 'career.menu')}</div>
+  <div class="hms-row"><button type="button" class="hms-mine" data-act="team">${crest(0)}<span data-t="menu.team"></span></button>${btn('school', 'hms-mine', 'school', 'menu.school')}${btn('link', 'hms-mine', 'duel', 'menu.duel')}</div></div>
   <small class="hms-version ink">v${VERSION}</small>
   <div class="hms-corner"><button type="button" class="round" data-act="sound"></button>
     <div class="hms-seg" role="radiogroup" data-l="language.label">${['de', 'en'].map((l) =>
@@ -80,6 +88,7 @@ ${rankHtml}
 ${schoolHtml(result)}
 ${teamHtml}
 ${linkHtml(btn, crest)}
+${careerHtml}
 <div class="hms-screen hms-intro" data-screen="intro" hidden>
   <div class="hms-wipe"><i data-kit="0"></i><i data-kit="1"></i></div>
   <div class="hms-live-tv ink" aria-hidden="true"><i></i>LIVE</div>
@@ -91,15 +100,15 @@ ${tossHtml(crest)}
 <div class="hms-screen hms-over" data-screen="pause" role="dialog" aria-modal="true" data-l="pause.title" hidden><div class="hms-card">
   <h2 data-t="pause.title"></h2>${btn('resume', 'go', 'play', 'pause.resume')}
   <button type="button" class="side" data-act="replay" hidden>${ICONS.again}<span data-t="replay.watch"></span></button>
-  <div class="hms-row">${btn('restart', 'side', 'again', 'pause.restart')}${btn('quit', 'side', 'home', 'common.menu')}<button type="button" class="side round" data-act="sound"></button></div>
+  <div class="hms-row">${btn('restart', 'side', 'again', 'pause.restart')}${btn('quit', 'side', 'home', 'common.menu')}${btn('table', 'side', 'back', 'career.leave')}<button type="button" class="side round" data-act="sound"></button></div>
 </div></div>
 <div class="hms-screen hms-over" data-screen="halftime" role="dialog" aria-modal="true" data-l="half.title" hidden><div class="hms-card">
   <h2 data-t="half.title"></h2>${result}<p data-r="text"></p>${btn('halftime', 'go', 'play', 'half.next')}
 </div></div>
 <div class="hms-screen hms-over" data-screen="end" role="dialog" aria-modal="true" hidden><div class="hms-card">
-  <div class="hms-stars" role="img" data-r="stars"></div><h2 data-r="title"></h2>${result}
+  <div class="hms-stars" role="img" data-r="stars"></div><h2 data-r="title"></h2>${result}<p class="hms-pens" data-r="pens"></p>
   <div class="hms-stats" data-r="stats"></div><div class="hms-prize" data-r="prize"></div><p data-r="text"></p>
-  <div class="hms-row">${btn('final', 'go', 'cup', 'cup.get')}${btn('world', 'go', 'globe', 'end.next')}${btn('restart', 'go', 'again', 'end.again')}${btn('world', 'side', 'globe', 'end.map')}${btn('lobby', 'side', 'globe', 'lobby.change')}${btn('quit', 'side', 'home', 'common.menu')}</div>
+  <div class="hms-row">${btn('final', 'go', 'cup', 'cup.get')}${btn('world', 'go', 'globe', 'end.next')}${btn('restart', 'go', 'again', 'end.again')}${btn('world', 'side', 'globe', 'end.map')}${btn('lobby', 'side', 'globe', 'lobby.change')}${btn('quit', 'side', 'home', 'common.menu')}${btn('table', 'go', 'table', 'career.toTable')}</div>
 </div></div>
 <div class="hms-rotate" role="alert">${ICONS.phone}<span data-t="rotate.text"></span></div>
 <div class="hms-live" aria-live="polite"></div>`;
@@ -121,8 +130,10 @@ ${tossHtml(crest)}
   const world = createWorld(screens.world, (id) => onChoose?.(id)), rank = createRank(screens.final, screens.rank);
   const school = createSchool(ui, { task: $('.hms-task'), tasks: $('.hms-hud .hms-tasks') });
   const link = createLinkUi(screens, show, (text) => on.take?.(text));
+  const career = createCareerUi(screens, show, (name, ...values) => options[name]?.(...values));
+  const shootout = createShootoutUi($('.hms-shootout'));
   const hints = createHints($('.hms-hint'), { project, win });
-  let screen = null, shown = {}, lastState = null, message = null, messageTimer = 0, shownAt = -Infinity, guard = 0; // guard: ms after shownAt in which no tap counts
+  let screen = null, shown = {}, lastState = null, message = null, messageTimer = 0, later = 0, shownAt = -Infinity, guard = 0; // guard: ms after shownAt in which no tap counts
 
   // Runs fn only when the value for this key changed.
   function changed(key, value, fn) { if (shown[key] !== value) { shown[key] = value; fn(value); } }
@@ -146,8 +157,8 @@ ${tossHtml(crest)}
     for (const n of ui.querySelectorAll('[data-t]')) n.textContent = t(n.dataset.t);
     for (const n of ui.querySelectorAll('[data-l]')) n.setAttribute('aria-label', t(n.dataset.l));
     applySettings();
-    editor.render(); link.render(); world.render(); rank.render(); school.render();
-    shown = {};
+    editor.render(); link.render(); world.render(); rank.render(); school.render(); career.render();
+    shown = {}; shootout.clear();
     message = null; hud.msg.hidden = true;
     hints.refresh();
     if (lastState) {
@@ -177,10 +188,10 @@ ${tossHtml(crest)}
     // the match HUD stays visible behind the pause card
     for (const [k, n] of Object.entries(screens)) n.hidden = !(k === name || (k === 'match' && name === 'pause'));
     screens.match.inert = name !== 'match';
-    if (name !== 'match') { hints.hide(); clearMessage(); hud.glow.classList.remove('on'); hud.turn.hidden = true; shown.turn = undefined; }
+    if (name !== 'match') { hints.hide(); clearMessage(); clearTimeout(later); hud.glow.classList.remove('on'); hud.turn.hidden = true; shown.turn = undefined; }
     // A child who still swipes when a card appears must not press a button by accident.
     shownAt = performance.now();
-    guard = name === 'match' ? 0 : name === 'menu' || name === 'team' || name === 'world' || name === 'rank' || name === 'school' || name === 'link' ? 150 : 500;
+    guard = name === 'match' ? 0 : name === 'menu' || name === 'team' || name === 'world' || name === 'rank' || name === 'school' || name === 'link' || name.startsWith('career') ? 150 : 500;
     if (name !== 'match') [...screens[name].querySelectorAll('.go,.hms-skip')].find((b) => !b.hidden && !b.disabled)?.focus({ preventScroll: true });
     else if (ui.contains(doc.activeElement)) doc.activeElement.blur();
   }
@@ -223,21 +234,32 @@ ${tossHtml(crest)}
     fillScore('halftime', state.score, count);
     ref('halftime', 'text').textContent = t({ win: 'half.lead', draw: 'half.draw', loss: 'half.behind' }[resultOf(state.score)]);
   }
-  // trip: { stars, next, rewards, finished, cup } from recordResult(). After a duel: { duel: 'host' | 'guest' }
+  // trip: { stars, next, rewards, finished, cup } from recordResult(). After a duel: { duel: 'host' | 'guest' }. In the league career: { career: true },
+  // after a match of the Eurotops with euro: { round: 1..6, stage, alive }, see cupStatus() in shared/euro.js
   let trip = {};
+  function euroText(euro) {
+    if (!euro || euro.round < 3) return null; // the first two group matches bring points like in the league
+    if (euro.stage === 'winner') return t('career.end.cup');
+    return euro.alive ? t('career.end.next', { round: t(`career.round.${ROUNDS.indexOf(euro.stage) + 1}`) }) : t('career.end.out');
+  }
   function fillEnd(state, count) {
-    const r = resultOf(state.score), n = trip.stars || 0, mine = state.stats?.[0] || {};
-    const [cup, onward, again, map, hall, menu] = screens.end.querySelectorAll('.hms-row button');
-    cup.hidden = !trip.cup; onward.hidden = !trip.next; map.hidden = !!trip.next || !!trip.cup || !!trip.duel;
+    const r = resultOf(decider(state)), n = trip.stars || 0, mine = state.stats?.[0] || {};
+    const [cup, onward, again, map, hall, menu, table] = screens.end.querySelectorAll('.hms-row button');
+    cup.hidden = !trip.cup; onward.hidden = !trip.next; map.hidden = !!trip.next || !!trip.cup || !!trip.duel || !!trip.career;
     hall.hidden = trip.duel !== 'host';
-    again.hidden = menu.hidden = !!trip.cup; // a new World Cup: the ceremony comes first
+    again.hidden = menu.hidden = !!trip.cup || !!trip.career; // a new World Cup: the ceremony comes first. A career goes on with the table
+    table.hidden = !trip.career;
+    const way = table.querySelector('span'); way.dataset.t = !trip.euro ? 'career.toTable' : trip.euro.stage === 'winner' ? 'career.toCup' : 'career.toEuro'; way.textContent = t(way.dataset.t);
+    table.firstElementChild.outerHTML = trip.euro ? ICONS.euro : ICONS.table;
     again.className = trip.next ? 'side' : 'go';
     ref('end', 'stars').hidden = !n; // a defeat shows no empty stars
     ref('end', 'stars').innerHTML = starRow(n);
     ref('end', 'stars').setAttribute('aria-label', starText(n));
     ref('end', 'title').textContent = t(`end.${r}`);
     screens.end.setAttribute('aria-label', t(`end.${r}`));
-    ref('end', 'text').textContent = trip.finished ? t('end.finished') : trip.cup ? t('end.cup', { cup: t('cup.name', { metal: t(`metal.${METALS[trip.cup - 1]}`) }) }) : trip.next ? t('end.opened', { land: t(`country.${trip.next}`) }) : t(`end.${r}Sub`);
+    const pens = state.shootout?.score; // a draw, and the shoot-out that has decided it
+    ref('end', 'pens').hidden = !pens; ref('end', 'pens').textContent = pens ? t('career.pens', { a: pens[0], b: pens[1] }) : '';
+    ref('end', 'text').textContent = trip.career ? euroText(trip.euro) || t(`career.end.${r}`) : trip.finished ? t('end.finished') : trip.cup ? t('end.cup', { cup: t('cup.name', { metal: t(`metal.${METALS[trip.cup - 1]}`) }) }) : trip.next ? t('end.opened', { land: t(`country.${trip.next}`) }) : t(`end.${r}Sub`);
     const won = trip.rewards ? [...trip.rewards.symbols, ...trip.rewards.patterns] : [];
     ref('end', 'prize').innerHTML = won.length ? `<span></span>${won.map(rewardIcon).join('')}` : '';
     if (won.length) ref('end', 'prize').firstChild.textContent = t('end.prize');
@@ -246,7 +268,9 @@ ${tossHtml(crest)}
     ref('end', 'stats').hidden = won.length > 0; // the prize matters more
     ref('end', 'stats').innerHTML = [['save', 'saves'], ['ball', 'steals']]
       .filter(([, k]) => mine[k] > 0) // a zero would only discourage
-      .map(([icon, k]) => `<div>${ICONS[icon]}<b>${Number(mine[k])}</b>${t(`stat.${k}`)}</div>`).join('');
+      .map(([icon, k]) => `<div>${ICONS[icon]}<b>${Number(mine[k])}</b>${t(`stat.${k}`)}</div>`).join('')
+      // in the career: who has won has more fans. A defeat does not show that a few stay away
+      + (trip.fans?.now > trip.fans?.before ? `<div class="fans">${ICONS.fans}<b>${t('career.percent', { n: Math.round(trip.fans.now * 100) })}</b>${t(trip.fans.now === 1 ? 'career.fansFull' : 'career.fansUp')}</div>` : '');
   }
 
   function updateOut(state, team) {
@@ -267,6 +291,8 @@ ${tossHtml(crest)}
   const actions = {
     world: () => onWorld?.(),
     link: () => onLink?.(),
+    career: () => onCareer?.(),
+    table: () => options.onCareerTable?.(),
     ...Object.fromEntries(['host', 'join', 'answer', 'copy', 'lobby', 'kick', 'hallBefore', 'hallAfter'].map((k) => [k, () => on[k]?.()])),
     rank: () => onRank?.(),
     final: () => onFinal?.(),
@@ -316,9 +342,9 @@ ${tossHtml(crest)}
 
   const api = {
     get ready() { return performance.now() - shownAt >= guard; }, // taps count again after a new screen
-    showMenu() { lastState = null; show('menu'); },
+    showMenu() { lastState = null; school.aim('world'); show('menu'); },
     showTeam() { editor.open(); show('team'); },
-    showWelcome() { show('welcome'); },
+    showWelcome(to) { school.aim(to); show('welcome'); }, // to: 'world' | 'career', where the child wanted to go
     showSchool() { lastState = null; show('school'); },
     // Before showMatch(): the match is a lesson, or null = a normal match.
     startLesson(id) {
@@ -332,8 +358,14 @@ ${tossHtml(crest)}
     setTasks(list) { school.tasks(list); },
     setSchool(next) { school.set(next); },
     showMatch() { show('match'); if (upright.matches) onUpright(); },
-    showIntro(id) {
-      ref('intro', 'hall').textContent = t(`hall.${id}`); ref('intro', 'land').textContent = t(`country.${id}`);
+    // place: a country of the world trip, or { club: id of the home team, mine: it is the child's } in the league career,
+    // hall: the name of the stadium. In the Eurotops also round: 1..6 and neutral: the final, where nobody is at home
+    showIntro(place) {
+      const { club, mine, round, neutral, hall } = place;
+      const what = round ? `${t('career.cup')}: ${t(`career.round.${round}`)}` : t(mine ? 'career.home' : 'career.away');
+      const city = club && club !== OWN && !hall.includes(cityOf(club)) ? cityOf(club) : ''; // "Arena Kiel" says it already, and the own team has none
+      ref('intro', 'hall').textContent = club ? hall : t(`hall.${place}`);
+      ref('intro', 'land').textContent = !club ? t(`country.${place}`) : neutral ? [t('career.cup'), t('career.finalIn', { city: cityOf(club) })].join(': ') : [city, what].filter(Boolean).join(' · ');
       shown.card = undefined; lastState = null; show('intro');
     },
     // every frame of the flight, with view.intro()
@@ -345,9 +377,13 @@ ${tossHtml(crest)}
     },
     showToss(toss) { lastState = null; show('toss'); coin.update(toss, teams); },
     updateToss(toss) { coin.update(toss, teams); }, // every frame of the coin toss
-    // duel: two phones. Nobody restarts a match that the other child is winning
-    showPause(duel = false) { screens.pause.querySelector('[data-act=restart]').hidden = duel; show('pause'); },
+    // duel: two phones. Nobody restarts a match that the other child is winning. career: the way out leads to the table, not to the menu
+    showPause({ duel = false, career: league = false } = {}) {
+      for (const [act, off] of [['restart', duel], ['quit', league], ['table', !league]]) screens.pause.querySelector(`[data-act=${act}]`).hidden = off;
+      show('pause');
+    },
     link, // the screens that connect two phones, see link.js
+    career, // the screens of the league career, see career/index.js
     // The button for the last goal. now: also on the court, right after the goal. The pause card has it as long as there is a goal.
     offerReplay(any, now) {
       changed('watch', now, () => { screens.match.querySelector('[data-act=replay]').hidden = !now; });
@@ -378,7 +414,8 @@ ${tossHtml(crest)}
       changed('half', state.half, (n) => { hud.half.textContent = t('hud.halfShort', { n }); });
       changed('label', scoreText(state.score) + state.half, () => hud.bar.setAttribute('aria-label',
         `${t('hud.score', { home: teams[0].name, a: state.score[0], away: teams[1].name, b: state.score[1] })}. ${t('hud.half', { n: state.half })}`));
-      school.update(state);
+      changed('shootout', !!state.shootout, (v) => screens.match.classList.toggle('shootout', v));
+      school.update(state); shootout.update(state);
       updateOut(state, 0); updateOut(state, 1);
       if (screen !== 'match') return;
       const turn = turnOf(state);
@@ -397,7 +434,8 @@ ${tossHtml(crest)}
       if (ev.type === 'drill' && !ev.good && school.running?.hints) hints.coach(school.running.hints); // show it again
       if (screen !== 'match') return;
       const m = messageFor(ev, teams);
-      if (m) showMessage(m);
+      if (ev.type === 'sudden') later = setTimeout(() => { if (screen === 'match') showMessage(m); }, 800); // first the joy about the goal
+      else if (m) showMessage(m);
     },
     hint(kind, ok = true) { hints.done(kind, ok); },
     setProgress(next) { progress = next; applySettings(); world.set(next); rank.set(next); editor.setProgress(next); },

@@ -1,6 +1,9 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from '@playwright/test';
 
 const PORT = process.env.E2E_PORT || '8099'; // another port allows two runs at the same time
+// Every computer has other fonts, and a layout that fits with one does not fit with the next. So the tests always use the same wide one, see docs/architecture.md, "Font of the browser tests".
+const fonts = process.env.E2E_FONT === 'system' ? {} : { FONTCONFIG_FILE: fileURLToPath(new URL('./tests/e2e/fonts.conf', import.meta.url)) };
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -21,6 +24,6 @@ export default defineConfig({
     locale: 'de-DE',
     serviceWorkers: 'block',
     permissions: ['camera'], // the duel reads QR codes
-    launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
+    launchOptions: { env: { ...process.env, ...fonts }, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
   },
 });

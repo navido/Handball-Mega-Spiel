@@ -32,21 +32,21 @@ export const SYMBOLS = {
 };
 const SCALE = 0.56, SHIFT = 12 - 12 * SCALE - 0.3;
 
-// crest: { shape, symbol, color }
-export function crestSvg({ shape, symbol, color }, cls = '') {
+// crest: { shape, symbol, color, path? }. path = a symbol of its own in the 24 x 24 box, used instead of SYMBOLS[symbol] (clubs of the league career)
+export function crestSvg({ shape, symbol, color, path }, cls = '') {
   const ink = inkOn(color);
   return `<svg class="crest ${cls}" viewBox="-1 -1 26 26" aria-hidden="true" focusable="false"><path d="${SHAPES[shape]}" fill="${color}" stroke="#fff" stroke-width="1.800" stroke-linejoin="round"/>`
-    + `<path transform="translate(${12 - 12 * SCALE} ${SHIFT}) scale(${SCALE})" d="${SYMBOLS[symbol]}" fill="${ink}" fill-rule="evenodd"/></svg>`;
+    + `<path transform="translate(${12 - 12 * SCALE} ${SHIFT}) scale(${SCALE})" d="${path || SYMBOLS[symbol]}" fill="${ink}" fill-rule="evenodd"/></svg>`;
 }
 
 // Draws the crest on a 2D canvas, centred at x, y.
-export function drawCrest(g, { shape, symbol, color }, x, y, size) {
+export function drawCrest(g, { shape, symbol, color, path }, x, y, size) {
   g.save();
   g.translate(x - size / 2, y - size / 2); g.scale(size / 24, size / 24);
   const outline = new Path2D(SHAPES[shape]);
   g.lineJoin = 'round'; g.lineWidth = 2; g.strokeStyle = '#ffffff'; g.stroke(outline);
   g.fillStyle = color; g.fill(outline);
   g.translate(12 - 12 * SCALE, SHIFT); g.scale(SCALE, SCALE);
-  g.fillStyle = inkOn(color); g.fill(new Path2D(SYMBOLS[symbol]), 'evenodd');
+  g.fillStyle = inkOn(color); g.fill(new Path2D(path || SYMBOLS[symbol]), 'evenodd');
   g.restore();
 }

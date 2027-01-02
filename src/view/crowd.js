@@ -5,7 +5,7 @@ import { inkOn } from '../shared/color.js';
 import { drawCrest } from '../shared/crest.js';
 import { Builder, canvasTexture, linear } from './geo.js';
 import { house, stage } from './light.js';
-import { HANDS, WAVE_WIDTH, dressSeats, part, standFan, streetFan, wavePlace } from './fans.js';
+import { HANDS, WAVE_WIDTH, depthOf, dressSeats, part, standFan, streetFan, wavePlace } from './fans.js';
 
 const W = COURT.halfWidth;
 const SKINS = ['#f3c9a5', '#8d5a3b', '#e0a679', '#c68a5e', '#f7d7bd', '#5d3a26'];
@@ -35,8 +35,15 @@ function rings(g, list, { seg = 6, thin = 1, z = 0, tilt = 0, kind }) {
   }
 }
 
-export function fanGeometry() {
+// far = a simple body for the back rows of a large arena. It moves in the same way.
+export function fanGeometry(far = false) {
   const g = { p: [], n: [], c: [], part: [], i: [] };
+  if (far) {
+    rings(g, [[0, 0.22, 0.6], [0.46, 0.235]], { seg: 4, thin: 0.7, kind: 0 }); rings(g, [[0.46, 0.235], [0.665, 0.07, 0.9]], { seg: 4, thin: 0.7, kind: 3 });
+    for (const s of [1, -1]) { rings(g, [[0, 0.075], [1, 0.066, 0.85]], { seg: 3, kind: s }); rings(g, [[-0.05, 0.06], [1.15, 0.05]], { seg: 3, kind: 2 * s }); }
+    rings(g, [[0.655, 0.1, 0.8], [0.86, 0.2]], { seg: 5, kind: 4 }); rings(g, [[0.84, 0.215, 0.85], [0.99, 0.17], [1.065, 0]], { seg: 5, z: -0.03, tilt: 0.07, kind: (q, c) => (q === 2 ? 8 : q === 0 && c < 0.2 ? 6 : 5) });
+    return finish(g, 1);
+  }
   rings(g, [[0, 0.21, 0.6], [0.46, 0.225]], { thin: 0.7, kind: 0 });
   rings(g, [[0.46, 0.225], [0.665, 0.085, 0.9]], { thin: 0.7, kind: 3 });
   for (const s of [1, -1]) {
@@ -222,8 +229,8 @@ const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3
 const paint = (attribute, i, hex, light = 1) => { C.set(hex).convertSRGBToLinear().multiplyScalar(light); attribute.setXYZ(i, C.r, C.g, C.b); };
 const pickOf = (list, v) => list[Math.floor(v * list.length) % list.length];
 
-// list: the seats of stands.js. The reserve players on the two benches are part of the crowd, too.
-export function buildCrowd(scene, teams, list) {
+// list: the seats of stands.js. near = metres behind the front edge where the simple bodies begin. The reserve players on the two benches are part of the crowd, too.
+export function buildCrowd(scene, teams, list, near = Infinity) {
   const uniforms = {
     uTime: { value: 0 }, uBeat: { value: 0 }, uHouse: house.uHouse, uWave: { value: new THREE.Vector2(-1, 0) },
     uJoy: { value: new THREE.Vector3() }, uSad: { value: new THREE.Vector3() }, uClap: { value: new THREE.Vector3() }, // HOME, others, AWAY
@@ -233,8 +240,12 @@ export function buildCrowd(scene, teams, list) {
   teams.forEach((_, i) => { for (let q = 0; q < 5; q++) { all.push([(i ? 7 : -7) - 2.3 + q * 1.15, 0.28, W + 2.6, Math.PI, 0.5]); side.push(i); hands.push(HANDS.free); } });
   const make = (geometry, material, count) => { const m = new THREE.InstancedMesh(geometry, material, count); m.frustumCulled = false; scene.add(m); return m; };
   const add = (mesh, name, size) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(mesh.count * size), size); mesh.geometry.setAttribute(name, a); return a; };
-  const fans = make(fanGeometry(), living(FAN, 'crowd-fan', uniforms), all.length);
-  const mind = add(fans, 'mind', 4), shirt = add(fans, 'shirt', 3), skin = add(fans, 'skin', 3), scarf = add(fans, 'scarf', 3), hair = add(fans, 'hair', 4);
+  // one mesh for the front rows and one for the back rows. where[i] = [mesh with its attributes, place in it]
+  const groups = [[], []]; all.forEach((a, i) => groups[i < n && depthOf(a) > near ? 1 : 0].push(i));
+  const where = [], bodies = groups.filter((g) => g.length).map((g) => {
+    const mesh = make(fanGeometry(g === groups[1]), living(FAN, 'crowd-fan', uniforms), g.length), to = { mesh, mind: add(mesh, 'mind', 4), shirt: add(mesh, 'shirt', 3), skin: add(mesh, 'skin', 3), scarf: add(mesh, 'scarf', 3), hair: add(mesh, 'hair', 4) };
+    g.forEach((i, k) => { where[i] = [to, k]; }); return to;
+  });
   const holders = all.map((_, i) => i).filter((i) => hands[i] === HANDS.scarf || hands[i] === HANDS.flag);
   const cloths = make(clothGeometry(), living(CLOTH, 'crowd-cloth', uniforms, THREE.DoubleSide), holders.length);
   const mind2 = add(cloths, 'mind', 4), dyeA = add(cloths, 'dyeA', 3), dyeB = add(cloths, 'dyeB', 3);
@@ -242,25 +253,25 @@ export function buildCrowd(scene, teams, list) {
   all.forEach((a, i) => {
     const size = i >= n ? 1 : 0.88 + part(i, 22) * 0.22, wide = size * (i >= n ? 1 : 0.94 + part(i, 23) * 0.16);
     M.compose(P.set(a[0], a[1], a[2]), Q.setFromAxisAngle(Y, a[3]), S.set(wide, size, wide));
-    fans.setMatrixAt(i, M);
-    mind.setXYZW(i, side[i] === HOME ? 1 : side[i] === AWAY ? -1 : 0, part(i, 24), i >= n ? -9 : wavePlace(a[0], a[2]), hands[i]);
+    const [to, at] = where[i], mind = [side[i] === HOME ? 1 : side[i] === AWAY ? -1 : 0, part(i, 24), i >= n ? -9 : wavePlace(a[0], a[2]), hands[i]];
+    to.mesh.setMatrixAt(at, M); to.mind.setXYZW(at, ...mind);
     const k = holders.indexOf(i);
-    if (k >= 0) { cloths.setMatrixAt(k, M); mind2.setXYZW(k, mind.getX(i), mind.getY(i), mind.getZ(i), mind.getW(i)); }
-    paint(skin, i, pickOf(SKINS, part(i, 25)), 0.9);
+    if (k >= 0) { cloths.setMatrixAt(k, M); mind2.setXYZW(k, ...mind); }
+    paint(to.skin, at, pickOf(SKINS, part(i, 25)), 0.9);
   });
   const setPicture = buildBanners(scene, banners, uniforms.uTime);
 
   function setTeams(teams) {
     all.forEach((_, i) => {
-      const t = side[i] === null ? null : teams[side[i]].colors, other = !!t && i < n && part(i, 26) > 0.82; // some wear the second colour
+      const [{ shirt, scarf, hair }, at] = where[i], t = side[i] === null ? null : teams[side[i]].colors, other = !!t && i < n && part(i, 26) > 0.82; // some wear the second colour
       const own = !t ? pickOf(PLAIN, part(i, 27)) : other ? t.accent : t.shirt, second = !t ? own : other ? t.shirt : t.accent, light = i < n ? 0.84 : 1;
-      paint(shirt, i, own, light);
-      paint(scarf, i, i < n && hands[i] !== HANDS.scarf && part(i, 28) < 0.4 ? second : own, light); // a scarf around the neck
+      paint(shirt, at, own, light);
+      paint(scarf, at, i < n && hands[i] !== HANDS.scarf && part(i, 28) < 0.4 ? second : own, light); // a scarf around the neck
       const hat = hats[i] === HAIR.cap || hats[i] === HAIR.beanie;
-      paint(hair, i, !hat ? pickOf(HAIRS, part(i, 29)) : t ? second : pickOf(PLAIN, part(i, 29)), hat ? light : 1); hair.setW(i, hats[i]);
+      paint(hair, at, !hat ? pickOf(HAIRS, part(i, 29)) : t ? second : pickOf(PLAIN, part(i, 29)), hat ? light : 1); hair.setW(at, hats[i]);
     });
     holders.forEach((i, k) => { const c = teams[side[i]].colors; paint(dyeA, k, c.shirt, 0.95); paint(dyeB, k, c.accent, 0.95); });
-    for (const a of [shirt, scarf, hair, dyeA, dyeB]) a.needsUpdate = true;
+    for (const a of [...bodies.flatMap((b) => [b.shirt, b.scarf, b.hair]), dyeA, dyeB]) a.needsUpdate = true;
     setPicture(teams);
   }
   setTeams(teams);
@@ -309,8 +320,9 @@ export function buildCrowd(scene, teams, list) {
 }
 
 // Fans who walk: along the path into the stadium for the flight, and in the stands during the match.
-export function buildWalkers(parent, group, teams, roof, heightAt) {
-  const STREET = 110, STAND = 34, uniforms = { uTime: { value: 0 } };
+// street = number of fans outside. climb: see standFan() in fans.js
+export function buildWalkers(parent, group, teams, roof, heightAt, { street: STREET = 110, climb = null } = {}) {
+  const STAND = 34, uniforms = { uTime: { value: 0 } };
   const b = new Builder();
   b.add(new THREE.CylinderGeometry(0.17, 0.27, 0.68, 7, 1), { at: [0, 0.98, 0] });
   for (const s of [-1, 1]) b.add(new THREE.CylinderGeometry(0.06, 0.07, 0.55, 5, 1), { at: [s * 0.29, 1, 0], color: '#e8e8e8' });
@@ -348,7 +360,7 @@ export function buildWalkers(parent, group, teams, roof, heightAt) {
       const c = crowds[aerial ? 0 : 1];
       crowds.forEach((q, k) => { q.bodies.visible = q.heads.visible = k === (aerial ? 0 : 1); });
       for (let i = 0; i < c.n; i++) {
-        c.where(i, t, aerial ? roof : heightAt, at);
+        c.where(i, t, aerial ? roof : heightAt, at, climb);
         M.compose(P.set(at.x, at.y, at.z), Q.setFromAxisAngle(Y, at.face), S.setScalar(Math.max(0.001, at.size))); c.bodies.setMatrixAt(i, M); c.heads.setMatrixAt(i, M);
       }
       c.bodies.instanceMatrix.needsUpdate = c.heads.instanceMatrix.needsUpdate = true;

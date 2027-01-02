@@ -189,7 +189,7 @@ export function moveDefence(m) {
 
 export function moveKeeper(m, team) {
   const s = m.state, p = s.players[team * 7];
-  if (s.ball.owner === p.id) return;
+  if (s.ball.owner === p.id || s.seven?.shooter === p.id) return;
   const gx = -dirOf(team) * COURT.halfLength;
   const { ball } = s;
   // Fetch a loose ball in the own area.
@@ -197,7 +197,7 @@ export function moveKeeper(m, team) {
     return goTo(m, p, ball.x, ball.z, 6);
   }
   const near = goalDist(ball.x, ball.z, gx) < 14;
-  goTo(m, p, gx - Math.sign(gx) * (near ? 0.8 : 1.8), clamp(ball.z * 0.09, -0.7, 0.7), 3);
+  goTo(m, p, gx - Math.sign(gx) * (near ? 0.8 : 1.8), clamp(ball.z * 0.09, -0.7, 0.7), m.body[p.id].away ? SPEED.sprint : 3);
 }
 
 // One player of each team runs to a loose ball.

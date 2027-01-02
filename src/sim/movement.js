@@ -70,6 +70,7 @@ function keepInBounds(m, p, b) {
   }
   if (p.role === 'GK') {
     // Keepers stay in their own area.
+    if (b.away) return; // except for their own throw in a shoot-out
     const gx = -dirOf(p.team) * COURT.halfLength;
     if (Math.abs(p.x - gx) > 4) p.x = gx - Math.sign(gx) * 4;
     p.z = clamp(p.z, -4, 4);
@@ -89,9 +90,9 @@ function keepInBounds(m, p, b) {
   }
 }
 
-const firm = (p) => p.role === 'GK' || p.bench;
+const firm = (m, p) => (p.role === 'GK' && !m.body[p.id].away) || p.bench;
 
-function separate(ps) {
+function separate(m, ps) {
   for (let i = 0; i < 14; i++) {
     for (let j = i + 1; j < 14; j++) {
       const a = ps[i], b = ps[j];
@@ -102,7 +103,7 @@ function separate(ps) {
       if (d < 1e-4) { dx = 0; dz = 1; d = 1; }
       const push = (BODY - d) / 2 / d;
       // Keepers and substitutes do not give way, others move the full distance.
-      const fa = firm(a), fb = firm(b);
+      const fa = firm(m, a), fb = firm(m, b);
       const wa = fa ? 0 : fb ? 2 : 1, wb = fb ? 0 : fa ? 2 : 1;
       a.x -= dx * push * wa; a.z -= dz * push * wa;
       b.x += dx * push * wb; b.z += dz * push * wb;
@@ -166,7 +167,7 @@ export function movePlayers(m, dt) {
     p.z += b.vz * dt;
   }
   for (let i = 0; i < 3; i++) {
-    separate(players);
+    separate(m, players);
     for (const p of players) if (!p.bench) keepInBounds(m, p, m.body[p.id]);
   }
   for (const p of players) {

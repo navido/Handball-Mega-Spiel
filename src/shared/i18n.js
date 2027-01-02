@@ -1,4 +1,15 @@
 // All texts of the game. Both languages must have the same keys (tests/unit/i18n.test.js).
+// The texts of the league career are in texts/, one file for each part. Their keys start with 'career.'.
+import common from './texts/career-common.js';
+import start from './texts/career-start.js';
+import pick from './texts/career-pick.js';
+import table from './texts/career-table.js';
+import season from './texts/career-season.js';
+import scorers from './texts/career-scorers.js';
+import euro from './texts/career-euro.js';
+import cabinet from './texts/career-cabinet.js';
+import champion from './texts/career-champion.js';
+
 export const TEXTS = {
   de: {
     'title.a': 'Handball', 'title.b': 'Mega Spiel',
@@ -18,6 +29,8 @@ export const TEXTS = {
     'msg.post': 'Pfosten!', 'msg.miss': 'Vorbei!', 'msg.block': 'Geblockt!', 'msg.steal': 'Ball erobert!', 'msg.lost': 'Ball weg!',
     'msg.stop': 'Gestoppt!', 'msg.foul': 'Foul!', 'msg.passive': 'Zeitspiel!', 'msg.passiveUs': 'Wirf bald aufs Tor!', 'msg.suspension': 'Zeitstrafe', 'msg.suspensionSub': '{name} muss kurz raus',
     'msg.seven': 'SIEBENMETER!', 'msg.sevenUs': 'Du darfst werfen!', 'msg.sevenThem': 'Du bist im Tor!',
+    'msg.shootout': 'Siebenmeterwerfen!', 'msg.shootoutUs': 'Du fängst an!', 'msg.shootoutThem': '{team}: erster Wurf!', 'msg.throwUs': 'Du wirfst!', 'msg.throwThem': 'Du bist im Tor!', 'msg.sudden': 'Gleichstand!', 'msg.suddenSub': 'Jetzt zählt jeder Wurf!',
+    'hud.sudden': 'Jeder Wurf zählt!',
     'msg.kickoff': 'Los geht’s!', 'msg.fire': 'DU BRENNST!', 'msg.fireSub': 'Jeder Wurf ist ein Drehwurf!', 'msg.fireThem': '{team}: Feuer!', 'msg.fireThemSub': 'Triff, dann geht das Feuer aus!', 'msg.superGoal': 'SUPER-TOR!',
     'pause.title': 'Pause', 'pause.resume': 'Weiter', 'pause.restart': 'Neu starten', 'common.menu': 'Menü',
     'half.title': 'Halbzeit', 'half.lead': 'Du führst! Weiter so!', 'half.draw': 'Alles offen!', 'half.behind': 'Das holst du noch auf!',
@@ -66,6 +79,7 @@ export const TEXTS = {
     'school.save': 'Halten', 'school.seven': 'Siebenmeter', 'school.match': 'Übungsspiel', 'school.go': 'Los!', 'school.all': 'Alle Übungen',
     'school.good': 'Super!', 'school.again': 'Fast! Nochmal!', 'school.done': 'Geschafft!', 'school.next': 'Weiter: {name}',
     'school.world': 'Zur Weltreise', 'school.pro': 'Du bist ein Handball-Profi!', 'school.proSub': 'Du kannst jetzt alles. Auf zur Weltreise!',
+    'school.career': 'Zur Karriere', 'school.proCareer': 'Du kannst jetzt alles. Auf in die Liga!',
     'school.progress': '{name}: {a} von {b}',
     'lesson.move': 'Lauf zu den Sternen!', 'lesson.pass': 'Passe zu grünen Pfeilen!', 'lesson.shoot': 'Wirf Tore!', 'lesson.defend': 'Hol dir den Ball!',
     'lesson.save': 'Halte die Würfe!', 'lesson.seven': 'Wirf, dann halte!', 'lesson.match': 'Zeig, was du kannst!',
@@ -99,6 +113,8 @@ export const TEXTS = {
     'msg.post': 'Post!', 'msg.miss': 'Just wide!', 'msg.block': 'Blocked!', 'msg.steal': 'You got the ball!', 'msg.lost': 'Ball lost!',
     'msg.stop': 'Stopped!', 'msg.foul': 'Foul!', 'msg.passive': 'Too slow!', 'msg.passiveUs': 'Shoot soon!', 'msg.suspension': 'Time penalty', 'msg.suspensionSub': '{name} has to sit out',
     'msg.seven': 'PENALTY!', 'msg.sevenUs': 'You take the throw!', 'msg.sevenThem': 'You are in goal!',
+    'msg.shootout': 'Penalty shoot-out!', 'msg.shootoutUs': 'You start!', 'msg.shootoutThem': '{team} start!', 'msg.throwUs': 'Your throw!', 'msg.throwThem': 'You are in goal!', 'msg.sudden': 'All level!', 'msg.suddenSub': 'Now every throw counts!',
+    'hud.sudden': 'Every throw counts!',
     'msg.kickoff': 'Here we go!', 'msg.fire': 'YOU’RE ON FIRE!', 'msg.fireSub': 'Every shot is a spin throw!', 'msg.fireThem': '{team}: on fire!', 'msg.fireThemSub': 'Score to put it out!', 'msg.superGoal': 'SUPER GOAL!',
     'pause.title': 'Pause', 'pause.resume': 'Continue', 'pause.restart': 'Restart', 'common.menu': 'Menu',
     'half.title': 'Half-time', 'half.lead': 'You are ahead! Keep going!', 'half.draw': 'It’s all level!', 'half.behind': 'You can still catch up!',
@@ -146,6 +162,7 @@ export const TEXTS = {
     'school.save': 'Save', 'school.seven': 'Penalty', 'school.match': 'Practice match', 'school.go': 'Go!', 'school.all': 'All lessons',
     'school.good': 'Great!', 'school.again': 'Nearly! Try again!', 'school.done': 'Well done!', 'school.next': 'Next: {name}',
     'school.world': 'To the world trip', 'school.pro': 'You are a handball pro!', 'school.proSub': 'You know it all now. Off to the world trip!',
+    'school.career': 'To the career', 'school.proCareer': 'You know it all now. Off to the league!',
     'school.progress': '{name}: {a} of {b}',
     'lesson.move': 'Run to the stars!', 'lesson.pass': 'Pass to green arrows!', 'lesson.shoot': 'Score goals!', 'lesson.defend': 'Get the ball!',
     'lesson.save': 'Save the shots!', 'lesson.seven': 'Shoot, then save!', 'lesson.match': 'Show what you can do!',
@@ -162,6 +179,7 @@ export const TEXTS = {
     'lobby.after': 'Next hall', 'lobby.wait': 'The other phone starts the match.', 'lobby.change': 'Other hall',
   },
 };
+for (const part of [common, start, pick, table, season, scorers, euro, cabinet, champion]) for (const lang of Object.keys(TEXTS)) Object.assign(TEXTS[lang], part[lang]);
 
 // German is the default. Only an English device starts in English.
 export function detectLanguage(tag = globalThis.navigator?.language) {

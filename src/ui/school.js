@@ -14,11 +14,11 @@ export const schoolHtml = (result) => `<div class="hms-screen hms-school" data-s
 </div>
 <div class="hms-screen hms-over" data-screen="welcome" role="dialog" aria-modal="true" data-l="welcome.title" hidden><div class="hms-card">
   <h2 data-t="welcome.title"></h2><div class="hms-road" aria-hidden="true">${LESSONS.map(({ id }) => ICONS[ICON[id]]).join('')}</div><p data-t="welcome.text"></p>
-  <div class="hms-row"><button type="button" class="go" data-act="school">${ICONS.play}<span data-t="welcome.go"></span></button><button type="button" class="side" data-act="world"><span data-t="welcome.skip"></span></button></div>
+  <div class="hms-row"><button type="button" class="go" data-act="school">${ICONS.play}<span data-t="welcome.go"></span></button>${['world', 'career'].map((to) => `<button type="button" class="side" data-act="${to}"><span data-t="welcome.skip"></span></button>`).join('')}</div>
 </div></div>
 <div class="hms-screen hms-over" data-screen="lesson" role="dialog" aria-modal="true" data-l="school.done" hidden><div class="hms-card">
   <div class="hms-stars" role="img" data-r="stars"></div><h2 data-r="title"></h2><div data-r="result">${result}</div><div class="hms-tasks" data-r="tasks"></div><p data-r="text"></p>
-  <div class="hms-row"><button type="button" class="go" data-act="lesson" data-r="next">${ICONS.play}<span></span></button><button type="button" class="go" data-act="world" data-r="world">${ICONS.globe}<span data-t="school.world"></span></button>
+  <div class="hms-row"><button type="button" class="go" data-act="lesson" data-r="next">${ICONS.play}<span></span></button><button type="button" class="go" data-act="world" data-r="world">${ICONS.globe}<span data-t="school.world"></span></button><button type="button" class="go" data-act="career" data-r="career">${ICONS.table}<span data-t="school.career"></span></button>
     <button type="button" class="side" data-act="restart">${ICONS.again}<span data-t="end.again"></span></button><button type="button" class="side round" data-act="school" data-l="school.all">${ICONS.school}</button></div>
 </div></div>`;
 
@@ -29,7 +29,7 @@ const tasksHtml = (tasks) => tasks.map(({ id, done, need }) =>
 export function createSchool(root, hud) {
   const $ = (sel) => root.querySelector(sel);
   const part = (name) => $(`[data-screen=lesson] [data-r=${name}]`);
-  let school = cleanSchool(null), result = null, running = null, shown = '', tasksShown = '';
+  let school = cleanSchool(null), result = null, running = null, aim = 'world', shown = '', tasksShown = '';
 
   function render() {
     const next = nextLesson(school);
@@ -50,10 +50,10 @@ export function createSchool(root, hud) {
     const { id, next, finished, tasks } = result;
     part('stars').innerHTML = stars(result.stars); part('stars').setAttribute('aria-label', t('end.stars', { n: result.stars }));
     part('title').textContent = t(finished ? 'school.pro' : 'school.done');
-    part('text').textContent = finished ? t('school.proSub') : result.stars < 3 && id !== PRACTICE ? t(`tip.${id}`) : '';
+    part('text').textContent = finished ? t(aim === 'career' ? 'school.proCareer' : 'school.proSub') : result.stars < 3 && id !== PRACTICE ? t(`tip.${id}`) : '';
     part('result').hidden = id !== PRACTICE;
     part('tasks').hidden = !tasks; part('tasks').innerHTML = tasks ? tasksHtml(tasks) : '';
-    part('next').hidden = !next; part('world').hidden = !!next;
+    part('next').hidden = !next; for (const to of ['world', 'career']) part(to).hidden = !!next || to !== aim;
     part('next').dataset.v = next || '';
     part('next').lastElementChild.textContent = next ? t('school.next', { name: t(`school.${next}`) }) : '';
     $('[data-screen=lesson]').classList.toggle('cup', finished);
@@ -64,6 +64,8 @@ export function createSchool(root, hud) {
     get running() { return running; },
     get next() { return nextLesson(school) || LESSONS[0].id; },
     set(next) { school = next; render(); },
+    // Where the child wanted to go: 'world' | 'career'. The welcome card and the end of the training lead there.
+    aim(to) { aim = to; for (const b of root.querySelectorAll('[data-screen=welcome] .side')) b.hidden = b.dataset.act !== to; },
     show(next) { result = next; fill(); },
     // A lesson starts, or null = a normal match.
     start(id) {

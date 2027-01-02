@@ -1,4 +1,8 @@
 // Styles as a string; createUI puts them into the page. Navy = panels, yellow = "go on here".
+// The styles of the league career are beside its screens in career/.
+import { careerCss } from './career/index.js';
+import { shootoutCss } from './shootout.js';
+
 export const CSS = `
 .hms{--navy:#101a42;--panel:rgba(16,26,66,.88);--sun:#ffd23f;--sunDeep:#d99a00;--sky:#8fd0ff;
 --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);
@@ -269,6 +273,9 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms-won{position:absolute;left:calc(var(--sl) + 336px);right:calc(var(--sr) + 130px);bottom:calc(10vh + var(--sb));text-align:center}
 .hms-won b{display:block;font-size:3.2em;line-height:1.05;font-weight:900;color:var(--sun);animation:hms-pop .38s cubic-bezier(.2,1.7,.4,1)}
 .hms-won span{display:block;font-size:1.5em;font-weight:800;margin-top:.2em}
+/* small phones: long names of clubs need the whole width, so the winner stands above the two teams, and the teams of the intro are smaller */
+@media (max-width:740px){.hms-won{left:var(--sl);right:var(--sr);bottom:calc(10vh + 66px + var(--sb))}.hms-won b{position:absolute;right:0;bottom:1.2em;width:34%;font-size:2.6em}.hms-won span{white-space:nowrap} /* the word beside the coin, not on it */
+.hms-lower[data-card=teams]{max-width:calc(100% - var(--sl) - var(--sr) - 112px);gap:6px}.hms-lower[data-card=teams] .tm{font-size:14px;gap:6px;padding:8px 9px}.hms-lower[data-card=teams] .cr{width:28px;height:28px}.hms-lower[data-card=teams]>i{font-size:18px}}
 
 /* match HUD, in px so that it never grows above 44 px */
 .hms-hud{position:absolute;inset:0;font-size:16px}
@@ -313,6 +320,7 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms-msg.star b{font-size:4em;color:var(--sun)}
 .hms-msg.star span{margin-top:.1em}
 .hms-msg.big b{font-size:3.6em;color:#fff}
+.hms-msg.call b{font-size:min(3.2em,7.4vw);color:var(--sun)}
 .hms-msg.calm b{font-size:2.2em}
 .hms-msg.small{top:calc(56px + var(--st))}
 .hms-msg.small b{font-size:1.9em}
@@ -356,6 +364,7 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms-stars .on{color:var(--sun);filter:drop-shadow(0 .12em 0 var(--sunDeep));animation:hms-star .3s .15s backwards cubic-bezier(.3,.1,.4,1)}
 .hms-stars .on:nth-child(2){animation-delay:.4s}.hms-stars .on:nth-child(3){animation-delay:.65s}
 .hms-prize:not(:empty){animation:hms-land .3s .7s backwards ease-out}
+.hms-pens{margin-top:-.25em;font-weight:900;color:var(--sun)}
 .hms-stats{display:flex;gap:.7em}
 .hms-stats div{display:flex;align-items:center;gap:.35em;background:rgba(255,255,255,.1);border-radius:999px;padding:.15em .8em}
 .hms-stats b{font-size:1.25em;font-weight:900}
@@ -373,11 +382,12 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms-hallrow small{display:block;font-size:.8em;opacity:.85}.hms-hallrow [data-act=hallBefore] svg{transform:scaleX(-1)}
 .hms-pair{display:flex;align-items:center;gap:.4em;font-weight:800;font-size:1.05em}.hms-pair i{font-style:normal;margin:0 .15em}
 .hms-pair .cr{width:2.6em;height:2.6em}
-/* four buttons: they stay in one line down to the smallest phone */
+/* two rows of buttons: what to play, and the rest. Each stays in one line down to the smallest phone */
+.hms-modes{display:flex;flex-direction:column;align-items:flex-start;gap:.55em}
 .hms-menu .hms-row{gap:min(.8em,1.4vw)}
 @media (max-width:860px){.hms-menu .go{font-size:1.75em}.hms .hms-mine{font-size:1.06em;white-space:nowrap}}
 @media (max-width:720px){.hms-menu .go{font-size:1.5em}.hms .hms-mine{font-size:.98em}.hms-version{bottom:auto;top:calc(76px + var(--st))}}
-
+${careerCss}${shootoutCss}
 /* portrait phones */
 .hms-rotate{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:1.4em;background:var(--navy);pointer-events:auto;text-align:center;font-size:1.5em;font-weight:900;padding:1em;z-index:5}
 .hms-rotate svg{width:5em;height:5em;color:var(--sun);animation:hms-turn 2.4s infinite}
@@ -412,6 +422,8 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 @keyframes hms-trail{0%,12%{clip-path:inset(-20px 100% -20px 0)}65%,85%{clip-path:inset(-20px -30px -20px 0);opacity:1}100%{clip-path:inset(-20px -30px -20px 0);opacity:0}}
 @keyframes hms-turn{0%,25%{transform:none}60%,100%{transform:rotate(-90deg)}}
 /* small phones: beside the task of a lesson only the symbol has room. Screen readers still get the text */
+/* beside the scoreboard of a small phone */
+@media (max-width:600px){.hms-turn{font-size:13px;gap:4px;padding:0 9px 0 6px}}
 @media (max-width:760px){.hms-hud.drill .hms-turn{padding:0 9px}.hms-hud.drill .hms-turn span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .hms-opt .dots i{width:27px;height:27px}.hms-opt>span{width:54px}}
 .hms .hms-opt .pics .pat{flex:none}

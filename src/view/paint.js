@@ -37,8 +37,18 @@ export const housed = (material) => patch(material, 'vNor = normal;', `
   float back = max(abs(vWorld.z) - 15.1, vWorld.x - 25.1);
   vec3 bright = outgoingLight; ${GRAY(0.8)}
   outgoingLight = mix(bright, outgoingLight * uHouse * mix(1.18, .8, smoothstep(0., 8., back)), smoothstep(-.6, 0., back));`, 'housed', HOUSE);
+// A blue without any red, like WATER in kit/parts.js, flows down on everything that shines. Every other colour stays still.
+const FLOW = `
+  #ifdef USE_COLOR
+  if (vColor.r < .0004 && vColor.g > .15 && vColor.b > vColor.g * 1.2) {
+    vec2 w = vec2((vWorld.x + vWorld.z) * 1.3, vWorld.y * .32 + (vWorld.x - vWorld.z) * .1 + uTime * 1.1);
+    outgoingLight = mix(outgoingLight, vec3(.72, .9, 1.), smoothstep(.56, .68, vnoise(w + vnoise(w * 1.7) * .8)) * .55);
+  }
+  #endif
+`;
+export const shining = (material) => patch(material, '', FLOW, 'shining');
 // Things without light from the scene: boards, wall pictures, lamps. gain = brightness, keep = how much colour stays.
-export const dimmed = (material, gain = 1, keep = 1) => patch(material, '', `${GRAY(keep)} outgoingLight *= ${gain.toFixed(2)} * uDim;`, `dimmed ${gain} ${keep}`, HOUSE);
+export const dimmed = (material, gain = 1, keep = 1) => patch(material, '', `${FLOW} ${GRAY(keep)} outgoingLight *= ${gain.toFixed(2)} * uDim;`, `dimmed ${gain} ${keep}`, HOUSE);
 
 // The ground: brush strokes, and moving light on everything that is water blue.
 export const ground = (material) => patch(material, 'vNor = normal;', `

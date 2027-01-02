@@ -1,5 +1,5 @@
-// Small seeded random generator (mulberry32). The whole match uses only this,
-// so the same seed and the same commands always give the same match.
+// Small seeded random generator (mulberry32). The whole match (src/sim) and the league career use only this,
+// so the same seed and the same commands always give the same match, and the same career.
 export function createRng(seed) {
   let a = (Number(seed) || 0) >>> 0;
   const next = () => {

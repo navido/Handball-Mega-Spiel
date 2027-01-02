@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { AREA, COURT, GOAL } from '../shared/constants.js';
 import { Builder, canvasTexture, linear, num } from './geo.js';
-import { FLOOR_LIGHT, flood, lampsOf, stage } from './light.js';
+import { flood, lampsOf, stage } from './light.js';
 import { createWall } from './wall.js';
 import { inkOn } from '../shared/color.js';
 import { drawCrest } from '../shared/crest.js';
@@ -10,10 +10,8 @@ import { t } from '../shared/i18n.js';
 import { BOARDS, SIGNS } from './boards.js';
 import { NET_TIME, netPush } from './impact.js';
 import { createJoke } from './joke.js';
-import { buildRoom } from './room.js';
 import { buildOutside } from './outside.js';
 import { dimmed, glossy, housed } from './paint.js';
-import { STAND_OF, buildSeats } from './stands.js';
 import { MIRROR } from './post.js';
 import { buildCrowd, buildWalkers } from './crowd.js';
 
@@ -42,8 +40,8 @@ function dashed(b, pts, width, on, off, o) {
   if (draw && part.length > 1) b.line(part, width, o);
 }
 
-function buildFloor(scene, look, mirror, id, open) {
-  const floor = new Builder(), wood = look.wood, blue = look.out, line = '#ffffff';
+function buildFloor(scene, plan, mirror) {
+  const look = plan.look, floor = new Builder(), wood = look.wood, blue = look.out, line = '#ffffff';
   const rect = (x0, z0, x1, z1, color) => floor.fan([(x0 + x1) / 2, (z0 + z1) / 2], [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]], { color });
   rect(-L - 3, -W - 3.4, L + 3, W + 3.4, blue);
   rect(-L, -W, L, W, wood);
@@ -77,7 +75,7 @@ function buildFloor(scene, look, mirror, id, open) {
   });
   boards.wrapS = boards.wrapT = THREE.RepeatWrapping;
   // Drawn first and without depth: nothing is ever below the floor, and marks on it cannot flicker.
-  const l = FLOOR_LIGHT[id], own = { uTint: { value: linear(l.tint) }, uEdge: { value: linear(l.edge) }, uLamp: { value: linear(l.lamp) }, uStreak: { value: l.streak }, uLamps: { value: lampsOf(open).map((p) => new THREE.Vector3(...p)) }, uEve: stage.uEve, ...flood };
+  const l = plan.floor, own = { uTint: { value: linear(l.tint) }, uEdge: { value: linear(l.edge) }, uLamp: { value: linear(l.lamp) }, uStreak: { value: l.streak }, uLamps: { value: (plan.lamps || lampsOf(plan.place.open)).map((p) => new THREE.Vector3(...p)) }, uEve: stage.uEve, ...flood };
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, map: boards, depthWrite: false, depthTest: false });
   // polished: the picture from below the floor, a little wavy, stronger at a flat angle
   material.onBeforeCompile = (s) => {
@@ -141,9 +139,8 @@ function makeJokeBoards(picture) {
   return tex;
 }
 
-function buildStands(scene, teams, look, kind) {
-  const b = new Builder();
-  const glow = new Builder(), { seats, heightAt } = buildSeats(kind, b, glow, look, teams.map((t) => t.colors.shirt));
+function buildStands(scene, teams, plan) {
+  const { look } = plan, { seats, heightAt, climb, video, solid: b, glow } = plan.stands(teams.map((t) => t.colors.shirt));
   // benches, one per team on the side of the suspended players; the back has the team colour
   const backs = teams.map((t, i) => {
     const x = i ? 7 : -7;
@@ -184,7 +181,7 @@ function buildStands(scene, teams, look, kind) {
     backs.forEach((m, i) => m.material.color.copy(linear(list[i].colors.shirt)));
   };
   setTeams(teams);
-  return { seats, heightAt, setTeams, update, endJoke, joking: () => !!funny };
+  return { seats, heightAt, climb, video, setTeams, update, endJoke, joking: () => !!funny };
 }
 
 const NZ = 12, NY = 7, NT = 3;
@@ -239,15 +236,15 @@ function buildGoal(scene, side, color, netTexture) {
   };
 }
 
-// look: one of HALLS in halls.js
-export function buildHall(parent, teams, look, id, mirror) {
-  const scene = new THREE.Group(); parent.add(scene);
-  const stands = buildStands(scene, teams, look, STAND_OF[id]), outside = buildOutside(scene, teams, look, id);
-  buildFloor(scene, look, mirror, id, outside.open);
-  const wall = STAND_OF[id] === 'arena' ? createWall(scene, teams) : null;
-  const room = outside.open ? null : buildRoom(scene, look, outside.glass); // walls and roof
-  const crowd = buildCrowd(scene, teams, stands.seats);
-  const walkers = buildWalkers(scene, outside.shell, teams, id === 'usa', stands.heightAt);
+// plan: countryPlan() or clubPlan() in stadium.js
+export function buildHall(parent, teams, plan, mirror) {
+  const scene = new THREE.Group(), inner = new THREE.Group(); parent.add(scene); scene.add(inner); // inner: nobody sees it from outside
+  const stands = buildStands(inner, teams, plan), outside = buildOutside(scene, teams, plan);
+  buildFloor(scene, plan, mirror);
+  const wall = stands.video ? createWall(inner, teams) : null;
+  const room = plan.room ? plan.room(scene, outside.glass) : null; // walls and roof
+  const crowd = buildCrowd(inner, teams, stands.seats, plan.near);
+  const walkers = buildWalkers(scene, outside.shell, teams, !!plan.onRoof, stands.heightAt, { street: plan.street, climb: stands.climb });
   const netTexture = canvasTexture(128, 128, (g, w) => {
     g.clearRect(0, 0, w, w); g.strokeStyle = '#ffffff'; g.lineWidth = 4;
     for (let i = 0; i < 4; i++) { const q = (i + 0.5) * w / 4; g.beginPath(); g.moveTo(q, 0); g.lineTo(q, w); g.moveTo(0, q); g.lineTo(w, q); g.stroke(); }
@@ -263,10 +260,10 @@ export function buildHall(parent, teams, look, id, mirror) {
   // score: of the match, for the video walls. picture: the last finished picture or null
   function update(dt, mood, cameraHeight, aerial = false, score = null, picture = null) {
     wall?.update(dt, score, picture);
-    outside.show(aerial);
-    if (room) { room.all.visible = !aerial; room.roof.visible = cameraHeight < 11; }
+    outside.show(aerial); inner.visible = !(aerial && plan.sealed);
+    if (room) { room.all.visible = !aerial; room.roof.visible = cameraHeight < plan.hide; }
     stands.update(dt); walkers.update(dt, aerial); crowd.update(dt, mood); goals[0].update(dt); goals[1].update(dt);
   }
   outside.show(false);
-  return { crowd, goals, dispose, filmed: !!wall, update, seats: stands.seats, heightAt: stands.heightAt, open: outside.open, mood: outside.mood, flip: outside.flip, joking: stands.joking, setTeams(list) { wall?.setTeams(list); stands.setTeams(list); crowd.setTeams(list); outside.setTeams(list); walkers.setTeams(list); } };
+  return { plan, crowd, goals, dispose, filmed: !!wall, update, seats: stands.seats, heightAt: stands.heightAt, open: outside.open, mood: outside.mood, flip: outside.flip, joking: stands.joking, setTeams(list) { wall?.setTeams(list); stands.setTeams(list); crowd.setTeams(list); outside.setTeams(list); walkers.setTeams(list); } };
 }

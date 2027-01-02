@@ -3,6 +3,8 @@
 // Saved form: { stars: { lessonId: 1..3 }, asked: bool }   asked = the welcome card has been shown
 // The last lesson is a short real match. The others are drills, see DRILLS in sim/drills.js.
 
+import { played } from './league.js';
+
 // hints: which finger hints help in this lesson, see ui/hints.js.
 export const LESSONS = [
   { id: 'move', hints: ['move'] },
@@ -17,6 +19,11 @@ export const PRACTICE = 'match';
 export const PRACTICE_HALF = 40; // seconds
 export const MAX_SCHOOL_STARS = LESSONS.length * 3;
 export const lessonOf = (id) => LESSONS.find((l) => l.id === id) || null;
+
+// A player who has played nothing yet: no lesson, no match of the world trip, no matchday of the league career. Such a player is asked once.
+export const isNewPlayer = (school, progress, careers) => !school.asked
+  && !Object.keys({ ...school.stars, ...progress.stars, ...progress.losses }).length
+  && !careers.slots.some((c) => c && (played(c) > 0 || c.history.length > 0));
 
 export function cleanSchool(raw) {
   const stars = {};
