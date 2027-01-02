@@ -10,10 +10,10 @@ import { B, HAND, makeFigure, makeShirtTexture } from './figure.js';
 import { animate, newMotion } from './anim.js';
 import { buildHall } from './hall.js';
 import { crowdMood, newMood } from './fans.js';
-import { HALLS } from './halls.js';
+import { clubPlan, countryPlan, isCountry } from './stadium.js';
 import { createRig } from './camera.js';
 import { INTRO } from '../shared/intro.js';
-import { FLOOR_LIGHT, HALL_LIGHT, flood, house, lightOf, stage } from './light.js';
+import { flood, house, stage } from './light.js';
 import { createShow } from './show.js';
 import { time } from './paint.js';
 import { figureLight, lightFigures, polishFigure, setPolish, spotlight } from './polish.js';
@@ -86,7 +86,8 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
 
   for (const l of [fill, sun]) l.layers.enable(MIRROR);
   const post = createPost(renderer), mirror = createMirror(renderer), size = new THREE.Vector2();
-  let hall = buildHall(scene, T, HALLS[hallId], hallId, mirror.uniforms), hello = null, lit = ''; // hello: another greeting than the one of the hall
+  if (!isCountry(hallId)) hallId = 'germany';
+  let hall = buildHall(scene, T, countryPlan(hallId), mirror.uniforms), lit = '';
   const makeKits = () => Array.from({ length: PEOPLE }, (_, i) => {
     if (i >= FIRST) return refereeKit(T);
     const t = T[i < 7 ? 0 : 1];
@@ -278,10 +279,10 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
   // In the match, menu and editor: the pale light of the hall (HALL_LIGHT), and it follows the play. The players have their own light, see polish.js.
   const glow = { sun: new THREE.Color(), sky: new THREE.Color(), earth: new THREE.Color(), power: 1, fill: 1, house: 1 }, bulbs = { power: 1, fill: 1 }; // bulbs: before the light show dims them
   function setLight(aerial, dt) {
-    const key = `${hallId} ${aerial}`, m = hall.mood, q = HALL_LIGHT[hallId], s = hall.flip ? -1 : 1, c = sun.shadow.camera;
+    const plan = hall.plan, key = `${plan.key} ${aerial}`, m = hall.mood, q = plan.hall, s = hall.flip ? -1 : 1, c = sun.shadow.camera;
     let k = 1 - Math.exp(-dt * 2.6);
     if (key !== lit) {
-      if (!(hall.open && !aerial && lit === `${hallId} true`)) k = 1; // soft only when the camera dives into an open stadium
+      if (!(hall.open && !aerial && lit === `${plan.key} true`)) k = 1; // soft only when the camera dives into an open stadium
       lit = key;
       glow.sun.set(aerial ? m.light : q.sun); glow.power = aerial ? m.power : q.power; glow.house = aerial ? 1 : q.house;
       glow.sky.set(aerial ? m.sky : q.sky); glow.earth.set(aerial ? m.earth : q.ground); glow.fill = aerial ? m.fill : q.fill;
@@ -290,14 +291,14 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
       sun.shadow.mapSize.setScalar(aerial ? 2048 : 1024); sun.shadow.map?.dispose(); sun.shadow.map = null;
       if (aerial) { sun.position.set(m.sun[0], m.sun[1], m.sun[2] * s).normalize().multiplyScalar(200); sun.target.position.set(0, 0, 0); }
       renderer.shadowMap.autoUpdate = !aerial; renderer.shadowMap.needsUpdate = true;
-      post.mood(m, aerial, hall.open); lightFigures(lightOf(HALLS[hallId]));
+      post.mood(m, aerial, hall.open); lightFigures(plan.players);
     }
     sun.color.lerp(glow.sun, k); fill.color.lerp(glow.sky, k); fill.groundColor.lerp(glow.earth, k);
     bulbs.power += (glow.power - bulbs.power) * k; bulbs.fill += (glow.fill - bulbs.fill) * k; house.uHouse.value += (glow.house - house.uHouse.value) * k;
     ball.shine(show.dark);
     stage.uEve.value = spotlight.uStage.value = show.dark;
     sun.intensity = bulbs.power * show.dim; fill.intensity = bulbs.fill * show.dim; stage.uDim.value = show.dim;
-    flood.uFlood.value += ((aerial ? FLOOR_LIGHT[hallId].flood : 0) - flood.uFlood.value) * k; mirror.uniforms.uGloss.value = quality === 'high' && !aerial ? 1 : 0; // no reflection of an old picture
+    flood.uFlood.value += ((aerial ? plan.floor.flood : 0) - flood.uFlood.value) * k; mirror.uniforms.uGloss.value = quality === 'high' && !aerial ? 1 : 0; // no reflection of an old picture
     figureLight.uOwn.value += ((aerial ? 0 : 1) - figureLight.uOwn.value) * k; post.blend(k);
   }
 
@@ -309,6 +310,20 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     if (quality !== 'low' && post.able) post.render(podium.scene, podium.cam, size.x, size.y); else renderer.render(podium.scene, podium.cam);
   }
   function closePodium() { if (podium) { podium.dispose(); podium = null; lit = ''; } }
+
+  // The old stadium goes completely before the new one is built, so that there is never memory for two.
+  function changeHall(plan) {
+    if (plan.key === hall.plan.key) return;
+    hall.dispose();
+    const before = scene.children.length;
+    try { hall = buildHall(scene, T, plan, mirror.uniforms); } catch (error) { // a mistake in one stadium must not end the career: the match goes on in the stadium that always works
+      if (!plan.club || plan.id === 'own') throw error;
+      console.warn(`stadium ${plan.id}: ${error.message}`);
+      for (const o of scene.children.slice(before)) { scene.remove(o); o.traverse((m) => { m.geometry?.dispose(); m.material?.map?.dispose(); m.material?.dispose(); }); }
+      hall = buildHall(scene, T, { ...clubPlan('own', plan), key: plan.key, id: plan.id }, mirror.uniforms);
+    }
+    hallId = plan.id; rig.setPlace(hall); show.setHall(hall); post.film(hall.filmed);
+  }
 
   function applyQuality() {
     const high = quality !== 'low';
@@ -455,12 +470,16 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     intro() { return { t: rig.introT, open: hall.open, done: rig.introT >= (rig.calm ? INTRO.calm : INTRO.seconds) }; },
     showPlayer(index) { shownPlayer = Number.isInteger(index) && index >= 0 && index < 7 ? index : null; rig.closeUp(shownPlayer !== null); },
     get hallId() { return hallId; },
-    get hello() { return hello || HALLS[hallId].hello; }, // the greeting on the boards
+    get hello() { return hall.plan.look.hello; }, // the greeting on the boards
     // own: another greeting for a match whose home team is not from this country, null = the one of the hall
-    setHall(id, own = null) { if ((id !== hallId || own !== hello) && HALLS[id]) { hallId = id; hello = own; hall.dispose(); hall = buildHall(scene, T, own ? { ...HALLS[id], hello: own } : HALLS[id], id, mirror.uniforms); rig.setPlace(hall); show.setHall(hall); post.film(hall.filmed); } },
+    setHall(id, own = null) { if (!isCountry(id)) return; const plan = countryPlan(id); changeHall(own ? { ...plan, key: `${plan.key} ${own}`, look: { ...plan.look, hello: own } } : plan); },
+    // The stadium of a club, or 'own' = of the child's team. size: 1 = small (league 3) .. 3 = big (league 1). fill: 0..1, how full the stands are
+    setStadium(id, { size = 1, fill = 0.7 } = {}) { const c = T[HOME].colors; changeHall(clubPlan(id, { size, fill }, [c.shirt, c.accent])); },
+    // The stadium that stands now, or null in a country of the world trip. name, landmark: in the language of the game
+    get stadium() { const { club, id, size, fill, name, landmark } = hall.plan; return club ? { id, size, fill, name, landmark } : null; },
     setTeams(list) { T = readTeams(list); dress(); hall.setTeams(T); show.setTeams(T); },
     setQuality(q) { const n = q === 'low' || q === 'medium' ? q : 'high'; if (n !== quality) { quality = n; applyQuality(); } },
-    stats() { return { polished: figures.filter((f) => f.mesh.material.defines.POLISH !== undefined).length, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, shapes: renderer.info.memory.geometries, pictures: renderer.info.memory.textures, joke: hall.joking() }; },
+    stats() { return { polished: figures.filter((f) => f.mesh.material.defines.POLISH !== undefined).length, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, shapes: renderer.info.memory.geometries, pictures: renderer.info.memory.textures, shaders: renderer.info.programs.length, joke: hall.joking() }; },
   };
   applyQuality();
   view.resize(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight);
