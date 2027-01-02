@@ -95,7 +95,7 @@ test('before the first match nobody has a place, and after it nobody comes from 
 
 test('long names get smaller letters', () => {
   assert.deepEqual(['MAMMUTMONSTER!', 'Hauptstadt Hunde', 'Blitzfüchse'].map(isWide), [true, false, false]);
-  assert.deepEqual(['Heinzelmännchen', 'Hauptstadt Hunde', 'Tee Titanen'].map(isLong), [true, false, false]);
+  assert.deepEqual(['Heinzelmännchen', 'HC Orangenburg', 'Hauptstadt Hunde', 'Tee Titanen', 'Blitzfüchse'].map(isLong), [true, true, false, false, false]);
   assert.deepEqual(['Hauptstadt Hunde', 'Tee Titanen'].map(isFull), [true, false]);
 });
 

@@ -90,7 +90,7 @@ export const pickCss = `
 .hms-cpick .dots i{border-radius:50%;background:var(--sky)}
 .hms-cpick .dots .back{background:#ff9f5a}
 .hms-cpick .time{display:flex;align-items:center;gap:4px;font-size:clamp(13px,1.700vw,16px);font-weight:800;white-space:nowrap}
-.hms-cpick .time svg{width:1.150em;height:1.150em}
+.hms-cpick .time{max-width:100%}.hms-cpick .time span{min-width:0}.hms-cpick .time svg{flex:none;width:1.150em;height:1.150em}
 .hms-cpick .lengths em{position:absolute;left:50%;top:-10px;transform:translateX(-50%);padding:2px 11px;border-radius:99px;background:#1f9d55;box-shadow:0 0 0 2px #fff;color:#fff;font-style:normal;font-size:14px;font-weight:900;line-height:1.2;white-space:nowrap}
 .hms-cpick .lengths [aria-checked=true]{background:linear-gradient(#ffe57a,var(--sun));color:var(--navy)}
 .hms-cpick .lengths [aria-checked=true] .there{background:#1478d4}
