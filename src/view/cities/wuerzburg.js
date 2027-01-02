@@ -1,8 +1,8 @@
 // Wuerzburg: the Streudosen-Arena. The building IS a set of giant spice shakers on a checked tablecloth: one wide low jar is the hall,
-// slim jars with curry, paprika, herbs, pepper and salt stand around it. All have lids of steel with holes, and paprika dust rises from one.
+// slim jars with curry, paprika, herbs, pepper and salt stand around it. All have lids of steel with holes.
 // Inside one sits in the wide jar: waves of spice behind the glass, two shining shakers in the corners, and light that falls through the holes of the lid.
 // Two more shakers for every size, and a pepper mill. The landmark is the Marienberg Fortress above its vines, with the Old Main Bridge.
-import { arcade, arcOf, beam, block, brush, copies, disc, dome, extrude, field, gableRoof, gabled, hill, loft, onWall, path, post, put, road, spread, statue, tower, tree, tube, windows } from '../kit/parts.js';
+import { arcade, arcOf, block, brush, copies, disc, dome, extrude, field, gableRoof, gabled, hill, loft, onWall, path, put, road, spread, statue, tower, tree, tube, windows } from '../kit/parts.js';
 
 const PI = Math.PI, GREEN = '#2f9e4f', WHITE = '#ffffff', CREAM = '#fff3d6', RED = '#d8341f', CURRY = '#f5b81c', HERB = '#4f9a2e', BROWN = '#8a4b26', PEPPER = '#5d5149', SALT = '#f3ecec', ORANGE = '#f07f1e';
 const STEEL = '#b4c0cd', IRON = '#7e8c9c', HOLE = '#2f3947', WOOD = '#9c6030', PANE = '#33507c', STONE = '#d8c6a2', MAIN = '#3c9ad6';
@@ -38,13 +38,13 @@ export default {
   mood: 'day', light: 'sunny', floor: 'warm',
   hall: ({ pick }) => ({ x: pick(31, 35, 43), z: pick(21, 25, 33), h: pick(13.5, 15, 19) }),
 
-  // The valley of the Main: meadows, vines in rows, villages with red roofs. The stadium stands on a tablecloth, and the way to it is a wooden spoon
+  // The valley of the Main: meadows, vines in rows, villages with red roofs. The stadium stands on a tablecloth, and the way to it is a long runner of the same cloth
   ground({ ground, land, rnd, free }) {
     disc(ground, 0, 0, 720, 720, '#7dbb58'); for (let i = 0; i < 20; i++) disc(ground, rnd(-400, 460), rnd(-420, 330), rnd(24, 80), rnd(8, 20), i % 2 ? '#90c968' : '#6bab4e');
     for (const [q, c] of [[25, '#cfe3b0'], [21, MAIN]]) road(ground, [[-420, -140], [-200, -100], [-38, -77], [60, -79], [150, -60], [260, -10], [420, 120]], q, c);
     field(ground, -67, -59, 77, 69, GREEN); field(ground, -66, -58, 76, 68, WHITE);
     for (let i = 0; i < 17; i++) for (let j = 0; j < 15; j++) if ((i + j) % 2) field(ground, i * 8 - 63, j * 8 - 55, i * 8 - 55, j * 8 - 47, i % 2 ? '#6cc07f' : '#55b06c');
-    for (const [m, c] of [[1, '#8f5a2c'], [0, '#dba766']]) { road(ground, [[-170, 0], [-60, 0]], 10 + m * 2, c); disc(ground, -58, 0, 24 + m, 15 + m, c); } disc(ground, -58, 0, 20, 11.5, '#cf9552');
+    for (const [w, c] of [[13, GREEN], [11, WHITE], [8.4, '#6cc07f'], [7.2, CREAM]]) road(ground, [[-170, 0], [-40, 0]], w, c);
     put(land, { at: [14, 2.3, 57], turn: 0.8, scale: 1.9 }, chilli); for (const [x, z] of [[-22, 56], [-29, 60], [-25, 64], [48, 58], [54, 54]]) land.ball(2, { color: PEPPER, at: [x, 1.7, z] }, 7, 5);
     for (const x of [240, -60, -230]) hill(land, x, -290, { rx: 150, h: 36, color: '#5f9f50', cap: '#79b455' });
     const at = []; for (let i = 0; i < 9; i++) at.push({ at: [44 + i * 13, 0, -108 - (i % 3) * 13 + i * 2], turn: rnd(-0.3, 0.3) }, { at: [140 + (i % 3) * 16, 0, -24 + i * 8], turn: rnd(-0.6, 0) });
@@ -59,13 +59,12 @@ export default {
     put(shell, { at: [cx, h * 0.62, rz * 1.04], scale: [h * 0.09, h * 0.07, 0.6] }, chilli);
     // the slim shakers around it
     const r = pick(6, 7, 8), z = pick(23.4, 28.3, 33.2), x1 = pick(28, 36, 41), x0 = -28;
-    [[x0, -z, HERB, 0.9], [x1, z, RED, 1], [x0, z, CURRY, 0.88], [x1, -z, PEPPER, 0.9], [-4, -z - 0.5, SALT, 1], [19, -z - 0.5, ORANGE, 0.8]].slice(0, size * 2).forEach(([x, zz, c, k]) => {
-      const t = pick(24, 32, 40) * k, lid = r * 0.95;
+    [[x0, z, CURRY, pick(0.95, 0.88, 0.88)], [x1, z, RED, 1], [x0, -z, HERB, 0.9], [x1, -z, PEPPER, 0.9], [-4, -z - 0.5, SALT, 1], [19, -z - 0.5, ORANGE, 0.8]].slice(0, size * 2).forEach(([x, zz, c, k]) => {
+      const t = pick(29.5, 33, 40) * k, lid = r * 0.95;
       put([shell, glass], { at: [x, 0, zz], turn: -0.5 }, ([b, g]) => {
         shaker(b, b, g, { rx: r, h: t - lid, up: lid, colors: [c] }); label(b, r, r, t * 0.16, t * 0.48, 0.75, 8);
         put(b, { at: [0, t * 0.32, r * 1.04], scale: [r * 0.1, r * 0.1, r * 0.05] }, c === RED ? chilli : (q) => { for (const [u, v] of [[-2, -1.3], [2, -1.3], [0, 2]]) q.ball(1.9, { color: c === SALT ? '#8fb4d8' : c, at: [u, v, 0], scale: c === HERB ? [0.8, 1.5, 0.6] : [1, 1, 1] }, 9, 6); });
       });
-      if (c === RED) for (let i = 0; i < 6; i++) shell.ball(pick(1, 1.3, 1.5) * (1 + i * 0.25), { color: i % 2 ? '#e8563a' : '#f07a55', at: [x + i * i * 0.3, t + 0.6 + i * pick(0.5, 0.4, 0.8), zz - i * 1.2] }, 8, 6);
     });
     // the pepper mill of turned wood
     if (size > 1) put(shell, { at: [pick(0, 41, 48), 0, 0], scale: pick(1, 0.78, 1) }, (b) => {
@@ -123,7 +122,7 @@ export default {
     // two shakers that shine, paprika and herbs
     r.niche([walls, glow], ([b, g], q) => { const s = pick(2, 2.9, 3.8); shaker(b, g, null, { rx: s, h: s * 3, up: s, colors: [q < 0 ? RED : '#3fae3c'], full: 0.97, seg: 18 }); label(b, s, s, s * 0.7, s * 2, 0.7, 6); put(b, { at: [0, s * 1.35, s * 1.05], scale: s * 0.11 }, chilli); });
     // the lid from below, and light in its holes
-    r.ceiling('#bcd8f2', H + 3);
+    r.ceiling('#8ec6ff', H + 3); r.band(H + 2.5, 1, WHITE); r.ring({ x: 2, rx: 32, rz: Z * 0.96, y: H + 2.8, w: 0.9, color: WHITE });
     for (const [q, n] of [[0, 1], [0.38, 7], [0.78, 13]]) for (let i = 0; i < n; i++) { const a = i / n * PI * 2, x = 2 + Math.cos(a) * q * 30, z = Math.sin(a) * q * Z; for (const [b, c, k, y] of [[beams, IRON, 2.9, 2.9], [lamps, '#fff3c4', 2.2, 2.8]]) loft(b, [[0, k, k, c], [0, 0, 0]], { seg: 14, at: [x, H + y, z] }); }
   },
 
@@ -136,7 +135,7 @@ export default {
     for (const [x, y, q] of [[396, 62, 20], [684, 62, 20], [590, 48, 14], [500, 30, 15]]) { box('#fbeed2', x - q, y, q * 2, 128 - y); poly('#55606f', [[x - q - 4, y], [x - q + 3, y - 15], [x - 4, y - 20], [x, y - 32], [x + 4, y - 20], [x + q - 3, y - 15], [x + q + 4, y]]); box(PANE, x - 4, y + 12, 8, 14); }
     box(MAIN, 0, 214, w, 42); box(STONE, 300, 192, 480, 46); for (let i = 0; i < 7; i++) { disk(MAIN, 336 + i * 68, 238, 24, 30); box('#a08a66', 368 + i * 68, 174, 7, 18); disk('#a08a66', 371 + i * 68, 171, 4); }
     disk('#ff8a1f', 62, 92, 54, 19); disk('#ffd23f', 76, 92, 34, 11);
-    poly(GREEN, [[208, 196], [250, 224], [272, 200]], 16); poly('#8fd66a', [[196, 150], [286, 84], [262, 176]]); disk(GREEN, 190, 186, 40, 52); disk('#d8f0a0', 178, 192, 24, 38); disk(GREEN, 168, 92, 36, 34); disk(GREEN, 134, 102, 30, 17); disk(WHITE, 154, 78, 10); disk(HOLE, 151, 79, 5);
+    poly(GREEN, [[208, 196], [250, 224], [272, 200]], 16); poly('#8fd66a', [[196, 150], [286, 84], [262, 176]]); poly(GREEN, [[172, 96], [188, 160]], 36); disk(GREEN, 190, 186, 40, 52); disk('#d8f0a0', 178, 192, 24, 38); disk(GREEN, 168, 92, 36, 34); disk(GREEN, 134, 102, 30, 17); disk(WHITE, 154, 78, 10); disk(HOLE, 151, 79, 5);
     for (const x of [172, 194]) { poly(CREAM, [[x - 7, 66], [x + 9, 40], [x + 9, 72]]); disk(GREEN, x - 2, 236, 16, 10); } poly(GREEN, [[186, 158], [146, 156]], 14); poly(RED, [[146, 150], [120, 160], [98, 150]], 15); poly(GREEN, [[146, 150], [154, 138]], 6);
   },
 };

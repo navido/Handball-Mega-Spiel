@@ -109,9 +109,9 @@ export default {
     },
   },
 
-  // Seats in stripes of orange and white, steps like the pale skin, and a long curl of peel above them. The corners belong to two oranges
+  // Seats in blocks of orange and white (no stripes in this town, see above), steps like the pale skin, and a long curl of peel above them. The corners belong to two oranges
   stands({ tier, pick, size, at, solid }) {
-    const sides = ['left', 'right'], o = { run: 1, color: ['#ffe3ae', '#ffd590'], edge: DEEP, corner: false, paint: (u) => (Math.floor((u + 40) / 2) % 2 ? PEEL : WHITE) };
+    const sides = ['left', 'right'], o = { run: 1, color: ['#ffe3ae', '#ffd590'], edge: DEEP, corner: false, paint: (u, row) => ((Math.floor((u + 40) / 5) + (row >> 1)) % 2 ? PEEL : WHITE) };
     const low = tier({ ...o, rows: pick(4, 6, 6), rise: 0.58, sides: size > 1 ? 'all' : sides });
     for (const s of sides) tube(solid, Array.from({ length: 56 }, (_, i) => at(s, -16 + i * 41 / 55, low.y + 1.75 + Math.sin(i * 1.05) * 0.5, low.d + 0.5)), 0.24, PEEL, { seg: 5 });
     if (size > 2) tier({ ...o, at: low.d + 0.7, rows: 5, y: low.y + 2.8, rise: 0.72, sides, float: 1 });

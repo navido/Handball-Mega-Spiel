@@ -51,7 +51,7 @@ export default {
   },
 
   house({ ground, shell, lamp, pick, size, sign }) {
-    const rx = pick(38, 43, 47.5), cx = rx - 40.5, Z = pick(28.3, 33.8, 39.3), top = pick(25, 33, 41), o = { x: cx, rx, rz: Z }, ring = (n, k) => ringOf(n, { x: cx, rx: rx * k, rz: Z * k });
+    const rx = pick(38, 43, 47.5), cx = rx - 40.5, Z = pick(28.3, 33.8, 39.3), top = pick(27.8, 33, 41), o = { x: cx, rx, rz: Z }, ring = (n, k) => ringOf(n, { x: cx, rx: rx * k, rz: Z * k });
     // five long leaves lie on the ground like roads
     for (const [r, q, c, e] of [[42, 33, LEAF, 0.75], [0, 67, '#a9dc78', 9]]) extrude(ground, list(90, (i) => { const a = i * PI / 45, k = r + q * (1 - Math.abs(Math.sin(a * 2.5))) ** e; return [cx + Math.cos(a) * k, Math.sin(a) * k]; }), { axis: 'y', to: 0, color: c });
     road(ground, [[-170, 0], [-34, 0]], 15, '#f0dcae');
@@ -60,8 +60,8 @@ export default {
     for (const w of sidesOf(ring(pick(24, 28, 32), 0.79))) windows(lamp, w, { n: 1, y: 1.4, w: 2.6, h: 3.4, round: true, off: 0.3, color: LIT, frame: [shell, '#9be07a'] });
     bloom(shell, [[10, PI * 1.1, 0.9, 0.8, 0.92, 0, 0.14, 3.6, 10.5, LEAF]], { ...o, seg: 10, rows: 6 });
     // the petals: always the same open ring outside and the same bud, and more rings between them
-    const T = PI * 1.2; bloom(shell, [[5, T, 1.2, 0.8, 0.88, 0.08, 0.15, 5, pick(19, 21, 22), DEEP], [5, T + 0.63, 1.2, 0.68, 0.76, 0.08, 0.12, 9, 29, PINK], [5, T, 1.2, 0.52, 0.64, 0.08, 0.1, 15, 36, '#ff6f9c']].slice(0, size).concat([
-      [4, T + 0.4, 1.3, pick(0.56, 0.44, 0.38), pick(0.42, 0.36, 0.34), 0.14, 0.07, top * 0.4, top * 0.94, '#ff86a8'], [3, T + 0.5, 1.4, 0.3, 0.1, 0.13, 0, top * 0.5, top, '#ffc21f']]), o);
+    const T = PI * 1.2; bloom(shell, [[5, T, 1.2, 0.8, 0.88, 0.08, 0.15, 5, pick(16, 21, 22), DEEP], [5, T + 0.63, 1.2, 0.68, 0.76, 0.08, 0.12, 9, 29, PINK], [5, T, 1.2, 0.52, 0.64, 0.08, 0.1, 15, 36, '#ff6f9c']].slice(0, size).concat([
+      [4, T + 0.4, 1.3, pick(0.56, 0.44, 0.38), pick(0.34, 0.36, 0.34), 0.14, 0.07, top * 0.4, top * 0.94, '#ff86a8'], [3, T + 0.5, 1.4, 0.3, 0.1, 0.13, 0, top * 0.5, top, '#ffc21f']]), o);
     // golden threads
     if (size > 1) ring(pick(0, 14, 20), pick(0, 0.5, 0.42)).forEach(([x, z], i) => { const y = top * 0.9 + i % 2 * 2; tube(lamp, [[cx + (x - cx) * 0.5, top * 0.6, z * 0.5], [x, y, z]], 0.22, YELLOW, { seg: 5 }); lamp.ball(0.9, { color: '#fff0a0', at: [x, y, z] }, 8, 6); });
     // the door: a green vault between two petals, under an arch of thorny twigs with roses and bees
@@ -80,7 +80,7 @@ export default {
   },
 
   landmark: {
-    name: { de: 'Dom mit Rosenstock', en: 'Cathedral and rose bush' }, at: [95, -146], turn: -0.35, scale: 0.98,
+    name: { de: 'Dom mit Rosenstock', en: 'Cathedral and rose bush' }, at: [95, -146], turn: -0.35, scale: 1.1,
     build({ land, rnd }) { // it looks to +z: the round east end, and the bush on its wall
       const R = 13, C = 2, on = (a, y, d = 0) => [Math.sin(a) * (R + d), y, C + Math.cos(a) * (R + d)];
       // choir, transept and the tower over the crossing
@@ -96,7 +96,7 @@ export default {
       for (const s of [-1, 1]) { const x = s * 22.5 - 8.5; block(land, x, 0, -8, x + 17, 12, 4, '#efe0bb'); gableRoof(land, [x, -8, x + 17, 4], { y: 12, h: 4, color: '#b4553c' }); for (const y of [0.9, 6.4]) arcade(land, [[x, 4], [x + 17, 4]], { n: 4, y, h: 5.2, depth: 0.6, color: STONE, edge: SHADE, pane: [land, '#6a5a4c'] }); }
       // the rose bush: a fan of old branches, leaves and pink flowers
       for (let i = 0; i < 9; i++) { const a = (i - 4) * 0.3; tube(land, [[a * 2, 0.6, C + R + 2.6], on(a * 0.7, 8, 1), on(a, 19 - Math.abs(i - 4) * 1.6, 0.8)], 0.55, '#7a4a32', { top: 0.2, seg: 6 }); }
-      const spots = []; spread(rnd, 92, [-1.4, 3, 1.4, 21], (a, y) => y < 22 - Math.abs(a) * 5, (a, y, i) => { if (i % 4) blob(land, on(a, y, 0.9), [1.7, 1.3, 1], i % 2 ? DARK : LEAF, { seg: 6, rows: 4, rot: [0, a, 0] }); else spots.push({ at: on(a, y, 1.9), turn: a }); });
+      const spots = []; spread(rnd, 92, [-1.4, 3, 1.4, 21], (a, y) => y < 22 - Math.abs(a) * 5, (a, y, i) => { if (i % 4) blob(land, on(a, y, 0.9), [1.7, 1.3, 1], i % 2 ? DARK : LEAF, { seg: 6, rows: 4, rot: [0, a, 0] }); else spots.push({ at: on(a, y, 1.9), turn: a, scale: 1.35 }); });
       copies(land, spots, (b) => { for (let i = 0; i < 5; i++) blob(b, [Math.sin(i * 1.257) * 1.2, Math.cos(i * 1.257) * 1.2, 0], [1.1, 1.1, 0.4], ROSE, { seg: 7, rows: 4 }); b.ball(0.75, { color: YELLOW, at: [0, 0, 0.3] }, 6, 4); });
     },
   },
@@ -130,7 +130,7 @@ export default {
     ringOf(pick(8, 10, 14), { x: cx, rx: Z * 0.22 }).forEach(([x, z], i) => { const y = H + up - 2.8 - i % 2 * 0.8; tube(lamps, [[cx, H + up - 1.4, 0], [x, y, z]], 0.12, YELLOW, { seg: 4 }); lamps.ball(0.6, { color: '#fff6b8', at: [x, y, z] }, 6, 4); });
   },
 
-  // Children swing on the rose bush in front of the round wall of the cathedral
+  // The rose bush on the round wall of the cathedral, and children who play beside it
   mural(g, w, h) {
     const { box, disk, poly, sky } = brush(g);
     sky(w, h, '#4aa4e8', '#e2f6ff'); disk('#fff0a0', 120, 48, 26); for (const x of [250, 800, 930]) for (const q of [-28, 0, 28]) disk(WHITE, x + q, 44, q ? 13 : 20);
@@ -140,14 +140,14 @@ export default {
     for (const x of [456, 512, 568]) disk(PANE, x, 138, 12, 24);
     box('#6fb84c', 0, 222, w, 34);
     const flower = (x, y, s) => { for (let k = 0; k < 5; k++) disk(ROSE, x + Math.sin(k * 1.257) * s, y - Math.cos(k * 1.257) * s, s * 0.85); disk(YELLOW, x, y, s * 0.6); };
-    for (const q of [-1, 1]) for (const [a, y] of [[40, 90], [150, 60], [320, 80]]) poly('#7a4a32', [[512 + q * 6, 236], [512 + q * a * 0.4, 150], [512 + q * a, y]], 9);
-    for (let i = 0; i < 90; i++) { const d = (i * 83 % 340) * (i % 2 ? 1 : -1), y = 74 + (i * 37) % 60 - Math.abs(d) * 0.06; if (Math.abs(d) > 90) disk([DARK, GREEN, LEAF][i % 3], 512 + d, y, 20, 13); }
-    for (let i = 0; i < 20; i++) { const d = (i * 2 - 19) * 17; flower(512 + d, 84 + (i * 29) % 46 - Math.abs(d) * 0.05, 8); }
-    [['#f6c9a0', '#8a4a26', GREEN], ['#8a5a3a', '#2a2433', YELLOW], ['#f2bf92', '#e0a030', DEEP], ['#c98a5c', '#3a2a24', '#3c9fdc']].forEach(([skin, hair, shirt], i) => {
-      const x = [236, 350, 680, 796][i], s = i % 2 ? 1 : -1, y = 196, X = x + s * 16;
-      for (const q of [-15, 15]) poly('#6a4632', [[x + q, 92], [X + q, y + 4]], 3); box('#a8713a', X - 20, y + 3, 40, 6);
-      poly('#3a4a78', [[X, y], [X + s * 18, y + 4], [X + s * 30, y + 20]], 10); poly(shirt, [[X, y - 22], [X, y - 4]], 21); for (const q of [-1, 1]) poly(skin, [[X + q * 9, y - 22], [X + q * 15, y - 30]], 6);
-      disk(hair, X, y - 46, 15); disk(skin, X, y - 42, 13); for (const q of [-5, 5]) disk(INK, X + q, y - 43, 1.8); poly(INK, [[X - 4, y - 36], [X, y - 34], [X + 4, y - 36]], 2);
+    for (const q of [-1, 1]) for (const [a, y] of [[30, 96], [72, 104], [110, 130]]) poly('#7a4a32', [[512 + q * 6, 232], [512 + q * a * 0.6, 180], [512 + q * a, y]], 7);
+    for (let i = 0; i < 70; i++) { const d = (i * 83 % 122) * (i % 2 ? 1 : -1); disk([DARK, GREEN, LEAF][i % 3], 512 + d, 92 + (i * 37) % 84 + Math.abs(d) * 0.2, 12, 8); }
+    for (let i = 0; i < 16; i++) flower(400 + i * 15, 100 + (i * 29) % 74, 8);
+    // children play ball on the meadow, far from the church and the bush
+    [[92, '#f6c9a0', '#8a4a26', GREEN], [250, '#8a5a3a', '#2a2433', YELLOW], [774, '#f2bf92', '#e0a030', DEEP], [932, '#c98a5c', '#3a2a24', '#3c9fdc']].forEach(([x, skin, hair, shirt]) => {
+      for (const q of [-1, 1]) { poly('#3a4a78', [[x + q * 9, 212], [x + q * 9, 238]], 11); poly(skin, [[x + q * 16, 184], [x + q * 34, 164]], 9); }
+      poly(shirt, [[x, 186], [x, 204]], 34); disk(hair, x, 144, 26); disk(skin, x, 150, 22); for (const q of [-8, 8]) disk(INK, x + q, 148, 2.8); poly(INK, [[x - 10, 157], [x, 162], [x + 10, 157]], 2);
     });
+    for (const x of [171, 853]) { disk(YELLOW, x, 130, 15); disk(DEEP, x, 130, 6); }
   },
 };

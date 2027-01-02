@@ -1,7 +1,7 @@
 // Krefeld: the Samtkissen. The stadium is a fat cushion of black velvet with a gold cord, tassels and a paw print, fit for the finest cat in the city of silk.
-// It lies on yellow silk. Flat in size 1, thick in size 2, and in size 3 a pile of three with a proud black cat on top and a spool of silk behind it.
+// It lies on yellow silk. One paw print on the long side in size 1, two and a kitten in size 2, and in size 3 three and a pile of three with a proud black cat on top and a spool of silk behind it.
 // Inside: buttoned silk on the walls, folds of silk under the roof, and two cats that look over the curtains in the corners.
-import { block, blob, brush, copies, disc, extrude, gabled, loft, onWall, poplar, post, put, quad, rampart, ringOf, road, spread, tent, tower, tree, tube, windows } from '../kit/parts.js';
+import { block, blob, brush, copies, disc, extrude, gabled, loft, poplar, post, put, quad, rampart, ringOf, road, spread, tent, tower, tree, tube, windows } from '../kit/parts.js';
 
 const PI = Math.PI, VELVET = '#332a52', NIGHT = '#1b1726', GOLD = '#ffc62e', AMBER = '#e0951c', VIOLET = '#7a45d0', DEEP = '#55309c', LIT = '#ffe48a', LILAC = '#a46cff', CREAM = '#fff0c8', PINK = '#f58aa0';
 const BRICK = '#b65a42', SHADE = '#8a3f30', SLATE = '#4c5472', WATER = '#3f86d8', LAWN = '#8fcc74', E = 2.5;
@@ -56,7 +56,7 @@ export default {
   id: 'krefeld',
   name: { de: 'Samtkissen', en: 'The Velvet Cushion' }, hello: { de: 'PSST, LEISE!', en: 'SHH, SOFTLY!' }, colors: [VELVET, GOLD],
   look: { out: '#6a44b8', wood: '#efc88e', area: '#e2663f' },
-  mood: { like: 'dusk' }, light: 'sunny', floor: 'warm',
+  mood: { like: 'dusk', low: '#c496e0', light: '#ffc8b4', land: '#ecebf4', mist: ['#f0a4b4', 0.005, 7, 0.0007] }, light: 'sunny', floor: 'warm',
 
   // The flat green land on the Lower Rhine: the river, rows of poplars, houses of brick, and balls of silk thread
   ground({ ground, land, rnd, free }) {
@@ -71,14 +71,14 @@ export default {
   },
 
   house({ ground, shell, lamp, pick, size, sign }) {
-    const x1 = pick(34, 42, 50), x = (x1 - 37) / 2, rx = (x1 + 37) / 2, rz = pick(25, 30, 36), y = pick(5.4, 8, 7), h = pick(8.4, 13, 9), r = pick(0.75, 1, 1.05), at = [x, y, 0], half = [rx, h, rz];
+    const x1 = pick(34, 42, 50), x = (x1 - 37) / 2, rx = (x1 + 37) / 2, rz = pick(25, 30, 36), y = pick(6.4, 8, 7), h = pick(13, 14.5, 9), r = pick(0.75, 1, 1.05), at = [x, y, 0], half = [rx, h, rz];
     // the silk cloth with its folds
     const silk = ringOf(72, { rx: 1, e: 4 }).map(([u, v], i) => { const k = 1 + (i % 4 < 2 ? 0.05 : -0.03); return [x + u * (rx + 15) * k, v * (rz + 14) * k]; });
     silk.forEach((p, i) => extrude(ground, [[x, 0], p, silk[(i + 1) % 72]], { axis: 'y', from: -0.1, to: 0, color: ['#ffd95a', '#ffcf3c', '#f3b52c', '#ffe483'][i % 4] }));
     cushion(shell, lamp, at, half, VELVET, r, -0.9);
     const third = (a, b) => Math.max(0, 1 - Math.abs(a) ** E - Math.abs(b) ** E) ** (1 / E);
-    if (size < 3) { const t = Math.SQRT1_2, s = pick(8.6, 9.8); paw(shell, lamp, (u, v) => { const k = v * 1.25, p = (u + k) * t - pick(7, 11), q = (u - k) * t + pick(6, 9); return [x + p, y + h * third(p / rx, q / rz) + 0.5, q]; }, s, 0.5); } else {
-      for (const q of [-21, 0, 21]) paw(shell, lamp, (u, v) => { const a = (q + u) / rx, t = third(a, (v * 0.75 + 2) / h); return [x + q + u, y + 2 + v * 0.75, rz * t * pull(a, t) + 0.4]; }, 3.7, 0.35);
+    for (const q of pick([-4], [-17, 9], [-21, 0, 21])) paw(shell, lamp, (u, v) => { const a = (q + u) / rx, t = third(a, (v * 0.75 + 2) / h); return [x + q + u, y + 2 + v * 0.75, rz * t * pull(a, t) + 0.4]; }, pick(6.4, 5.4, 3.7), 0.4);
+    if (size > 2) {
       // two more cushions, each one turned a little
       for (const [c, Y, H, a, e, turn] of [[VIOLET, 19, 5.6, 31, 26, 0.2], [GOLD, 27, 4.4, 22, 19, -0.22]]) put([shell, lamp], { at: [x - 3, 0, 0], turn }, ([b, l]) => cushion(b, l, [0, Y, 0], [a, H, e], c, 0.85));
       // the spool of silk thread
@@ -87,8 +87,8 @@ export default {
     }
     // the cat, as a kitten on a little cushion in size 2
     if (size > 1) {
-      if (size < 3) cushion(shell, lamp, [x + 23, 20, -14], [10, 2.6, 10], GOLD, 0.6);
-      put([shell, lamp], { at: pick(0, [x + 23, 22.1, -14], [x - 4, 30.5, 1]), turn: 0.85 - PI / 2, scale: pick(0, 0.85, 1.1) }, ([b, l]) => {
+      if (size < 3) cushion(shell, lamp, [x + 20, 21.5, -13], [10, 2.6, 10], GOLD, 0.6);
+      put([shell, lamp], { at: pick(0, [x + 20, 23.6, -13], [x - 4, 30.5, 1]), turn: 0.85 - PI / 2, scale: pick(0, 0.85, 1.1) }, ([b, l]) => {
         blob(b, [0, 3, -1.5], [4.4, 4.6, 4.8], NIGHT, { taper: 0.3, low: -0.6 }); blob(b, [0, 4, 1], [2.7, 4.2, 2.5], '#262136');
         for (const s of [-1, 1]) { blob(b, [s * 1.4, 2.4, 2.6], [1, 3, 1.1], NIGHT); blob(b, [s * 1.5, 0.1, 3.6], [1.2, 0.8, 1.7], NIGHT); }
         tube(b, [[2, 0.6, -5], [6, 0.4, -4], [8, 0.6, -0.5], [7.4, 1, 3], [5.6, 2, 4.4]], 0.9, NIGHT, { top: 0.7 });
@@ -128,7 +128,7 @@ export default {
   stands({ tier, pick, size, rail, ribbon, niche, solid, glow }) {
     const sides = ['left', 'right'], all = size > 1 ? 'all' : sides, rows = pick(4, 6, 6), o = { color: ['#9a84d6', '#846cc4'], edge: GOLD, corner: false, paint: (u, row) => ((Math.round(u / 0.98) + 60 + (row % 2) * 2) % 4 || row % 2 ? VELVET : GOLD) };
     const low = tier({ rows, run: 1, rise: 0.58, sides: all, ...o }); rail(low.d + 0.45, low.y + 0.9, GOLD, { t: 0.4, sides: all });
-    const w = pick(3.1, 4.8, 6), h = pick(6, 6.4, 7.2);
+    const w = pick(3.1, 4.8, 6), h = pick(6, 5.8, 5.4);
     niche([solid, glow], ([b, g]) => {
       block(b, -w, 0, -w * 0.35, w, h - 0.1, -w * 0.33, '#3a2a70'); block(b, -w, 0, -w * 0.33, w, 0.6, w * 0.2, CREAM); yarn(b, 0, 0.6 + w * 0.3, 0, w * 0.3); curtain(b, w, h, [GOLD, AMBER, DEEP]);
       put([b, g], { at: [0, h + w * 0.3, -0.3], scale: w * 0.42 }, ([c, d]) => cat(c, d)); for (const s of [-1, 1]) blob(b, [s * w * 0.6, h + 0.1, w * 0.12], [w * 0.14, w * 0.13, w * 0.16], NIGHT);

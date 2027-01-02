@@ -1,6 +1,6 @@
 // Braunschweig: the Narrenkappe. The stadium IS the cap of Till Eulenspiegel, the joker: a band of cloth with a zigzag collar,
 // and above it thick soft horns in diamonds of blue and yellow that hang over to all sides, each with a golden bell at its tip.
-// Two horns, then three and an owl (Eulenspiegel = owl and mirror), then five, and the stick of the jester. Inside two horns hang down in the corners beside the goal.
+// Two horns, then three and an owl (Eulenspiegel = owl and mirror), then five. Inside two horns hang down in the corners beside the goal.
 import { arcade, blob, block, brush, disc, face, gabled, gableRoof, hill, loft, onWall, path, put, ringOf, road, spread, tree, tube, windows } from '../kit/parts.js';
 
 const PI = Math.PI, BLUE = '#1f4fd0', YELLOW = '#ffd23f', GOLD = '#f5b21c', RUST = '#a86a10', RED = '#e0343c', WHITE = '#ffffff', INK = '#251f33', LIT = '#fff0a8', SKIN = '#f6c9a0', BROWN = '#8a5a34', CREAM = '#fff0d2';
@@ -32,13 +32,6 @@ const horn = (b, [x, z], a, p, r0, r1, R, paint, n = 10, rows = 16) => {
 const suit = (k) => (row) => [[YELLOW, '#ffe27c', BLUE], [BLUE, SKY, YELLOW], [RED, '#ee5a5a', YELLOW]][k][row % 4 === 2 ? 2 : row % 2];
 // points of cloth that hang at a wall, with small bells. n = number, h = length
 const zigzag = (b, wall, y, n, h, d, r = 0) => onWall(b, wall, (q, l) => { for (let i = 0; i < n; i++) { const u = i * l / n, w = l / n; face(q, [[u, y, d], [u + w, y, d], [u + w / 2, y - h, d]], [0, 0, 1], i % 2 ? YELLOW : RED); if (r) q.ball(r, { color: GOLD, at: [u + w / 2, y - h, d] }, 6, 4); } });
-// the head of Till with his cap, 1 = its radius, looks to +z
-const till = (b) => {
-  blob(b, [0, 0, 0], [0.9, 1, 0.9], SKIN); b.ball(0.16, { color: '#ee9a80', at: [0, -0.02, 0.92] }, 8, 6);
-  for (const s of [-1, 1]) { b.ball(0.13, { color: INK, at: [s * 0.34, 0.2, 0.82] }, 8, 6); horn(b, [0, 0], s > 0 ? 0 : PI, [[-0.3, 0.5], [0.3, 2.1], [1.7, 2], [1.75, 0.5]], 0.95, 0.15, 0.3, suit(+(s > 0)), 7, 8); }
-  tube(b, [[-0.36, -0.34, 0.77], [0, -0.52, 0.8], [0.36, -0.34, 0.77]], 0.06, INK);
-  loft(b, [[-1.4, 1.6, 1.6, RED], [-0.7, 0.6, 0.6]], { seg: 12 });
-};
 
 export default {
   id: 'braunschweig',
@@ -64,8 +57,8 @@ export default {
     const ring = (k, y, up) => { const q = plan(2 * n, 0, rx * k, rz * k); return (j) => { const [x, z] = q[j], u = (x - cx) / rx, v = z / rz, l = Math.hypot(u, v, up); return [[x, y, z], [u / l, up / l, v / l]]; }; };
     cloth([shell, lamp], [0, 1, 2, 3, 4].map((i) => ring(1, i * h / 4, 0)), n, (k, i) => (k === 1 && i % 2 ? LIT : k % 2 ? SKY : k ? BLUE : RED));
     // every horn sends its colour down to the brim. A horn: direction in degrees, height, metres out, cloth
-    const horns = pick([[122, 29, 30, 1], [284, 29, 28, 0]], [[118, 36, 32, 1], [236, 35, 33, 0], [354, 37, 33, 2]], [[180, 35, 36, 2], [108, 41, 36, 1], [36, 47, 37, 0], [-36, 47, 37, 1], [-108, 41, 36, 0]]), cos = (q) => Math.cos(q / 180 * PI), D = pick(7, 10, 11);
-    cloth([shell], [1, 0.92, 0.78, 0.6, 0.42].map((k, i) => ring(k, h + [0, 0.25, 0.5, 0.8, 1.3][i] * D, 1)), n, (k, i) => suit(horns.reduce((a, q) => (cos(q[0] - i / n * 360) > cos(a[0] - i / n * 360) ? q : a))[3])(k));
+    const horns = pick([[146, 29, 25, 1], [-4, 29, 25, 0]], [[118, 36, 32, 1], [236, 35, 33, 0], [354, 37, 33, 2]], [[180, 35, 36, 2], [108, 41, 36, 1], [36, 47, 37, 0], [-36, 47, 37, 1], [-108, 41, 36, 0]]), cos = (q) => Math.cos(q / 180 * PI), D = pick(7, 10, 11);
+    cloth([shell], [1, 0.92, 0.78, 0.6, 0.42, 0.02].map((k, i) => ring(k, h + [0, 0.25, 0.5, 0.8, 1.3, 1.4][i] * D, 1)), n, (k, i) => suit(horns.reduce((a, q) => (cos(q[0] - i / n * 360) > cos(a[0] - i / n * 360) ? q : a))[3])(k));
     // the collar: a red row of points behind, one in blue and yellow in front, each with a bell
     const m = 2 * n, top = plan(m, 0.5), low = [plan(m, 1.6), plan(m, 4)];
     for (let i = 0; i < m; i++) {
@@ -75,21 +68,20 @@ export default {
       if (f) shell.ball(pick(0.8, 0.9, 1.1), { color: GOLD, at: [x, y, z] }, 8, 6);
     }
     // the horns: direction in degrees, height, metres out
-    const r0 = pick(12.5, 16, 17), R = pick(2.9, 3.3, 3.8);
+    const r0 = pick(9.6, 16, 17), R = pick(2.9, 3.3, 3.8);
     for (const [a, y, d, k] of horns) {
-      const up = (y - r0 * 0.58 - h * 0.25) / 0.75; horn(shell, [cx + cos(a) * pick(14, 9, 9), 0], a / 180 * PI, [[pick(3, 6, 8), h], [pick(5, 7, 11), up], [d, up + 2], [d, h + R * 1.9]], r0, 1.1, R, suit(k), 11, 16);
+      const up = (y - r0 * 0.58 - h * 0.25) / 0.75; horn(shell, [cx + cos(a) * pick(14, 9, 9), 0], a / 180 * PI, [[pick(3, 6, 8), h], [pick(5, 7, 11), up], [d, up + 2], [d, h + R * pick(3, 1.9, 1.9)]], r0, 1.1, R, suit(k), 11, 16);
     }
     // the gate between two points of the collar
     const w = pick(8.5, 9.5, 11), g = pick(8.5, 9.5, 11.5);
     arcade(shell, [[-37, -w], [-37, w]], { n: 1, h: g, depth: 5, pier: 1 - 5.6 / w, spring: 0.25, point: true, color: YELLOW, edge: GOLD, pane: [lamp, '#ffdc8a'] });
     block(shell, -42.4, g, -w - 0.5, -33, g + 0.9, w + 0.5, RED); sign({ at: [-42.4, g + 2.6, 0], w: w * 1.7, h: 3.2, back: BLUE });
-    if (size > 1) put(shell, { at: [-38, 0, rz * 0.86], turn: 0.5 - PI / 2, scale: pick(0, 5, 6.3) }, (b) => { // the owl with the mirror
+    if (size > 1) put(shell, { at: [-38, 0, rz * 0.86], turn: -0.45, scale: pick(0, 5, 6.3) }, (b) => { // the owl with the mirror
       blob(b, [0, 1.1, 0], [0.85, 1.25, 0.75], BROWN, { taper: 0.15, low: -0.1 }); blob(b, [0, 0.95, 0.25], [0.6, 0.85, 0.6], CREAM);
       for (const s of [-1, 1]) { b.ball(0.36, { color: WHITE, at: [s * 0.34, 1.72, 0.5], scale: [1, 1, 0.5] }, 12, 8); b.ball(0.17, { color: INK, at: [s * 0.3, 1.7, 0.68], scale: [1, 1, 0.5] }, 8, 6); tube(b, [[s * 0.45, 1.95, 0.1], [s * 0.72, 2.6, 0.1]], [0.24, 0], BROWN); blob(b, [s * 0.85, 1.05, 0], [0.22, 0.8, 0.5], RUST, { rot: [0, 0, s * 0.2] }); }
       tube(b, [[0, 1.6, 0.6], [0, 1.35, 0.9]], [0.16, 0], GOLD);
       tube(b, [[1.3, 0, 0.5], [1.3, 1, 0.5]], 0.1, RUST); for (const [q, z, c] of [[1, 0.45, GOLD], [0.8, 0.52, '#bfe6ff']]) b.ball(0.62 * q, { color: c, at: [1.3, 1.65, z], scale: [1, 1.25, 0.15] }, 16, 10);
     });
-    if (size > 2) { tube(shell, [[-40, 0, -34], [-40, 24, -34]], 0.8, [RED, YELLOW, BLUE, YELLOW]); put(shell, { at: [-40, 27, -34], turn: 0.4 - PI / 2, scale: 3.4 }, till); }
   },
 
   landmark: {

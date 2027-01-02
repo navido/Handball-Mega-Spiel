@@ -7,10 +7,10 @@ import { arcade, battlement, blob, block, boat, brush, copies, disc, extrude, ga
 const PI = Math.PI, SKY = '#3fa9ee', WHITE = '#ffffff', PALE = '#d4ecfb', NAVY = '#1f4a86', LIGHT = '#fff2a8', GOLD = '#ffc93c', PATINA = '#3fa387', DEEP = '#1f6f60';
 const BRICK = '#b4492f', DARK = '#6e2a22', ROCK = '#75839a', SEA = '#2f80c0', SAND = '#e6d3ac', LAWN = '#6fa860';
 
-// The lens of a lighthouse: rings of glass with a bright core, 1 m in radius, looks to +z
+// The lens of a lighthouse: rings of glass with a bright core and ribs of iron across them, so that it is no target. 1 m in radius, looks to +z
 const lens = (b, seg = 24) => {
   const rows = [[-0.25, 0.9, 0.9, SKY], [0, 1, 1, WHITE]]; for (let i = 0; i < 4; i++) { const r = 0.94 - i * 0.19; rows.push([0.02, r, r, i % 2 ? LIGHT : GOLD], [0.15, r - 0.15, r - 0.15, i % 2 ? '#c98a1e' : SKY]); }
-  put(b, { rot: [PI / 2, 0, 0] }, (q) => loft(q, [...rows, [0.02, 0.2, 0.2]], { seg })); b.ball(0.2, { color: WHITE, at: [0, 0, 0.06] }, 10, 6);
+  put(b, { rot: [PI / 2, 0, 0] }, (q) => loft(q, [...rows, [0.02, 0.2, 0.2]], { seg })); for (const v of [-0.6, -0.2, 0.2, 0.6]) b.box(1.9 * Math.sqrt(1 - v * v), 0.05, 0.06, { color: NAVY, at: [0, v, 0.13] }); b.ball(0.24, { color: WHITE, at: [0, 0, 0.06] }, 10, 6);
 };
 // A round window of a ship with its frame, looks to +z
 const porthole = ([b, l], r, c = NAVY) => { b.ball(r * 1.35, { color: c, at: [0, 0, 0], scale: [1, 1, 0.25] }, 14, 6); l.ball(r, { color: LIGHT, at: [0, 0, r * 0.2], scale: [1, 1, 0.3] }, 12, 6); };
@@ -22,7 +22,7 @@ const gull = (b) => {
 
 export default {
   id: 'stralsund',
-  name: { de: 'Leuchtfeuer-Arena', en: 'Beacon Arena' }, hello: { de: 'ES STRAHLT!', en: 'SHINE ON!' }, colors: ['#6cc4f2', WHITE],
+  name: { de: 'Leuchtfeuer-Arena', en: 'Beacon Arena' }, hello: { de: 'LICHT AN!', en: 'LIGHTS ON!' }, colors: ['#6cc4f2', WHITE],
   look: { out: '#2b86c8', wood: '#efcb92', area: '#e2683f' },
   mood: { like: 'dusk', top: '#2a3f94', low: '#ffc49a', light: '#ffd9bc', power: 1.08, sky: '#a8b4f4', land: '#e2d8ee', mist: ['#eab4b0', 0.004, 7, 0.0006] }, light: 'sunny', floor: 'cool',
   hall: ({ pick }) => ({ x: pick(31, 35, 43), z: pick(21, 25, 33), h: pick(13.5, 15, 19) }),
@@ -37,7 +37,7 @@ export default {
   },
 
   house({ ground, shell, lamp, air, pick, size, sign }) {
-    const rx = pick(32, 38, 43), rz = pick(23.5, 29, 34.5), cx = rx - 37, top = pick(12.5, 17, 20), less = pick(0.22, 0.27, 0.27), n = pick(3, 4, 5);
+    const rx = pick(32, 38, 43), rz = pick(23.5, 29, 34.5), cx = rx - 37, top = pick(12.5, 17, 19), less = pick(0.22, 0.27, 0.27), n = pick(3, 4, 5);
     const at = (k, m, off = 0) => ringOf(m, { x: cx, rx: rx * k + off, rz: rz * k + off }), round = (b, rows, seg = 44) => loft(b, rows.map(([y, k, c, o = 0]) => [y, rx * k + o, rz * k + o, c]), { seg, at: [cx, 0, 0] });
     // water and foam around the foot
     disc(ground, cx, 0, rx + 30, rz + 26, SEA); [[19, 1.1, PALE], [13, 1.6, WHITE], [8, 5, WHITE]].forEach(([o, w, c]) => { const p = at(1, 72, o).map(([x, z], i) => [x + Math.cos(i * PI / 3) * 1.3, z + Math.cos(i * PI / 3) * 1.3]); ground.line([...p, p[0]], w, { color: c }); });
@@ -54,16 +54,16 @@ export default {
     gallery(top + 1, 1 - less); let y = top + 1;
     if (size > 2) { round(shell, [[y, 0.56, SKY], [y + 5.5, 0.53]]); at(0.55, 16).forEach(([x, z]) => put([shell, lamp], { at: [x, y + 3.2, z], turn: Math.atan2((x - cx) * rz, z * rx) }, (q) => porthole(q, 1.1))); y += 6; gallery(y, 0.52); }
     // the lamp room: rings of glass around the light
-    const k = pick(0.54, 0.5, 0.46), h = pick(7.5, 10, 12), m = pick(5, 6, 7), rows = []; for (let i = 0; i < m; i++) rows.push([y + i * h / m, k, i % 2 ? LIGHT : GOLD, -0.7], [y + (i + 0.5) * h / m, k, i % 2 ? GOLD : '#ffe066', 0.3]);
+    const k = pick(0.54, 0.5, 0.46), h = pick(7.5, 10, 10), m = pick(5, 6, 7), rows = []; for (let i = 0; i < m; i++) rows.push([y + i * h / m, k, i % 2 ? LIGHT : GOLD, -0.7], [y + (i + 0.5) * h / m, k, i % 2 ? GOLD : '#ffe066', 0.3]);
     round(lamp, [...rows, [y + h, k, GOLD, -0.7]]);
     at(k, 12, 0.5).forEach(([x, z]) => post(shell, x, y, z, 0.35, h, WHITE));
-    // lenses at these angles. A beam comes out of every one but the first, which only looks at the viewer. The one to the right stays low, so the town hall is seen above it
+    // lenses at these angles. A beam comes out of every one but the first, which only looks at the viewer. The one to the right goes down to the sea, so that the town hall stays free
     for (const a of [1.2, ...pick([3.5], [0.5, 3.45], [0.5, 2.8, 3.45, 4.4])]) {
-      const c = Math.cos(a), s = Math.sin(a), p = [cx + c * rx * k, y + h / 2, s * rz * k], l = pick(100, 120, 140); put(lamp, { at: p, turn: PI / 2 - a, scale: h * 0.52 }, lens);
-      if (a !== 1.2) tube(air, [p, [p[0] + c * l, p[1] + l * (a < 1 ? 0 : pick(0.15, 0.25, 0.25)), p[2] + s * l]], h * 0.36, LIGHT, { top: h * 0.62, seg: 16 });
+      const c = Math.cos(a), s = Math.sin(a), p = [cx + c * rx * k, y + h / 2, s * rz * k], l = a < 1 ? pick(0, 88, 76) : pick(100, 120, 140); put(lamp, { at: p, turn: PI / 2 - a, scale: h * 0.52 }, lens);
+      if (a !== 1.2) tube(air, [p, [p[0] + c * l, p[1] + l * (a < 1 ? pick(0, -0.2, -0.33) : pick(0.15, 0.25, 0.25)), p[2] + s * l]], h * (a < 1 ? 0.28 : 0.36), LIGHT, { top: h * (a < 1 ? 0.2 : 0.6), seg: 16 });
     }
     // the green cap with its ball
-    y += h; const u = pick(5.5, 6.5, 7.5); round(shell, [[y - 0.3, k, WHITE, 2.4], [y + 0.5, k, PATINA, 2.4], [y + u * 0.35, k * 0.86, PATINA], [y + u * 0.7, k * 0.5, DEEP], [y + u, 0.07, GOLD], [y + u + 0.6, 0.02]], 24);
+    y += h; const u = pick(5.5, 6.5, 6.5); round(shell, [[y - 0.3, k, WHITE, 2.4], [y + 0.5, k, PATINA, 2.4], [y + u * 0.35, k * 0.86, PATINA], [y + u * 0.7, k * 0.5, DEEP], [y + u, 0.07, GOLD], [y + u + 0.6, 0.02]], 24);
     shell.ball(pick(1.5, 1.8, 2), { color: GOLD, at: [cx, y + u + 1.5, 0] }, 14, 10);
     // the door of a lighthouse with a round window above it
     const w = pick(9, 10, 11), d = pick(8, 9, 10.5), o = 5.5;
@@ -98,13 +98,13 @@ export default {
     },
   },
 
-  // Seats in the stripes of the shirt, a white railing, and harbour lights in red and green on the upper tier
+  // Seats in the stripes of the shirt, a white railing, and a band of light in blue, white and yellow on the upper tier
   stands({ tier, pick, size, rail, ribbon }) {
     const sides = ['left', 'right'], all = size > 1 ? 'all' : sides, o = { run: 1, corner: false, paint: (u) => (Math.floor((u + 100) / 2) % 2 ? '#4fb6f0' : WHITE), color: ['#7f9cba', '#8fabc6'], edge: LIGHT };
     const low = tier({ ...o, rows: pick(4, 6, 6), rise: 0.58, sides: all }); rail(0.05, 1.35, WHITE, { gaps: true, t: 0.16, sides: all });
     if (size < 3) return;
     const d = low.d + 0.7, y = low.y + 2.8; tier({ ...o, at: d, rows: 5, y, rise: 0.72, sides, float: 1 });
-    rail(d - 0.1, y + 0.9, WHITE, { sides, t: 0.16 }); ribbon(d - 0.14, y - 0.9, 0.9, [LIGHT, LIGHT, '#22c46a', LIGHT, LIGHT, '#ff4a3a'], { sides, len: 0.9 });
+    rail(d - 0.1, y + 0.9, WHITE, { sides, t: 0.16 }); ribbon(d - 0.14, y - 0.9, 0.9, [GOLD, WHITE, SKY], { sides, len: 0.9 });
   },
 
   // The tower from inside: bands in white and blue, round windows, a lens in both corners, and the light with its rays as the roof
