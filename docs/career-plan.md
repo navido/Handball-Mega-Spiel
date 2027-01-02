@@ -1,11 +1,12 @@
 # Plan: who builds the league career
 
-How the work from `career-goal.md` is split between agents. One lead agent plans, hands out and checks. 78 other agents each have one small task.
+How the work from `career-goal.md` is split between agents. One lead agent plans, hands out and checks. About 95 other agents each have one small task.
 
 **Status: steps 1 to 4 are done, version 5.6. The league can be played, with top scorers, form and development of the teams. Steps 5 to 8 are not built yet.**
 
 ## Rules for all agents
 
+- **A sub-agent cannot start agents of its own. So the main session is the lead.**
 - **One agent, one file.** An agent only writes its own files. Two agents never change the same file.
 - **Shared files belong to the lead or to the integrator:** `src/main.js`, `src/ui/index.js`, `src/ui/css.js`, `src/shared/i18n.js`, `docs/architecture.md`, `package.json`.
 - So every new screen brings its own styles, and the texts of the career get a file of their own. The foundation agent prepares this.
@@ -42,16 +43,16 @@ At most 8 agents run at the same time. The others wait and start when a place is
 | 5 | Eurotops screens | Groups, knockout tree, trophy cabinet | 1 |
 | 5 | Shoot-out | Seven-metre shoot-out in `src/sim` | 1 |
 | 5 | Ceremony | Ceremony for the Eurotops title | 1 |
-| 5 | European teams | 14 invented teams. You approve the names first | 1 |
+| 5 | European teams | 14 invented teams. The proposal is in `career-europe.md`, and names can still change | 1 |
 | 6 | Base for stadiums | Contract and building parts for stadiums, three sizes, stands that fill with fans, tool for preview pictures | 1 |
-| 7 | Stadiums | One agent for each stadium with its city | 54 |
+| 7 | Stadiums | One agent for each stadium with its city: 54 German and 14 European | 68 |
 | 7 | Checkers | Each looks at 9 cities and did not build any of them | 6 |
 | 8 | Speed | Triangles, draw calls, size of the file, older phones | 1 |
 | 8 | Test player | Plays whole careers in all four season lengths and reports errors | 1 |
 
-Together 78 agents and the lead.
+Together about 95 agents and the lead. Some steps needed one or two more than planned.
 
-## The 54 stadiums
+## The 68 stadiums
 
 Each city gets its own stadium. An agent builds the whole stadium, like the 12 stadiums of the world trip today.
 
@@ -86,6 +87,7 @@ The court, the goals, the boards and the fans are the same everywhere. So every 
 3. **League 1:** the other 16 cities
 4. **League 2:** 18 cities
 5. **League 3:** the other 16 cities
+6. **Europe:** the 14 cities of the Eurotops
 
 After each league you get one picture with all its cities.
 
@@ -104,8 +106,8 @@ No step starts before the one before it is approved. Every step is a release of 
 ## Risks
 
 - **The agents cannot see photos of the landmarks.** Wikipedia is blocked in this cloud environment. Without pictures small landmarks may look wrong. Please allow `de.wikipedia.org`, `commons.wikimedia.org` and `upload.wikimedia.org` before step 6. The photos are only for looking and never go into the game.
-- **54 agents can make 54 styles.** That is why the pattern, the trial and the checkers come first.
-- **Stadiums that look alike:** 54 halls need 54 ideas. Before the start the lead writes one short idea for each stadium, so that no two get the same shape.
+- **68 agents can make 68 styles.** That is why the pattern, the trial and the checkers come first.
+- **Stadiums that look alike:** 68 halls need 68 ideas. Before the start the lead writes one short idea for each stadium, so that no two get the same shape.
 - **Size of the game:** it must load fast and work offline. The trial shows how much each stadium adds.
-- **Cost:** 54 agents are the largest part. The trial shows the real cost before the other 50 start.
+- **Cost:** 68 agents are the largest part. The trial shows the real cost before the other 64 start.
 - **Cut-off sessions:** the cloud machine can stop. Every finished city is committed at once, so nothing is lost.
