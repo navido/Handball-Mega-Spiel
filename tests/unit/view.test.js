@@ -28,6 +28,20 @@ test('painted shade changes only the shapes added after the given place', () => 
   assert.deepEqual([g.attributes.gloss.getX(0), g.attributes.gloss.getX(from)], [0, 0.5]);
 });
 
+test('only triangles inside a ball of the same bone are left out', () => {
+  const build = (bone) => {
+    const b = new Builder({ skinned: true }), balls = [];
+    for (const [r, x, w, h, own] of [[1, 0, 16, 11, 2], [0.3, 1, 8, 6, bone]]) { const from = b.i.length; b.ball(r, { at: [x, 0, 0], bone: own }, w, h); balls.push([from, b.i.length]); }
+    const all = [...b.i]; b.dropHidden(balls); return { b, all };
+  };
+  const { b, all } = build(2), keep = new Set(), name = (list, q) => list.slice(q, q + 3).join();
+  for (let q = 0; q < b.i.length; q += 3) keep.add(name(b.i, q));
+  let gone = 0;
+  for (let q = 0; q < all.length; q += 3) if (!keep.has(name(all, q))) { gone++; for (const k of all.slice(q, q + 3)) assert.ok(Math.hypot(...b.p.slice(k * 3, k * 3 + 3)) < 1, 'a triangle that can be seen'); }
+  assert.ok(gone > 15 && gone < 60, `${gone} left out`); // about half of the small ball
+  const other = build(3); assert.equal(other.b.i.length, other.all.length); // the other bone can move away
+});
+
 test('the light of every country is pale, so shirts keep their colours', () => {
   for (const [id, look] of Object.entries(HALLS)) {
     const l = lightOf(look);

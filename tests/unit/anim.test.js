@@ -7,6 +7,7 @@ import { COUNT, J, LIMITS, play } from '../../src/view/anim-pose.js';
 import { CHEERS, cheerOf, styleOf } from '../../src/view/anim-style.js';
 import { WINDUP } from '../../src/view/anim-throw.js';
 import { TIME } from '../../src/sim/tuning.js';
+import { HAIR_STYLES } from '../../src/shared/team.js';
 
 const ANIMS = ['idle', 'run', 'dribble', 'pass', 'shoot', 'jumpshot', 'block', 'tackle', 'save', 'cheer', 'sad', 'sixseven'];
 const kit = { shirt: '#2255cc', shorts: '#ffffff', accent: '#ffcc00', socks: '#2255cc', shoes: '#26304a', keeper: false, cell: 0 };
@@ -34,6 +35,26 @@ test('every pose stays finite and inside the limits of the joints', () => {
       animate(fig, m, player({ id, team: id > 6 ? 1 : 0, anim, animT: t, speed, y: Math.max(0, Math.sin(t * 6)) * 0.6 }), c, dt);
       inside(m, `${anim} ${speed} ${dt} ${turn}`);
     }
+  }
+});
+
+test('the ball that decides whether a player is in the picture holds every pose', () => {
+  const at = new THREE.Vector3(), { boundingSphere: ball, attributes } = fig.mesh.geometry; let most = 0;
+  assert.equal(fig.mesh.frustumCulled, true); // players outside the picture cost nothing
+  for (const anim of [...ANIMS, 'spinshot']) for (const side of [-1, 1]) for (const sitting of [false, true]) {
+    const m = newMotion();
+    for (let i = 0; i < 24; i++) {
+      animate(fig, m, player({ anim, side, animT: i / 16, speed: 6, y: anim === 'save' ? 0.5 : 0 }), around({ side, sitting, keeper: anim === 'save', vx: 6 * side, hasBall: i % 2 === 0, star: true, joy: 1 }), 1 / 16);
+      fig.mesh.updateMatrixWorld(true); fig.mesh.skeleton.update();
+      for (let k = 0; k < attributes.position.count; k += 7) most = Math.max(most, fig.mesh.boneTransform(k, at).distanceTo(ball.center));
+    }
+  }
+  assert.ok(most > 1 && most < ball.radius - 0.3, `${most} of ${ball.radius} m`);
+});
+
+test('no player has more than 3,100 triangles, because a frame draws everybody up to three times', () => {
+  for (const hairStyle of HAIR_STYLES) for (const keeper of [false, true]) {
+    const n = makeFigure({ hairStyle }, { ...kit, keeper }, material).mesh.geometry.index.count / 3; assert.ok(n > 2000 && n <= 3100, `${hairStyle}: ${n}`);
   }
 });
 

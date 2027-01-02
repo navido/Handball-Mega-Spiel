@@ -28,12 +28,18 @@ export function createMarkers(scene) {
   const floor = (geometry, color, order = 2, opacity = 1) => {
     const m = new THREE.Mesh(geometry, flat(color, opacity)); m.renderOrder = order; m.position.y = 0.02; m.frustumCulled = false; m.visible = false; group.add(m); return m;
   };
+  // dark edge and arrow in one shape = one draw call. The edge comes first, so the arrow lies on top of it
   const upright = (w, h, color) => {
-    const g = new THREE.Group(), edge = 0.06;
-    const back = new THREE.Mesh(new THREE.ShapeGeometry(arrowShape(w + edge * 1.6, h + edge * 2.6)), flat('#12224a')); back.position.set(0, -edge * 1.5, -0.01);
-    const front = new THREE.Mesh(new THREE.ShapeGeometry(arrowShape(w, h)), flat(color));
-    back.renderOrder = 8; front.renderOrder = 9; back.material.depthTest = front.material.depthTest = false;
-    g.add(back, front); g.rotation.y = -Math.PI / 2; g.visible = false; group.add(g); return g;
+    const edge = 0.06, p = [], c = [], index = [];
+    for (const [shape, y, z, paint] of [[arrowShape(w + edge * 1.6, h + edge * 2.6), -edge * 1.5, -0.01, linear('#12224a')], [arrowShape(w, h), 0, 0, linear(color)]]) {
+      const g = new THREE.ShapeGeometry(shape), at = g.attributes.position, k = p.length / 3;
+      for (let i = 0; i < at.count; i++) { p.push(at.getX(i), at.getY(i) + y, z); c.push(paint.r, paint.g, paint.b); }
+      for (const i of g.index.array) index.push(k + i);
+      g.dispose();
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(index);
+    const m = new THREE.Mesh(g, flat('#ffffff')); m.material.vertexColors = true; m.material.depthTest = false; m.renderOrder = 9;
+    m.rotation.y = -Math.PI / 2; m.visible = false; group.add(m); return m;
   };
 
   const carrier = floor(ringGeometry(0.5, 0.72), YELLOW, 3);

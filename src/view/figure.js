@@ -139,7 +139,8 @@ function shade(x, y, z, nx, ny) {
 // kit: shirt, shorts, accent, socks, keeper (bool), cell, referee (bool)
 export function makeFigure(look, kit, material) {
   const skin = look.skin || '#e0a679';
-  const b = new Builder({ skinned: true, uv: WHITE, gloss: true });
+  const b = new Builder({ skinned: true, uv: WHITE, gloss: true }), balls = [];
+  b.ball = (...o) => { const from = b.i.length; Builder.prototype.ball.apply(b, o); balls.push([from, b.i.length]); return b; };
 
   // legs
   for (const [s, up, low] of [[-1, B.legR, B.shinR], [1, B.legL, B.shinL]]) {
@@ -200,7 +201,7 @@ export function makeFigure(look, kit, material) {
   hair(b, look.hairStyle, look.hair || '#3a2414');
   b.tint(shade);
 
-  const mesh = new THREE.SkinnedMesh(b.build(), material);
+  const mesh = new THREE.SkinnedMesh(b.dropHidden(balls).build(), material);
   const bones = [];
   const mk = (i, parent, x, y, z) => {
     const o = new THREE.Bone(), p = parent === null ? null : bones[parent];
@@ -219,7 +220,8 @@ export function makeFigure(look, kit, material) {
   mesh.updateMatrixWorld(true);
   mesh.bind(new THREE.Skeleton(bones));
   mesh.scale.setScalar(FIGURE_SCALE * (kit.referee ? ADULT : 1));
-  mesh.frustumCulled = false;
+  // Nobody is drawn outside the picture, for example the players who wait in the middle during a seven-metre throw. The ball has room for every pose, also for a long dive
+  mesh.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.6);
   mesh.castShadow = true;
   return { mesh, bones };
 }
