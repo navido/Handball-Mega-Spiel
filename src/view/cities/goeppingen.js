@@ -6,18 +6,15 @@ import { arch, arcOf, block, brush, clock, copies, disc, dome, extrude, field, f
 const PI = Math.PI, GREEN = '#109463', DEEP = '#0a5f42', WHITE = '#ffffff', BLACK = '#2b3038', BRASS = '#f0b93a', RED = '#d93636', STEEL = '#dfe6ee', LIT = '#ffe9a0', GLASS = '#2c6ea4';
 const LAWN = '#8cca62', WOOD = '#3f8a48', WOOD2 = '#56a04e', STONE = '#c9a877', SHADE = '#8f7050', CREAM = '#eef6ee', ROOF = '#bd4f3a', BOTH = [-1, 1];
 
-// The front of an engine with the radius R, it looks to +z: a round door with two lamps for eyes and a handle that smiles. Outside and in the corners of the hall
+// The front of an engine with the radius R, it looks to +z: a plain round door with two hinges and a wheel to open it, one lamp above and two on the beam, like German engines have them.
+// The beam with its two buffers stands below the door. Outside and in the corners of the hall. No face: a vehicle with a face belongs to somebody else
 const front = (b, l, R) => {
-  const disk = (q, x, y, z, r, c, seg = 24) => tube(q, [[x * R, y * R, (-0.5 - z) * R], [x * R, y * R, z * R]], r * R, c, { seg });
-  disk(b, 0, 0, 0, 1.04, BLACK); disk(b, 0, 0, 0.05, 0.9, BRASS); disk(b, 0, 0, 0.1, 0.82, GREEN);
-  for (const s of BOTH) {
-    disk(b, s * 0.35, 0.24, 0.26, 0.29, BRASS, 16); disk(l, s * 0.35, 0.24, 0.28, 0.235, '#fffbe6', 16); disk(b, s * 0.31, 0.22, 0.31, 0.13, BLACK, 12); disk(l, s * 0.31 + 0.05, 0.28, 0.33, 0.04, WHITE, 7);
-    b.ball(R * 0.1, { color: RED, at: [s * 0.58 * R, -0.16 * R, 0.1 * R], scale: [1, 1, 0.4] }, 10, 6);
-  }
-  tube(b, arcOf([-0.42 * R, -0.24 * R, 0.13 * R], [0.42 * R, -0.24 * R, 0.13 * R], -0.34 * R, 8), 0.05 * R, BRASS); b.ball(R * 0.09, { color: BRASS, at: [0, -0.05 * R, 0.14 * R] }, 10, 6);
+  const disk = (q, x, y, z, r, c, seg = 24) => tube(q, [[x * R, y * R, (-0.5 - z) * R], [x * R, y * R, z * R]], r * R, c, { seg }), bar = (y, k, w, z, c) => block(b, -w * R, (y - k) * R, (z - 0.5) * R, w * R, (y + k) * R, z * R, c);
+  disk(b, 0, 0, 0, 1.04, BLACK); disk(b, 0, 0, 0.05, 0.88, STEEL); disk(b, 0, 0, 0.1, 0.8, GREEN);
+  for (const y of [-0.3, 0.3]) bar(y, 0.05, 0.72, 0.12, STEEL); put(b, { at: [0, 0, R * 0.2] }, (q) => wheel(q, { r: R * 0.34, n: 6, t: R * 0.07, color: BRASS, hub: BRASS }));
+  bar(-0.74, 0.17, 1.05, 0.16, BLACK); bar(-0.58, 0.03, 1.07, 0.2, WHITE);
+  for (const [x, y] of [[0, 1], [-0.86, -0.4], [0.86, -0.4]]) { disk(b, x, y, 0.14, 0.19, BRASS, 16); disk(l, x, y, 0.16, 0.14, '#fffbe6', 16); if (x) { disk(b, x * 0.8, -0.76, 0.36, 0.06, STEEL, 8); tube(b, [[x * 0.8 * R, -0.76 * R, 0.36 * R], [x * 0.8 * R, -0.76 * R, 0.43 * R]], R * 0.16, STEEL, { seg: 14 }); } }
 };
-// The red beam in front with its two buffers. y = its middle
-const buffers = (b, R, y, z) => { block(b, -R, y - R * 0.17, z - 1, R, y + R * 0.17, z + R * 0.06, RED); for (const s of BOTH) tube(b, [[s * R * 0.66, y, z], [s * R * 0.66, y, z + R * 0.2], [s * R * 0.66, y, z + R * 0.21], [s * R * 0.66, y, z + R * 0.28]], [R * 0.07, R * 0.07, R * 0.17, R * 0.17], [STEEL, STEEL, BLACK], { seg: 14 }); };
 // Red wheels in a row at the places xs, with the rod that joins them
 const wheels = (b, xs, r) => { for (const x of xs) put(b, { at: [x, r, 0] }, (q) => wheel(q, { r: r * 0.93, n: 8, t: r * 0.17, color: RED, hub: BRASS })); block(b, Math.min(...xs) - r * 0.2, r * 0.52, r * 0.12, Math.max(...xs) + r * 0.2, r * 0.76, r * 0.24, STEEL); };
 
@@ -45,10 +42,10 @@ export default {
     for (const s of BOTH) {
       // one engine. Its nose looks to +z, and it is the same for both, only the wheels are on the side that one can see
       put([shell, lamp], { at: [0, 0, s * C], turn: -PI / 2 }, ([b, l]) => {
-        block(b, -R * 0.8, 0, 0.4 - end, R * 0.8, f, N - 1, BLACK); block(b, -W - 0.3, f - 0.7, 0.2 - end, W + 0.3, f + 0.5, N - 0.3, RED);
+        block(b, -R * 0.8, 0, 0.4 - end, R * 0.8, f, N - 1, BLACK); block(b, -W - 0.3, f - 0.7, 0.2 - end, W + 0.3, f + 0.5, N - 0.3, WHITE);
         tube(b, [[0, y, 1 - end], [0, y, N - R * 0.4]], R, GREEN, { seg: 28 }); tube(b, [[0, y, N - R * 1.15], [0, y, N - 0.5]], R * 1.03, BLACK, { seg: 28 });
-        for (let z = N - R * 1.2; z > cab - end; z -= R * 0.72) tube(b, [[0, y, z], [0, y, z - 0.9]], R * 1.025, BRASS, { seg: 28 });
-        put([b, l], { at: [0, y, N] }, ([p, q]) => front(p, q, R)); buffers(b, R, f - R * 0.12, N + 0.8);
+        for (let z = N - R * 1.2; z > cab - end; z -= R * 0.72) tube(b, [[0, y, z], [0, y, z - 0.9]], R * 1.025, WHITE, { seg: 28 });
+        put([b, l], { at: [0, y, N] }, ([p, q]) => front(p, q, R));
         // funnel and domes
         loft(b, [[0, 0.36, 0.36, BLACK], [0.2, 0.25, 0.25, BLACK], [0.56, 0.3, 0.3, BRASS], [0.6, 0.42, 0.42, BRASS], [0.72, 0.42, 0.42, BLACK], [0.72, 0.3, 0.3, BLACK], [0.5, 0, 0]].map(([v, q, w, c]) => [v * R, q * R, w * R, c]), { seg: 20, at: [0, y + R * 0.93, N - R * 0.62] });
         for (let i = 0; i < size; i++) { const z = N - R * 1.9 - i * R * 0.95; post(b, 0, y + R * 0.9, z, R * 0.27, R * 0.24, i % 2 ? DEEP : BRASS, R * 0.24, 14); dome(b, { at: [0, y + R * 1.13, z], r: R * 0.25, seg: 14, rows: 4, color: i % 2 ? DEEP : BRASS }); }
@@ -69,8 +66,8 @@ export default {
         });
       });
       smoke(shell, R * 0.62 - N, y + R * 1.5, s * C, { h: pick(1, 1.4, 4), r: pick(2, 2.3, 4), drift: R * 2, n: 8 });
-      sign({ text: '2', at: [-N - 1.9 - R * 0.06, f - R * 0.12, s * C], w: R * 0.5, h: R * 0.32, back: WHITE, ink: BLACK });
-      flagpole(shell, 2 - end + cab, s * C, { y: y + R * 1.1, h: pick(5, 6, 7), w: 4.5, d: 3, colors: [GREEN, WHITE] });
+      sign({ text: '77', at: [-N - R * 0.2, f - R * 0.14, s * C], w: R * 0.6, h: R * 0.36, back: WHITE, ink: GREEN });
+      flagpole(shell, end - cab / 2, s * C, { y: y + R * 1.1, h: pick(6, 8, 10), w: 6, d: 4, colors: [GREEN, WHITE] });
       if (size > 1) { // signals
         const z = s * (C + W + 1.4), h = pick(0, 19, 24); post(shell, -38, 0, z, 0.5, h, STEEL, 0.35, 8); put(shell, { at: [-38.6, h - 1.5, z], turn: -PI / 2, rot: [0, 0, s * 0.5] }, (b) => { for (const [u, c, d] of [[2.6, RED, 5], [3.8, WHITE, 1]]) b.box(d, 1.8, 0.4, { color: c, at: [s * u, 0, c === RED ? 0 : 0.1] }); }); lamp.ball(0.9, { color: '#5cff9a', at: [-38.8, h - 1.5, z] }, 8, 6);
       }
@@ -108,7 +105,7 @@ export default {
     const sides = ['left', 'right'], o = { rise: 0.58, color: ['#b9c6c0', '#cad5cf'], edge: BRASS, corner: false, paint: (u, row, side) => (Math.floor(Math.abs(side === 'far' ? u : u - 5.5) / 1.96) % 2 ? WHITE : GREEN) };
     const all = size > 1 ? 'all' : sides, low = tier({ rows: pick(4, 6, 6), run: 1, sides: all, ...o }); rail(low.d + 0.3, low.y + 1, RED, { sides: all, t: 0.3 });
     niche([solid, glow], ([b, l]) => {
-      const R = pick(3, 3.8, 4.7), y = R + 1.2; block(b, -R * 0.8, 0, -1.6, R * 0.8, 2, -0.1, BLACK); put([b, l], { at: [0, y, 0] }, ([p, q]) => front(p, q, R)); buffers(b, R, 1, 0);
+      const R = pick(3, 3.8, 4.7), y = R + 1.2; block(b, -R * 0.8, 0, -1.6, R * 0.8, 2, -0.1, BLACK); put([b, l], { at: [0, y, 0] }, ([p, q]) => front(p, q, R));
       tube(b, [[0, y, -R * 0.7], [0, y, -R * 0.4]], R, GREEN, { seg: 20 }); loft(b, [[0, 0.3, 0.3, BLACK], [0.5, 0.3, 0.3, BRASS], [0.6, 0.42, 0.42, BLACK], [0.7, 0.42, 0.42, BLACK], [0.7, 0, 0]].map(([v, q, w, c]) => [v * R, q * R, w * R, c]), { seg: 14, at: [0, y + R * 0.94, -R * 0.45] });
     }, { m: pick(2.2, 4, 6) });
     if (size < 3) return;
@@ -137,8 +134,8 @@ export default {
       for (let i = 0; i < 9; i++) D(i % 2 ? WOOD : WOOD2, 24 + i * 13, 82 + i * 12.5, 13, 10); P(STONE, [[0, 54], [12, 54], [12, 46], [22, 46], [22, 40], [34, 40], [34, 66], [0, 66]]);
       for (const x of [170, 205, 240]) { B('#fff3dc', x, 172, 28, 30); P(ROOF, [[x - 4, 173], [x + 14, 154], [x + 32, 173]]); } for (const x of [60, 110, 490]) { B('#7a5236', x - 3, 196, 6, 18); D('#ffd3e0', x, 188, 20, 16); }
       // an engine that looks to the middle
-      B(GREEN, 310, 156, 130, 50); B(BLACK, 296, 152, 32, 56); P(BLACK, [[304, 154], [300, 122], [324, 122], [320, 154]]); B(BRASS, 298, 116, 28, 8); D(BRASS, 365, 156, 13); B(GREEN, 420, 126, 62, 84); B(BLACK, 412, 118, 78, 10); B('#fff0a0', 436, 138, 30, 26); B(RED, 290, 206, 194, 9);
-      for (const x of [330, 376, 422, 464]) { D(RED, x, 222, 18); D(WHITE, x, 222, 7); } for (const x of [350, 396]) B(BRASS, x, 156, 6, 50); for (const [x, y, q] of [[312, 100, 12], [326, 82, 16], [346, 64, 20]]) D(WHITE, x, y, q);
+      B(GREEN, 310, 156, 130, 50); B(BLACK, 296, 152, 32, 56); P(BLACK, [[304, 154], [300, 122], [324, 122], [320, 154]]); B(BRASS, 298, 116, 28, 8); D(BRASS, 365, 156, 13); B(GREEN, 420, 126, 62, 84); B(BLACK, 412, 118, 78, 10); B('#fff0a0', 436, 138, 30, 26); B(WHITE, 290, 206, 194, 9);
+      for (const x of [330, 376, 422, 464]) { D(RED, x, 222, 18); D(WHITE, x, 222, 7); } for (const x of [350, 396]) B(WHITE, x, 156, 6, 50); for (const [x, y, q] of [[312, 100, 12], [326, 82, 16], [346, 64, 20]]) D(WHITE, x, y, q);
     }
   },
 };

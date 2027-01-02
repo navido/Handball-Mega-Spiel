@@ -3,7 +3,7 @@
 // Inside the curtains are closed, the canopy is full of stars, the stands are the quilt, and a little moon sleeps on a pillow in both corners.
 import { arcOf, arcade, beam, blob, block, brush, copies, disc, extrude, fir, gabled, gableRoof, hill, loft, onWall, post, put, quad, rampart, ringOf, road, spread, starOf, tower, tube, windows } from '../kit/parts.js';
 
-const PI = Math.PI, RED = '#d3263a', INK = '#33303f', CREAM = '#fff0d0', WHITE = '#ffffff', MOON = '#ffd95c', AMBER = '#f5b93e', WOOD = '#8a4f34', DARK = '#6c4036', LIT = '#ffe08a', STONE = '#f2d6a0', SLATE = '#3b4c80', CAP = '#5f86f0';
+const PI = Math.PI, PINE = '#2f7a58', SAND = '#b9a684', RED = '#d3263a', INK = '#33303f', CREAM = '#fff0d0', WHITE = '#ffffff', MOON = '#ffd95c', AMBER = '#f5b93e', WOOD = '#8a4f34', DARK = '#6c4036', LIT = '#ffe08a', STONE = '#dccaa6', SLATE = '#434a5c', CAP = '#5f86f0';
 
 // The quilt: squares of red, black and cream, and a yellow one now and then. It is the roof outside and the seats inside
 const patch = (i, j) => ((i + j) % 2 ? RED : (i * 3 + j) % 8 === 2 ? MOON : i % 2 ? INK : CREAM);
@@ -42,7 +42,7 @@ export default {
       });
     }
     for (const z of [55, 62, 69]) block(land, 13.3, 0, z - 0.6, 14.7, 7.5, z + 0.6, WHITE); for (const y of [2.4, 5.2]) block(land, 13.6, y, 53, 14.4, y + 1.2, 71, WHITE);
-    spread(rnd, 60, [-190, -210, 280, 170], (x, z) => free(x, z, 20) && Math.hypot(x - 88, z + 138) > 62 && !(z < -72 && x < 20) && !(z > 44 && z < 90 && x < 90) && !(x < -40 && Math.abs(z) < 26), (x, z) => fir(land, x, z, rnd(1.6, 2.5), '#2f7a58'));
+    spread(rnd, 60, [-190, -210, 280, 170], (x, z) => free(x, z, 20) && Math.hypot(x - 100, z + 148) > 62 && !(z < -72 && x < 20) && !(z > 44 && z < 90 && x < 90) && !(x < -40 && Math.abs(z) < 26), (x, z) => fir(land, x, z, rnd(1.6, 2.5), PINE));
   },
 
   house({ ground, shell, lamp, pick, size, sign }) {
@@ -89,14 +89,14 @@ export default {
   },
 
   landmark: {
-    name: { de: 'Burg Hohenzollern', en: 'Hohenzollern Castle' }, at: [88, -138], turn: -0.3, scale: 0.97,
+    name: { de: 'Burg Hohenzollern', en: 'Hohenzollern Castle' }, at: [100, -148], turn: -0.3, scale: 0.97,
     build({ land, glow, rnd }) { // a mountain like a cone, and on top a crown of slim towers
       loft(land, [[-0.5, 48, 46, '#4d8f63'], [9, 34, 33, '#3f7f5c'], [26, 16.5, 14, '#8aa880'], [26, 0, 0]], { seg: 24 });
-      spread(rnd, 110, [-46, -46, 46, 46], (x, z) => Math.hypot(x, z) > 20 && Math.hypot(x, z) < 45, (x, z) => fir(land, x, z, rnd(0.9, 1.3), '#2f7a58', '', 39 - Math.hypot(x, z) * 0.87));
-      rampart(land, ringOf(9, { rx: 17.5, rz: 14 }), { y: 23, h: 6, color: '#d9b982', top: STONE, r: 2.2 });
+      spread(rnd, 110, [-46, -46, 46, 46], (x, z) => Math.hypot(x, z) > 20 && Math.hypot(x, z) < 45, (x, z) => fir(land, x, z, rnd(0.9, 1.3), PINE, '', 39 - Math.hypot(x, z) * 0.87));
+      rampart(land, ringOf(9, { rx: 17.5, rz: 14 }), { y: 23, h: 6, color: SAND, top: STONE, r: 2.2 });
       const roof = (x0, z0, x1, z1, h, up, axis) => { block(land, x0, 25, z0, x1, h, z1, STONE); gableRoof(land, [x0, z0, x1, z1], { y: h, h: up, axis, over: 0.3, color: SLATE, ends: STONE }); windows(glow, [[x0, z1], [x1, z1]], { n: Math.round((x1 - x0) / 2.6), y: h - 4.4, w: 1, h: 2.6, round: 'point', color: LIT }); };
       roof(-12, -5, 9, 2, 36, 6, 'x'); roof(-12, -2, -6, 8, 34, 6, 'z'); roof(5, -2, 11, 8, 35, 6, 'z');
-      for (const [x, z, r, h, up] of [[-13, 7, 1.7, 36, 9], [-5.4, 3, 1.5, 40, 9], [-1, -4, 2, 44, 10], [4, 3, 1.5, 41, 9], [12, 7, 1.9, 38, 10], [11.5, -3, 1.7, 43, 9], [-12, -4, 1.7, 40, 9]]) { tower(land, { at: [x, z], y: 25, seg: 8, parts: [[h - 27, r, STONE], [2, r * 1.3, '#d9b982']], roof: { h: up, color: SLATE } }); windows(glow, [[x - 1, z + r], [x + 1, z + r]], { n: 1, y: h - 6, w: 0.9, h: 2.6, round: 'point', color: LIT }); }
+      for (const [x, z, r, h, up] of [[-13, 7, 2.2, 33, 5], [-8, 3, 1.3, 38, 7], [0, -4, 1.5, 40, 8], [4, 3, 1.4, 43, 8], [12, 7, 2.1, 36, 7], [10, -3, 2, 46, 8], [-12, -4, 1.7, 37, 6]]) { tower(land, { at: [x, z], y: 25, seg: 8, parts: [[h - 27, r, STONE], [2, r * 1.3, SAND]], roof: { h: up, color: SLATE } }); windows(glow, [[x - 1, z + r], [x + 1, z + r]], { n: 1, y: h - 6, w: 0.9, h: 2.6, round: 'point', color: LIT }); }
     },
   },
 
@@ -117,7 +117,7 @@ export default {
     r.band(H - 0.6, 1.2, AMBER, { t: 0.95 });
     r.mural({ from: c, to: 2 * Z - c, y0: low, y1: low + pick(7.6, 7.6, 9.4), frame: AMBER, out: 0.5 });
     // a moon on a pillow in the corners
-    r.niche([walls, glow], ([b, l]) => { blob(b, [0, 1.3, 0], [4, 1.3, 2.9], WHITE, { e: 3, low: 0, seg: 16, rows: 8 }); put([b, l], { at: [0, 4, 0], scale: 3, rot: [0.1, 0, -0.12] }, (q) => moon(q, 20)); }, { scale: pick(0.82, 1, 1.3) });
+    r.niche([walls, glow], ([b, l]) => { blob(b, [0, 1, 0], [4, 1, 2.9], WHITE, { e: 3, low: 0, seg: 16, rows: 8 }); put([b, l], { at: [0, 3.5, 0], scale: 2.9, rot: [0.1, 0, -0.12] }, (q) => moon(q, 20)); }, { scale: pick(0.82, 1, 1.3) });
     // the canopy: dark blue cloth between cords, full of stars
     r.shell((u, v) => 2.6 * Math.sin(v * PI) + 0.5 * Math.abs(Math.sin(u * 7 * PI)), { nx: 28, nz: 12, color: (i) => (i % 4 > 1 ? '#3546a0' : '#2c3b8e'), end: '#2c3b8e' }); r.arches({ color: CREAM, step: 11, foot: H - 0.6, w: 0.35 });
     for (let i = 0, x = -24; x < X - 3; x += pick(7, 6, 5.5), i++) for (const z of pick([-8, 0, 8], [-12, -4, 4, 12], [-17, -8.5, 0, 8.5, 17])) put(lamps, { at: [x + z * 0.1, H - 0.7, z + i % 2 * 2], turn: i + z }, (b) => extrude(b, starOf(5, i % 3 ? 1.1 : 1.7), { axis: 'y', to: 0.15, color: i % 2 ? '#fff6d0' : MOON }));
@@ -127,14 +127,15 @@ export default {
   mural(g, w, h) {
     const { box, disk, poly, sky } = brush(g);
     sky(w, h, '#1f2f86', '#a88be0'); for (let i = 0; i < 60; i++) disk('#fff3c0', (i * i * 37) % w, (i * 47) % 150, 1.5 + i % 3);
-    disk('#4a5cb8', 215, 104, 84); disk(MOON, 215, 104, 72); for (const [x, y, q] of [[172, 74, 10], [252, 140, 12], [180, 146, 8]]) disk(AMBER, x, y, q);
+    disk(MOON, 215, 104, 72); disk(AMBER, 252, 140, 12);
     for (const q of [-26, 26]) { g.strokeStyle = INK; g.lineWidth = 6; g.beginPath(); g.arc(215 + q, 96, 13, 0.3, 2.84); g.stroke(); } g.beginPath(); g.arc(215, 122, 14, 0.3, 2.84); g.stroke();
     const sheep = (x, y, a) => { g.save(); g.translate(x, y); g.rotate(a); for (const q of [-18, -10, 12, 20]) poly(INK, [[q * 0.7, 10], [q * 1.3, 30]], 5); for (const [u, v] of [[-18, 0], [0, -8], [18, 0], [-8, 8], [10, 8]]) disk(WHITE, u, v, 15); disk(INK, 36, -8, 12, 9); disk(INK, 27, -14, 7, 4); g.restore(); };
     sheep(92, 128, -0.9); sheep(150, 32, -0.5); sheep(286, 32, 0.5); sheep(345, 120, 0.9);
-    poly('#3a5f8a', [[330, h], [560, 150], [720, 150], [960, h]]); poly('#4f86a0', [[330, h], [560, 150], [610, 150], [520, h]]);
-    box(STONE, 556, 118, 172, 36); box('#d9b982', 590, 84, 104, 40); poly(CAP, [[584, 86], [604, 62], [682, 62], [700, 86]]);
-    for (const [x, y, q] of [[560, 84, 9], [586, 66, 9], [612, 50, 10], [642, 36, 12], [672, 54, 10], [698, 62, 9], [722, 80, 10]]) { box(STONE, x - q, y, q * 2, 150 - y); poly(CAP, [[x - q - 4, y + 1], [x, y - 32], [x + q + 4, y + 1]]); box(LIT, x - 3, y + 12, 6, 13); }
-    for (let i = 0; i < 9; i++) box(LIT, 594 + i * 11, 96, 5, 12);
+    poly('#3f7f5c', [[330, h], [556, 146], [796, 146], [1010, h]]); for (let i = 0; i < 30; i++) { const x = 530 + (i * 83) % 300, y = 164 + i % 4 * 14; poly(PINE, [[x - 10, y + 22], [x, y - 16], [x + 10, y + 22]]); }
+    // the real one: a long wall with teeth, round towers with flat tops, and slim towers of every height that stand close together on one side
+    box(SAND, 600, 92, 160, 60); poly(SLATE, [[594, 94], [612, 72], [744, 72], [766, 94]]);
+    for (const [x, y, q, t] of [[596, 84, 8, 20], [634, 62, 6, 20], [690, 50, 7, 26], [716, 30, 10, 30], [742, 66, 7, 22], [552, 104, 15], [786, 112, 17]]) { box(STONE, x - q, y, q * 2, 150 - y); box(LIT, x - 3, y + 11, 5, 11); if (t) poly(SLATE, [[x - q - 3, y + 1], [x, y - t], [x + q + 3, y + 1]]); else for (const k of [-1, 0, 1]) box(STONE, x + k * q * 0.8 - 4, y - 6, 8, 7); }
+    box(SAND, 538, 126, 266, 28); for (let i = 0; i < 17; i++) box(STONE, 538 + i * 16, 120, 9, 14);
     for (let i = 0; i < 44; i++) disk(i % 3 ? '#e8dcff' : WHITE, (i * 131) % 1060 - 10, 236 - (i % 4) * 7 + (i * 7) % 20, 44, 17);
   },
 };

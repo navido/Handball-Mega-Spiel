@@ -5,7 +5,7 @@
 import { beam, beast, block, brush, copies, disc, extrude, face, gabled, gableRoof, nave, path, post, put, quad, ringOf, road, spread, tower, tree, tube, wheel, windows } from '../kit/parts.js';
 
 const PI = Math.PI, GREEN = '#15924c', RED = '#e0313d', WHITE = '#ffffff', BRASS = '#f2bd45', GOLD = '#c98a24', DARK = '#5a2f1e', LIT = '#ffe27a', IRON = '#3d3540';
-const COPPER = ['#bf6638', '#cc7344', '#dc8a5c', '#f0b48e', '#ffe2c8'], ROSE = ['#7a3b28', '#8a4630', '#9e5538', '#bd7450', '#e5aa86'], STONE = '#d6c199', SHADE = '#9c8560', GLASS = '#34506e', SLATE = '#66757f', TILES = '#b4503a', GRASS = '#84b95c', ELBE = '#3c9ad6', SPIRE = '#a08c68', STEP = '#c97a4c', SAND = '#e2cf9f', HORSES = ['#b06a3c', '#d08c50', '#96583a', '#e0ac70'], MANE = '#3a2219';
+const COPPER = ['#bf6638', '#cc7344', '#dc8a5c', '#f0b48e', '#ffe2c8'], ROSE = ['#7a3b28', '#8a4630', '#9e5538', '#bd7450', '#e5aa86'], STONE = '#94846a', SHADE = '#685a47', GLASS = '#27364a', ROPE = '#fff3d0', SLATE = '#66757f', TILES = '#b4503a', GRASS = '#84b95c', ELBE = '#3c9ad6', STEP = '#c97a4c', SAND = '#e2cf9f', HORSES = ['#b06a3c', '#d08c50', '#96583a', '#e0ac70'], MANE = '#3a2219';
 
 // Riveted plates on any surface. colors = from dark to bright: the plates that look to the light shine like metal. P(u, v) = a point of it, u and v from 0 to 1, n x m plates. The side that is seen has u to the right and v up.
 // q = size of the rivets, hole(i, j) = a round window in this plate, on the Builder l
@@ -27,12 +27,12 @@ const ring = (b, rx, ry, y, w, zs, n = 44) => {
   for (let k = 1; k < n; k += 2) { const [u, v] = on(k, w * 0.45); tube(b, [[u, v, zs[0][0] - w * 0.25], [u, v, zs[zs.length - 1][1] + w * 0.25]], w * 0.3, IRON, { seg: 6 }); }
 };
 // The ball in the three sizes: x = its middle, y = height of the middle, r = half sizes. K = direction across the seam
-const ballOf = (pick) => ({ x: pick(-3, 2, 9), y: pick(0, 5, 11), r: [pick(34, 39, 46), pick(19, 27, 35), pick(24, 27, 36)] }), K = Math.SQRT1_2, reach = (r) => 1 / Math.hypot(K / r[0], K / r[2]);
+const ballOf = (pick) => ({ k: pick(1.3, 1.1, 1), x: pick(-3, 2, 9), y: pick(3, 5, 10), r: [pick(34, 39, 46), pick(22, 27, 33), pick(24, 27, 36)] }), K = Math.SQRT1_2, reach = (r) => 1 / Math.hypot(K / r[0], K / r[2]);
 // A pair of horses, t metres from the ball, s = side of the ball. They lean forward and pull
-const pair = (b, { x, r }, s, t) => put(b, { at: [x + s * K * (reach(r) + t), 0, s * K * (reach(r) + t)], turn: s > 0 ? PI / 4 : -PI * 0.75 }, (c) => {
+const pair = (b, { x, r, k }, s, t) => put(b, { at: [x + s * K * (reach(r) + t), 0, s * K * (reach(r) + t)], turn: s > 0 ? PI / 4 : -PI * 0.75, scale: k }, (c) => {
   for (const q of [-1, 1]) {
     put(c, { at: [q * 1.9, 0.1, 0], scale: 3, rot: [0.1, 0, 0] }, (d) => { beast(d, { color: HORSES[Math.round(t + q + s + 9) % 4], dark: '#8a5434', leg: 1.1, fat: 0.4, neck: [0.5, 0.85], head: 0.27, tail: [-0.3, -0.5] }); d.box(0.14, 1.1, 0.3, { color: MANE, at: [0, 2.1, 0.78], rot: [0.53, 0, 0] }); beam(d, [0, 2.3, 1.2], [0, 2.02, 1.66], 0.26, MANE); d.box(0.78, 0.42, 0.8, { color: q * s > 0 ? GREEN : RED, at: [0, 1.56, -0.1] }); d.box(0.62, 0.8, 0.16, { color: BRASS, at: [0, 1.55, 0.66], rot: [-0.3, 0, 0] }); });
-    path(c, [[q * 0.6, 4, 2], [q * 0.6, 4, -4]], 0.35, SAND);
+    path(c, [[q * 0.6, 4, 2], [q * 0.6, 4, -4]], 0.6, ROPE);
   }
 });
 
@@ -65,15 +65,15 @@ export default {
       put(shell, { at: [x + s * K * d, 5.5, s * K * d], turn: s > 0 ? PI / 4 : -PI * 0.75 }, (b) => {
         b.ball(2.4, { color: BRASS, at: [0, 0, 0], scale: [1, 1, 0.6] }, 14, 8); tube(b, [...Array(11).keys()].map((i) => [Math.cos(i * PI / 5) * 1.7, -0.6, 2.2 + Math.sin(i * PI / 5) * 1.7]), 0.4, IRON);
       });
-      const at = (t, h) => [x + s * K * t, h, s * K * t]; path(shell, [at(d + 3.4, 4.9), at(R + 3, 4.4)], 0.9, SAND);
-      for (const t of pick([7.7], [5.6, 12.4], [5.6, 12.4])) pair(shell, ball, s, t);
+      const at = (t, h) => [x + s * K * t, h, s * K * t]; path(shell, [at(d + 3.4, 4.9), at(R + 3, 4.4)], 1.3, ROPE);
+      for (const t of pick([5.4], [5.6, 11.9], [5.6, 12.4])) pair(shell, ball, s, t);
     }
     // the seam
     put(shell, { at: [x, 0, 0], turn: PI * 1.25 }, (b) => ring(b, R, r[1], y, w, [[-T, -0.25], [0.25, T]]));
     // the door: a round hatch, its lid stands open. Above it the valve, through which the air went out
     const h = pick(4.6, 5.2, 6), c = h + 0.1; tube(shell, [[-30, c, 0], [-42, c, 0]], h + 1, GOLD, { seg: 24 });
     put([shell, lamp], { at: [-42, 0, 0], turn: -PI / 2 }, ([b, l]) => { ring(b, h + 0.4, h + 0.4, c, 1, [[-1, 0.7]], 32); face(l, ringOf(24, { rx: h }).map(([u, v]) => [u, v + c, 0.1]), [0, 0, 1], '#ffdc8a'); });
-    put(shell, { at: [-42.4, c, -h - 1.6], turn: 2.3 }, (b) => put(b, { at: [h * 0.62, 0, 0], scale: [0.62, 0.95, 1] }, (q) => { tube(q, [[0, 0.2, -0.5], [0, 0.2, 0.5]], h, BRASS, { seg: 20 }); for (const z of [-0.7, 0.7]) put(q, { at: [0, 0, z] }, (f) => wheel(f, { r: h * 0.5, n: 6, color: RED })); }));
+    put(shell, { at: [-42.4, c, -h - 1.6], turn: 2.3 }, (b) => put(b, { at: [h * 0.62, 0, 0], scale: [0.62, 0.95, 1] }, (q) => { tube(q, [[0, 0.2, -0.5], [0, 0.2, 0.5]], h, BRASS, { seg: 20 }); put(q, { at: [0, 0, -0.7] }, (f) => wheel(f, { r: h * 0.5, n: 6, color: RED })); }));
     const top = c + h + 1; post(shell, -38.5, top - 1, 0, 1.5, 7.4, GOLD, 1.1, 12); put(shell, { at: [-38.5, top + 6.6, 0], turn: -PI / 2 }, (b) => wheel(b, { r: pick(3, 3.5, 4.2), n: 6, t: 0.8, color: RED, hub: BRASS }));
     sign({ at: [-43, top + 1.5, 0], w: pick(14, 15.5, 18), h: pick(2.6, 2.9, 3.4), back: GREEN });
     if (size > 2) { // the air pump
@@ -85,22 +85,22 @@ export default {
   landmark: {
     name: { de: 'Magdeburger Dom', en: 'Magdeburg Cathedral' }, at: [92, -126], turn: -0.35,
     build({ land }) { // it looks to +z, like everything in a landmark
-      const o = { h: 18, rise: 10, color: STONE, shade: SHADE, roof: SLATE, lit: [land, GLASS] }, glass = (wall, n, y, w, h, c = GLASS, frame) => windows(land, wall, { n, y, w, h, round: 'point', color: c, frame }), gable = (box, y, h, axis) => gableRoof(land, box, { y, h, axis, color: SLATE, ends: STONE, rim: STONE, over: 0.1 });
+      const o = { h: 13, rise: 8, color: STONE, shade: SHADE, roof: SLATE, lit: [land, GLASS] }, glass = (wall, n, y, w, h, c = GLASS, frame) => windows(land, wall, { n, y, w, h, round: 'point', color: c, frame }), gable = (box, y, h, axis) => gableRoof(land, box, { y, h, axis, color: SLATE, ends: STONE, rim: STONE, over: 0.1 });
       for (const s of [-1, 1]) {
         // two equal towers: square below, eight sides above, spires of stone
-        const x = s * 8.6; tower(land, { at: [x, 0], parts: [[11, 4.8, STONE], [0.9, 5.2, SHADE], [11, 4.6, STONE], [0.9, 5, SHADE]] });
-        tower(land, { at: [x, 0], y: 23.8, seg: 8, parts: [[7.5, 4, STONE], [0.8, 4.4, SHADE], [6, 3.5, STONE], [0.8, 3.8, SHADE]], roof: { h: 13, color: SPIRE, tip: SHADE } });
-        for (const q of [-1, 1]) for (const e of [-1, 1]) tower(land, { at: [x + q * 4, e * 4], y: 23.8, parts: [[2.5, 0.6, STONE]], roof: { h: 3, color: SHADE, tip: SHADE } });
-        for (const [y, h] of [[2, 8], [13.4, 8.4], [25, 5.6], [33, 4.4]]) { const z = y > 30 ? 3.4 : y > 20 ? 3.85 : 4.85; for (const wall of [[[x - 4, z], [x + 4, z]], [[x + s * z, s * 4], [x + s * z, -s * 4]]]) glass(wall, y > 20 ? 1 : 2, y, 1.7, h); }
+        const x = s * 6.4; tower(land, { at: [x, 0], parts: [[14, 4.8, STONE], [0.9, 5.2, SHADE], [14, 4.6, STONE], [0.9, 5, SHADE]] });
+        tower(land, { at: [x, 0], y: 29.8, seg: 8, parts: [[9, 3.9, STONE], [0.8, 4.3, SHADE]], roof: { h: 12, color: SHADE } });
+        for (const q of [-1, 1]) for (const e of [-1, 1]) tower(land, { at: [x + q * 4, e * 4], y: 29.8, parts: [[3, 0.6, STONE]], roof: { h: 3, color: SHADE } });
+        for (const [y, h] of [[2, 10], [17, 10], [31, 6.5]]) { const z = y > 20 ? 3.75 : 4.85; for (const wall of [[[x - 4, z], [x + 4, z]], [[x + s * z, s * 4], [x + s * z, -s * 4]]]) glass(wall, y > 20 ? 1 : 2, y, 1.7, h); }
         // the side aisle with its row of gables
         for (let i = 0; i < 5; i++) { const z = -9 - i * 6.6, a = s * 9; block(land, a - 3, 0, z - 3.1, a + 3, 9, z + 3.1, STONE); gable([a - 3, z - 3.1, a + 3, z + 3.1], 9, 5, 'x'); glass([[s * 12, z + s * 3], [s * 12, z - s * 3]], 1, 2, 2.6, 8); }
       }
       // the narrow front between the towers with the portal and the large window
-      block(land, -3.8, 0, -5, 3.8, 27, 4.6, STONE); gable([-3.8, -5, 3.8, 4.6], 27, 7.5, 'z');
-      const front = [[-3.8, 4.6], [3.8, 4.6]]; glass(front, 1, 0, 4.2, 8.5, DARK, [land, SHADE]); glass(front, 1, 11, 4.4, 12, GLASS, [land, SHADE]); glass(front, 3, 24.6, 1.2, 4);
+      block(land, -2, 0, -5, 2, 30, 4.6, STONE); gable([-2.4, -5, 2.4, 4.6], 30, 5, 'z');
+      const front = [[-3, 4.95], [3, 4.95]]; glass(front, 1, 0, 3, 8, DARK, [land, STONE]); glass(front, 1, 12, 2.6, 14, GLASS, [land, SHADE]);
       put(land, { at: [0, 0, -4] }, (b) => nave(b, { w: 13, l: 54, n: 8, ...o }));
       put(land, { at: [-14, 0, -45], turn: -PI / 2 }, (b) => nave(b, { w: 11, l: 28, n: 3, ...o }));
-      tower(land, { at: [0, -45], y: 26, seg: 8, parts: [[4, 1.2, SLATE]], roof: { h: 8, color: SLATE } });
+      tower(land, { at: [0, -45], y: 19, seg: 8, parts: [[4, 1.2, SLATE]], roof: { h: 8, color: SLATE } });
     },
   },
 
@@ -140,14 +140,14 @@ export default {
     for (let i = 0; i < 24; i++) { const x = i * 45; if (Math.abs(x - 512) > 190) { box('#f0dfba', x, 138, 36, 50); poly(TILES, [[x - 4, 140], [x + 18, 114], [x + 40, 140]]); box(GLASS, x + 13, 150, 10, 14); } }
     box(ELBE, 0, 176, w, 20); box(GRASS, 0, 190, w, 70);
     // the cathedral
-    box(SHADE, 560, 90, 150, 100); poly(SLATE, [[545, 92], [560, 56], [700, 56], [716, 92]]); for (const x of [610, 645, 680]) box(GLASS, x, 108, 10, 46);
-    box(STONE, 482, 70, 60, 120); poly(STONE, [[486, 72], [512, 36], [538, 72]]); disk(GLASS, 512, 84, 12, 22);
-    for (const x of [462, 562]) { box(STONE, x - 24, 84, 48, 110); box(STONE, x - 19, 48, 38, 40); poly(SPIRE, [[x - 19, 47], [x, 4], [x + 19, 47]]); for (const q of [-10, 10]) box(GLASS, x + q - 4, 96, 8, 32); box(GLASS, x - 4, 56, 8, 22); }
+    box(STONE, 540, 104, 170, 86); poly(SLATE, [[535, 106], [550, 76], [700, 76], [716, 106]]); for (const x of [610, 645, 680]) box(GLASS, x, 116, 10, 46);
+    box(SHADE, 494, 70, 36, 120);
+    for (const x of [481, 543]) { box(STONE, x - 24, 64, 48, 130); box(STONE, x - 19, 36, 38, 40); poly(SHADE, [[x - 19, 37], [x, 1], [x + 19, 37]]); for (const q of [-10, 10]) box(GLASS, x + q - 4, 84, 8, 32); box(GLASS, x - 4, 44, 8, 18); }
     // the ball
     disk(ROSE[1], 512, 186, 66, 58); poly(COPPER[2], ringOf(30, { x: 512, z: 186, rx: 66, rz: 58 }).map(([u, v]) => [Math.max(u, 512), v]));
     box(GOLD, 500, 120, 24, 132); box(BRASS, 503, 120, 8, 132); box(BRASS, 514, 120, 8, 132); for (let i = 0; i < 6; i++) box(IRON, 497, 130 + i * 21, 30, 6);
     for (const q of [-1, 1]) {
-      poly(SAND, [[512 + q * 66, 190], [512 + q * 440, 190]], 5);
+      poly(ROPE, [[512 + q * 66, 190], [512 + q * 440, 190]], 7);
       for (let i = 0; i < 4; i++) {
         const X = 512 + q * (130 + i * 94), c = HORSES[i], at = (...p) => p.map(([u, v]) => [X + q * u, v]);
         for (const [u, e] of [[-24, -36], [-16, -24], [18, 10], [24, 34]]) poly(MANE, at([u, 200], [e, 240]), 7); poly(MANE, at([-28, 184], [-42, 206]), 7); disk(c, X, 192, 33, 17); poly(c, at([22, 186], [40, 160]), 17); poly(c, at([40, 160], [56, 168]), 13); poly(MANE, at([20, 172], [34, 150]), 7); box(i % 2 ? RED : GREEN, X - 14, 174, 28, 20); disk(IRON, X + q * 43, 158, 2.5);

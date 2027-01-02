@@ -4,7 +4,7 @@
 import { arcOf, arcade, arch, block, brush, copies, disc, extrude, face, fall, fir, gabled, hill, loft, onWall, put, quad, ringOf, road, sidesOf, spread, tree, tube } from '../kit/parts.js';
 
 const PI = Math.PI, BLUE = '#1672e0', NAVY = '#0c3f94', SHINE = '#7cc0ff', WHITE = '#ffffff', RIB = '#cfdbe8', YELLOW = '#ffc928', AMBER = '#f0ac1c', POOL = '#3c9ad6', PALE = '#bdeaff', FLOW = '#00a0ea';
-const LAWN = '#6fb84f', SAND = '#e6d6b0', WALL = '#8a9498', JOINT = '#566168', WOOD = '#4f9648', MOSS = '#5fa84e', FIR = '#2f7448', BANK = '#a8d878', CREST = '#dcdcd4', DEEP = '#2c6c9c';
+const LAWN = '#6fb84f', SAND = '#e6d6b0', WALL = '#69747c', JOINT = '#465058', WOOD = '#4f9648', MOSS = '#5fa84e', FIR = '#2f7448', BANK = '#a8d878', CREST = '#dcdcd4', DEEP = '#2c6c9c', INK = '#2c2c34';
 
 // A rubber boot as one smooth skin. The toe is at x0, the heel at x1, xs = front of the shaft. W = half width, V = that of the shaft, s = height of the sole, h = of the foot, T = of the shaft.
 // It returns on(a, v, fn): a = angle around it (PI = toe, PI / 2 = +z), v = 0 at the sole, 0.4 on top of the toe, 0.62 to 1 the shaft. fn(u, w, d) = a point beside it on the skin
@@ -44,7 +44,7 @@ export default {
     for (const [x, z, r] of [[-84, 22, 7], [-112, -24, 9], [-66, -28, 6], [8, 92, 9], [-60, 78, 7], [84, 50, 8]]) { disc(ground, x, z, r + 1.2, r * 0.6 + 1.2, '#b5a678'); disc(ground, x, z, r, r * 0.6, POOL); disc(ground, x - 1, z, r * 0.5, r * 0.26, PALE); }
     for (const [x, z, rx, h] of [[-120, -250, 150, 30], [250, -230, 110, 40], [20, -270, 120, 34]]) hill(land, x, z, { rx, h, color: MOSS, cap: WOOD });
     for (const [x, z, t, c] of [[-30, 62, 0.3, WHITE], [20, 66, -0.2, YELLOW], [69, 36, 1, WHITE]]) put(land, { at: [x, 0.5, z], turn: t, scale: 1.5 }, (b) => extrude(b, [[-4, 2], [-1.6, 1.6], [0, 4.6], [1.6, 1.6], [4, 2], [2.4, -0.4], [-2.4, -0.4]], { from: -0.9, to: 0.9, color: c, edge: c === WHITE ? RIB : AMBER }));
-    copies(land, [[-96, -62, 0.5], [-76, -74, 0.2], [-112, -84, 0.6], [-54, -84, 0], [-88, -102, 0.3], [-30, -92, -0.1]].map(([x, z, turn]) => ({ at: [x, 0, z], turn })), (b) => gabled(b, { w: 12, h: 9, d: 13, top: 7, wall: '#fbf7ee', roof: '#4c5866', beams: '#2c2c34', panes: '#2f8f58' }));
+    copies(land, [[-96, -62, 0.5], [-76, -74, 0.2], [-112, -84, 0.6], [-54, -84, 0], [-88, -102, 0.3], [-30, -92, -0.1]].map(([x, z, turn]) => ({ at: [x, 0, z], turn })), (b) => gabled(b, { w: 12, h: 9, d: 13, top: 7, wall: '#fbf7ee', roof: '#4c5866', beams: INK, panes: '#2f8f58' }));
     ['#f2545b', '#ff9c3c', '#ffe04a', '#55c96a', '#3c8cf0'].forEach((c, i) => arch(air, [i * 5 - 165, -5, -215], [35 - i * 5, -5, -235], 84 - i * 5, 5, c, 20));
     spread(rnd, 62, [-200, -215, 270, 160], (x, z) => free(x, z, 20) && Math.hypot(x - 94, z + 140) > 88 && !(x < -14 && x > -126 && z < -46 && z > -116) && !(z > 30 && z < 82 && x < 90)  && Math.abs(x - 76) > 20, (x, z, i) => (i % 3 ? fir(land, x, z, rnd(1.4, 2.2), i % 2 ? FIR : WOOD) : tree(land, x, z, rnd(1.4, 2.2), ['#58ab4a', '#74c05a'])));
   },
@@ -77,7 +77,7 @@ export default {
       const n = 16, L = 68, H = 36, at = (u, y) => [u * L, y, (1 - u * u) * 15 + (H - y) * 0.42 + 2];
       for (const q of [-1, 1]) hill(land, q * 88, -6, { rx: 36, rz: 48, h: 50, color: MOSS, cap: WOOD, seed: q + 2 }); hill(land, 0, -70, { rx: 104, rz: 34, h: 50, color: MOSS, cap: WOOD, seed: 7 });
       for (const [x, z] of [[68, 1], [46, 8]]) block(glow, -x, 30, -50, x, 32 + z / 20, z, '#3f9fe0');
-      for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const a = i / n * 2 - 1, e = a + 1.96 / n, y = k * 12, c = ['#747f86', WALL, '#a0a8a8'][k]; quad(land, at(a, y), at(e, y), at(e, y + 11.6), at(a, y + 11.6), c); quad(land, at(a, y + 11.6), at(e, y + 11.6), at(e, y + 12), at(a, y + 12), JOINT); quad(land, at(e, y), at(a + 2 / n, y), at(a + 2 / n, y + 12), at(e, y + 12), JOINT); }
+      for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const a = i / n * 2 - 1, e = a + 1.96 / n, y = k * 12, c = ['#5c676e', WALL, '#77828a'][k]; quad(land, at(a, y), at(e, y), at(e, y + 11.6), at(a, y + 11.6), c); quad(land, at(a, y + 11.6), at(e, y + 11.6), at(e, y + 12), at(a, y + 12), JOINT); quad(land, at(e, y), at(a + 2 / n, y), at(a + 2 / n, y + 12), at(e, y + 12), JOINT); }
       for (let i = 0; i < n; i++) { const p = at(i / n * 2 - 1, H), e = at((i + 1) / n * 2 - 1, H), wall = [[p[0], p[2]], [e[0], e[2]]]; arcade(land, wall, { n: 2, y: H - 3.6, h: 4.6, color: CREST, edge: JOINT, pane: [land, '#4c5a66'] }); onWall(land, wall, (b, l) => { block(b, 0, H + 1, -5, l, H + 1.5, 1.8, CREST); block(b, 0, H + 1.5, 1.3, l, H + 2.8, 1.8, CREST); }); }
       // the water comes over the crest in the middle and shoots out at the foot
       put(glow, { at: [0, 0, 32.9], rot: [-0.398, 0, 0] }, (b) => { for (const x of [-11, 0, 11]) fall(b, x - 4.6, x + 4.6, 1.5, 35.5, 0.5, 1.6, FLOW); }); for (const x of [-26, 26]) put([land, glow], { at: [x, 0, 27] }, ([b, l]) => { block(b, -4, 0, -6, 4, 9, 4, CREST); tube(l, arcOf([0, 6, 4], [0, 4, 22], 3, 6, true), 1.6, PALE, { top: 3 }); });
@@ -94,7 +94,7 @@ export default {
     niche(solid, (b, q, sit) => {
       put(b, { turn: PI / 2 }, small);
       for (let i = 0; i <= size; i++) sit((i - size / 2) * 0.8 / k, pick(4.3, 4.5, 4.75), -1.9);
-    }, { scale: [k, pick(1, 1.3, 1.9), k] });
+    }, { scale: [k, pick(1, 1.3, 1.4), k] });
     if (size < 3) return;
     tier({ at: low.d + 0.8, rows: 5, run: 1, y: low.y + 2.9, rise: 0.72, sides: two, ...o, float: 1 }); rail(low.d + 0.4, low.y + 2.85, WHITE, { sides: two, t: 0.6 }); ribbon(low.d + 0.72, low.y + 2, 0.8, [FLOW, PALE, WHITE], { sides: two, len: 1.4 });
   },
@@ -118,10 +118,10 @@ export default {
     for (let i = 0; i < 40; i++) { const x = (i * 83) % 300 + (i % 2 ? 0 : 730), y = 118 + (i * 37) % 80; poly(i % 3 ? FIR : WOOD, [[x - 14, y + 16], [x, y - 28], [x + 14, y + 16]]); }
     poly(WALL, [[290, 96], [734, 96], [690, 210], [334, 210]]); for (let i = 1; i < 11; i++) poly(JOINT, [[290 + i * 40.4, 100], [334 + i * 32.4, 208]], 2); for (const y of [134, 172]) box(JOINT, 302, y, 420, 3);
     box(CREST, 282, 86, 460, 14); for (const x of [452, 496, 540]) { box('#4c5a66', x, 100, 32, 12); poly(FLOW, [[x + 2, 108], [x + 30, 108], [x + 32, 210], [x, 210]]); for (const q of [7, 16, 25]) poly(WHITE, [[x + q, 114], [x + q, 204]], 3); }
-    box('#7cc05c', 0, 204, w, 60); disk(POOL, 512, 226, 200, 20); for (let i = 0; i < 9; i++) disk(WHITE, 440 + i * 18, 212, 13, 8);
-    for (const [x, c, k] of [[90, '#e8433c', '#8a5a34'], [250, YELLOW, '#f0c090'], [770, '#55b96a', '#5a3a28'], [930, '#f27aa0', '#f0c090']]) {
+    box('#7cc05c', 0, 204, w, 60); disk(POOL, 512, 226, 200, 20); for (let i = 0; i < 9; i++) disk(WHITE, 440 + i * 18, 212, 13);
+    for (const [x, c, k] of [[90, '#e8433c', '#a8703f'], [250, YELLOW, '#f0c090'], [770, '#55b96a', '#8a5836'], [930, '#f27aa0', '#f0c090']]) {
       disk(POOL, x, 240, 62, 12); for (const q of [-1, 1]) { poly(PALE, [[x + q * 30, 236], [x + q * 50, 206]], 7); poly(NAVY, [[x + q * 8, 196], [x + q * 15, 212]], 9); poly(BLUE, [[x + q * 15, 212], [x + q * 16, 226], [x + q * 25, 227]], 13); poly(c, [[x, 166], [x + q * 32, 146]], 9); }
-      poly(c, [[x - 11, 158], [x + 11, 158], [x + 19, 198], [x - 19, 198]]); disk(k, x, 142, 16); disk(c, x, 133, 18, 11); for (const q of [-6, 6]) disk(NAVY, x + q, 144, 2.5); disk(WHITE, x, 151, 5, 2.5);
+      poly(c, [[x - 11, 158], [x + 11, 158], [x + 19, 198], [x - 19, 198]]); disk(k, x, 142, 16); disk(c, x, 133, 18, 11); for (const q of [-6, 6]) disk(INK, x + q, 143, 2.5); poly(INK, [[x - 5, 150], [x, 153], [x + 5, 150]], 2.5);
     }
   },
 };

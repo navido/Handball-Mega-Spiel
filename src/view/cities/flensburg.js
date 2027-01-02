@@ -2,9 +2,9 @@
 // The building IS a giant toy car park: a road with red and white kerbs winds around it up to the roof, where a roundabout with a tree waits.
 // Traffic lights stand at its corners, outside and inside. The roof inside is a play mat with roads, and the dashes of the road are the lamps.
 // One more turn of the road for every size. The landmark is the Nordertor, the old gate of brick.
-import { arcade, arcOf, beam, blob, block, boat, brush, copies, disc, extrude, field, gabled, gableRoof, lattice, loft, onWall, path, post, put, quad, ringOf, road, spread, tree, windows } from '../kit/parts.js';
+import { arcade, arcOf, blob, block, boat, brush, copies, disc, extrude, field, gabled, gableRoof, loft, onWall, path, post, put, quad, ringOf, road, spread, tree, windows } from '../kit/parts.js';
 
-const PI = Math.PI, BLUE = '#2450c8', RED = '#e5283a', AMBER = '#ffb11c', GREEN = '#1fd06a', WHITE = '#ffffff', STONE = '#d3d8e2', SHADE = '#9aa4b6', TAR = '#68728a', INK = '#232b45', LIT = '#ffd66b', LAWN = '#62b04f', BRICK = '#b8452f', TILE = '#9c3a30', SAND = '#e9dcc4', LEAF = ['#3f9a4c', '#58b45c'];
+const PI = Math.PI, BLUE = '#2450c8', RED = '#e5283a', AMBER = '#ffb11c', GREEN = '#1fd06a', WHITE = '#ffffff', STONE = '#d3d8e2', SHADE = '#9aa4b6', TAR = '#68728a', INK = '#232b45', LIT = '#ffd66b', LAWN = '#62b04f', BRICK = '#b8965c', BROWN = '#86663a', TILE = '#9c3a30', SAND = '#e9dcc4', LEAF = ['#3f9a4c', '#58b45c'];
 const CARS = [RED, '#ffcf24', BLUE, '#22b565', '#ff7f2a', WHITE, '#9a4fd8'], KERB = (i) => (i % 2 ? WHITE : RED);
 
 // a toy car, 7 m long, it drives to its +x. bs = [Builder, Builder for its lights]
@@ -26,13 +26,13 @@ export default {
   id: 'flensburg',
   name: { de: 'Ampel-Arena', en: 'Traffic Light Arena' }, hello: { de: 'FREIE FAHRT!', en: 'GREEN LIGHT!' }, colors: [BLUE, WHITE],
   look: { out: '#3a5fc4', wood: '#efc88e', area: '#e8643c' },
-  mood: { like: 'dusk', sun: [-0.5, 0.45, 0.62], power: 1.15, fill: 0.9, land: '#ece4f0', mist: ['#e8a8b4', 0.004, 7, 0.0007] }, light: 'warm', floor: 'warm',
+  mood: { like: 'dusk', low: '#ffd0a8', sun: [-0.5, 0.45, 0.62], power: 1.15, fill: 0.9, land: '#ece4f0', mist: ['#e4c4cc', 0.004, 7, 0.0007] }, light: 'warm', floor: 'warm',
   hall: ({ pick }) => ({ x: pick(31, 35, 43), z: pick(21, 25, 33), h: pick(13.5, 15, 19) }),
 
   // Meadows at the fjord, roads with roundabouts, and houses of brick around the old gate
   ground({ ground, land, glow, rnd, free }) {
     disc(ground, 0, 0, 720, 720, '#74b45c'); for (let i = 0; i < 20; i++) disc(ground, rnd(-400, 460), rnd(-420, 330), rnd(24, 80), rnd(8, 20), i % 2 ? '#86c26a' : LAWN);
-    road(ground, [[-330, -190], [-60, -232], [330, -236]], 74, '#3c86d6'); for (const x of [-150, -40, 50, 190]) boat(land, x, -222, 2.6, x % 4 ? RED : BLUE, WHITE);
+    road(ground, [[-330, -190], [-60, -232], [330, -236]], 74, '#3c86d6'); for (const x of [-150, -40, 50, 190]) boat(land, x, -222, 2.6, RED, WHITE);
     const rounds = [[-92, 78], [112, 62], [-104, -66]], ways = [[rounds[0], [-40, 52], [0, 20]], [rounds[1], [20, 0]], [rounds[2], [-20, -20]], [rounds[0], [-190, 110]], [rounds[1], [250, 90]], [rounds[2], [-230, -90]]];
     for (const [m, c] of [[3, STONE], [0, TAR]]) { for (const w of ways) road(ground, w, 11 + m, c, m ? '' : WHITE); for (const [x, z] of rounds) disc(ground, x, z, 18 + m / 2, 18 + m / 2, c); }
     for (const [x, z] of rounds) { ringOf(12, { x, z, rx: 13 }).forEach(([u, v]) => disc(ground, u, v, 1, 1, WHITE, 0, 7)); disc(ground, x, z, 8.5, 8.5, WHITE); disc(ground, x, z, 7.5, 7.5, LAWN); tree(land, x, z, 1.5, LEAF); }
@@ -73,7 +73,7 @@ export default {
     post(shell, cx, top + 1, 0, 1.1 * h, 5 * h, '#7a5236', 0.8 * h); for (const [x, y, z, r, c] of [[0, 7, 0, 4.6, '#3f9a4c'], [-2.6, 5.4, 2, 3, '#58b45c'], [2.8, 5.8, 1.2, 3, '#4aa853']]) blob(shell, [cx + x * h, top + y * h, z * h], r * h, c, { seg: 12, rows: 8 });
     for (const a of [0.9, 2.5, 4.1]) car(all, [cx + Math.cos(a) * u * 0.74, top + 0.1, Math.sin(a) * v * 0.74], -a - PI / 2, CARS[a | 0]);
     // the traffic lights
-    for (const [x, z, k] of [[-35, rz - 1, 0.9], [-35, 1 - rz, 0.9], [2 * cx + 32, rz, 1.15], [2 * cx + 32, -rz, 1.15]].slice(0, size > 1 ? 4 : 2)) ampel(all, [x, 0, z], pick(21, 28, 36) * k, pick(1.5, 1.8, 2.2), [-PI / 2, 0]);
+    for (const [x, z, k] of [[-35, rz - 1, 0.8], [-35, 1 - rz, 0.8], [2 * cx + 32, rz, 1.15], [2 * cx + 32, -rz, 1.15]].slice(0, size > 1 ? 4 : 2)) ampel(all, [x, 0, z], pick(21, 28, 36) * k, pick(1.5, 1.8, 2.2), [-PI / 2, 0]);
     // the garage gate under the road, and the sign over it
     const g = pick(7, 7.5, 8), s = pick(10, 11.5, 13.5), y = pick(11.4, 11.2, 11.2), sh = pick(3, 3.4, 4);
     put(all, { at: [-36.4, 0, 0], turn: -PI / 2 }, ([b, l]) => {
@@ -85,25 +85,22 @@ export default {
     if (size > 1) put(all, { at: [-41, 0, 18], turn: -0.9 }, ([b, l]) => { // a petrol pump
       block(b, -2.2, 0, -1.3, 2.2, 8.6, 1.3, RED); block(b, -2.5, 8.6, -1.6, 2.5, 9.4, 1.6, WHITE); block(l, -1.6, 5.4, 1.2, 1.6, 7.8, 1.45, LIT); path(b, [[2.2, 6, 0], [3.6, 5, 0], [3.6, 1.6, 0], [2.4, 2, 0]], 0.4, INK);
     });
-    if (size > 2) { // a crane that lifts a car
-      const x = cx + 17, e = top + 15; lattice(shell, { at: [x, -12], y: top, h: 15, w: 1.5, top: 1.3, color: AMBER, t: 0.45 }); block(shell, x - 1.8, e, -14, x + 1.8, e + 2.4, -10, AMBER); beam(shell, [x + 9, e + 1.5, -18], [x - 20, e + 1.5, 7], 1.1, AMBER);
-      const c = [x - 17, top + 7, 4.4]; beam(shell, [c[0], e + 1, c[2]], [c[0], c[1] + 3, c[2]], 0.25, INK); car(all, c, 2.4, '#ff7f2a');
-    }
   },
 
   landmark: {
     name: { de: 'Nordertor', en: 'Nordertor gate' }, at: [92, -124], turn: -0.35,
     build({ land, glow }) { // it looks to +z, like everything in a landmark
-      const w = 15, h = 20, n = 5, side = [[-w, 9], [w, 9]];
-      for (const z of [0, 1]) put(land, { turn: z * PI }, (b) => { // both fronts: wall with the gate, and the stepped gable
-        arcade(b, side, { n: 1, h: 15, depth: 1, pier: 0.56, spring: 0.38, color: BRICK, edge: '#8c3226' }); path(b, arcOf([-7, 5.7, 10], [7, 5.7, 10], 7, 12), 0.9, SAND);
-        block(b, -w, 15, 8, w, h, 10, BRICK); for (const y of [14.6, h]) block(b, -w - 0.3, y, 8, w + 0.3, y + 0.7, 10.4, SAND);
-        const pts = []; for (let i = 0; i < n; i++) pts.push([-w + i * 2.7, h + i * 4.2], [-w + i * 2.7, h + 4.2 + i * 4.2]);
-        extrude(b, [...pts, ...pts.map(([x, y]) => [-x, y]).reverse()], { from: 8, to: 10, color: BRICK }); pts.forEach(([x, y], i) => { if (i % 2) for (const q of [-1, 1]) { const a = q * (x + (i < 9 ? 1.35 : 2.1)), m = i < 9 ? 1.6 : 2.2; block(b, a - m, y, 7.7, a + m, y + 0.6, 10.3, SAND); } });
-        for (const [y, k, a] of [[16.2, 6, 24], [21.8, 6, 21], [27.2, 4, 14.5], [32.4, 2, 7.5]]) windows(b, [[-a / 2, 10], [a / 2, 10]], { n: k, y, w: 2, h: y < 20 ? 3 : 3.9, round: true, color: '#fff6e6', frame: [b, '#7c2c22'] });
+      const w = 22, h = 20, n = 7, side = [[-w, 9], [w, 9]];
+      for (const z of [0, 1]) put(land, { turn: z * PI }, (b) => { // both fronts: wide yellow-brown brick with the gate, the gable with seven steps, shallow blind arches and a few windows with red frames
+        arcade(b, side, { n: 1, h: 15, depth: 1, pier: 0.69, spring: 0.38, color: BRICK, edge: BROWN }); path(b, arcOf([-7, 5.7, 10], [7, 5.7, 10], 7, 12), 0.9, SAND); block(b, -w, 15, 8, w, h, 10, BRICK);
+        const pts = []; for (let i = 0; i < n; i++) pts.push([-w + i * 3.2, h + i * 3], [-w + i * 3.2, h + 3 + i * 3]);
+        extrude(b, [...pts, ...pts.map(([x, y]) => [-x, y]).reverse()], { from: 8, to: 10, color: BRICK }); pts.forEach(([x, y], i) => { if (i % 2) for (const q of [-1, 1]) block(b, q * (x + 1.4) - 1.7, y, 7.7, q * (x + 1.4) + 1.7, y + 0.6, 10.3, BROWN); });
+        for (const x of [-10.4, -5.2, 0, 5.2, 10.4]) windows(b, [[x - 2, 10], [x + 2, 10]], { n: 1, y: 22.5, w: 2.8, h: 14.5 - Math.abs(x) * 0.7, round: true, color: BROWN });
+        for (const [x, y] of [[-5.2, 17.4], [0, 17.4], [5.2, 17.4], [-16, 10], [16, 10], [-16, 3], [16, 3], [0, 25]]) windows(b, [[x - 2, 10.1], [x + 2, 10.1]], { n: 1, y, w: 2.6, h: 3.4, color: '#e4ecf2', frame: [b, '#b0283a'] });
+        for (const q of [-1, 1]) block(b, q * 1.5 - 1.1, 14, 9, q * 1.5 + 1.1, 16.6, 10.4, q < 0 ? BLUE : AMBER);
       });
-      for (const s of [-1, 1]) block(land, s * 11 - 4, 0, -9, s * 11 + 4, h, 9, BRICK); block(land, -w, 13, -9, w, h, 9, BRICK); gableRoof(land, [-w + 0.5, -8, w - 0.5, 8], { y: h, h: 19, axis: 'z', over: 0, color: TILE });
-      for (const s of [-1, 1]) { put(land, { at: [s * 25, 0, -2] }, (b) => gabled(b, { w: 14, h: 10, top: 8, wall: '#e8d2a8', roof: TILE, panes: '#3c5480' })); tree(land, s * 38, 5, 2, LEAF); }
+      for (const s of [-1, 1]) block(land, s * 14.5 - 7.5, 0, -9, s * 14.5 + 7.5, h, 9, BRICK); block(land, -w, 13, -9, w, h, 9, BRICK); gableRoof(land, [-w + 0.5, -8, w - 0.5, 8], { y: h, h: 19, axis: 'z', over: 0, color: TILE });
+      for (const s of [-1, 1]) { put(land, { at: [s * 32, 0, -2] }, (b) => gabled(b, { w: 14, h: 10, top: 8, wall: '#e8d2a8', roof: TILE, panes: '#3c5480' })); tree(land, s * 43, 5, 2, LEAF); }
     },
   },
 
@@ -137,12 +134,13 @@ export default {
     sky(w, h, '#3c6fd8', '#ffd9b0'); disk('#fff0a0', 200, 60, 26); for (const x of [90, 350, 700, 930]) for (const q of [-26, 0, 26]) disk(WHITE, x + q, 44 + x % 20, q ? 13 : 20);
     box('#3c86d6', 0, 122, w, 40);
     box(LAWN, 0, 146, w, 110);
-    for (let i = 0; i < 12; i++) { const x = i < 6 ? 20 + i * 66 : 640 + (i - 6) * 66, c = [BRICK, '#e8b45c', '#d8704c'][i % 3]; box(c, x, 122, 44, 42); poly(TILE, [[x - 5, 124], [x + 22, 96], [x + 49, 124]]); for (const q of [8, 26]) box('#fff0b0', x + q, 134, 10, 14); }
+    for (let i = 0; i < 12; i++) { const x = i < 6 ? 20 + i * 66 : 640 + (i - 6) * 66, c = ['#c04a34', '#e8b45c', '#d8704c'][i % 3]; box(c, x, 122, 44, 42); poly(TILE, [[x - 5, 124], [x + 22, 96], [x + 49, 124]]); for (const q of [8, 26]) box('#fff0b0', x + q, 134, 10, 14); }
     box(TAR, 0, 186, w, 34); for (let x = 8; x < w; x += 40) box(WHITE, x, 201, 22, 4);
     for (const x of [170, 512, 854]) { disk(WHITE, x, 204, 118, 46); disk(TAR, x, 204, 112, 42); disk(WHITE, x, 204, 56, 20); disk('#48a04e', x, 203, 51, 17); if (x !== 512) { box('#7a5236', x - 4, 176, 8, 26); disk('#2f8a44', x, 164, 24, 22); } }
     for (const [x, y, c] of [[60, 212, RED], [262, 190, '#ffcf24'], [350, 212, BLUE], [690, 212, '#ff7f2a'], [762, 190, WHITE], [965, 212, RED]]) { box(c, x - 24, y - 14, 48, 14); poly(INK, [[x - 16, y - 13], [x - 9, y - 26], [x + 8, y - 26], [x + 17, y - 13]]); for (const q of [-13, 13]) disk(INK, x + q, y, 7); }
     // the gate
-    box(BRICK, 448, 92, 128, 108); for (let i = 0; i < 5; i++) box(BRICK, 448 + i * 12, 78 - i * 15, 128 - i * 24, 20); disk('#ffe2a0', 512, 152, 28); box('#ffe2a0', 484, 152, 56, 48); for (const [y, k] of [[98, 5], [66, 4], [38, 2]]) for (let i = 0; i < k; i++) box('#fff6e6', 505 + (i - (k - 1) / 2) * 22, y, 14, 18);
+    for (let i = 0; i < 7; i++) box(BRICK, 430 + i * 11, 116 - i * 14, 164 - i * 22, 84 + i * 14); for (const x of [-32, 0, 32]) { disk(BROWN, 512 + x, 62 + Math.abs(x) * 0.6, 9); box(BROWN, 503 + x, 62 + Math.abs(x) * 0.6, 18, 90 - 62 - Math.abs(x) * 0.6); }
+    disk('#ffe2a0', 512, 158, 26); box('#ffe2a0', 486, 158, 52, 42); for (const [x, y] of [[-28, 100], [0, 100], [28, 100], [-58, 130], [58, 130], [-58, 168], [58, 168]]) { box('#b0283a', 502 + x, y, 20, 20); box('#e4ecf2', 505 + x, y + 3, 14, 14); }
     for (const x of [412, 612]) { box(INK, x - 4, 130, 8, 72); box(INK, x - 15, 62, 30, 80); [RED, AMBER, GREEN].forEach((c, i) => disk(c, x, 77 + i * 25, 10)); }
   },
 };

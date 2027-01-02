@@ -4,18 +4,18 @@
 // Higher cliffs, one more mast and more waterfalls for every size. The landmark is the tower of the town hall on the shore.
 import { arcade, block, boat, brush, clock, copies, disc, extrude, fall, field, fir, gabled, hill, hipRoof, house, loft, onWall, post, put, quad, ringOf, road, ship, spread, tower, tree, wallsOf, windows } from '../kit/parts.js';
 
-const WHITE = '#ffffff', INK = '#2b2b33', ROCK = '#282d3b', SLATE = '#3c4459', LEDGE = '#8796b4', BLUE = '#0092e0', NAVY = '#17417c', RED = '#c8402f', BRICK = '#b04a34', SAND = '#ecd9ae', COPPER = '#2f9c7c', WOOD = '#c99a62', GOLD = '#ffd166';
+const WHITE = '#ffffff', INK = '#2b2b33', ROCK = '#282d3b', SLATE = '#3c4459', LEDGE = '#8796b4', BLUE = '#0092e0', NAVY = '#17417c', RED = '#c8402f', BRICK = '#b04a34', SAND = '#ecd9ae', COPPER = '#5f9c8a', SPIRE = '#55423d', WOOD = '#c99a62', GOLD = '#ffd166';
 
 const noise = (a, b) => { const v = Math.sin(a * 12.99 + b * 78.23) * 43758.5; return v - Math.floor(v); };
 // A rock with edges and clefts, in layers that step back. rx, rz = half size, h = height, s = number for the variety, lean = metres that its top moves along x.
 // peak = with snow, otherwise the top is bare. low = where it begins, n = layers
-const crag = (b, x, z, rx, rz, h, s = 1, { lean = 0, peak = true, low = -0.5, n = Math.ceil(h / 5) } = {}) => {
+const crag = (b, x, z, rx, rz, h, s = 1, { lean = 0, peak = true, low = -0.5, n = Math.ceil(h / 4.4) } = {}) => {
+  // every layer is smaller than the one below and pushed to another side, so that it is a rock and not the tower of a castle
   for (let k = 0, y = low; k < n; k++) {
-    const last = k === n - 1, to = last ? h : (k + 0.7 + noise(k, s) * 0.5) * h / n, snow = peak && k > n * 0.5, f = 1.08 - 0.7 * k / n, N = rx > 11 ? 18 : 11;
-    const plan = (m) => ringOf(N, { rx: rx * f + m, rz: rz * (0.4 + f * 0.6) + m, e: 3 }).map(([u, v], i) => { const q = (i % 2 ? 0.8 : 0.96) + noise(s, i) * 0.16 - noise(i + k * 3, s) * 0.1; return [x + u * q + lean * k / n, z + v * q]; });
+    const last = k === n - 1, to = last ? h : (k + 0.7 + noise(k, s) * 0.6) * h / n, snow = peak && k > n * 0.6, f = 1.1 - (peak ? 0.95 : 0.6) * k / n, o = x + lean * k / n + (peak && k ? (noise(k, s * 3) - 0.5) * rx * 0.45 : 0), N = rx > 11 ? 18 : 11;
+    const plan = (m) => ringOf(N, { rx: rx * f + m, rz: rz * (0.4 + f * 0.6) + m, e: 3 }).map(([u, v], i) => { const q = (i % 2 ? 0.74 : 0.95) + noise(s, i) * 0.16 - noise(i + k * 3, s) * 0.1; return [o + u * q, z + v * q]; });
     extrude(b, plan(0), { axis: 'y', from: y, to, color: snow ? WHITE : LEDGE, edge: [ROCK, SLATE, '#323a4d'][(k + s) % 3] });
-    if (snow) extrude(b, plan(0.3), { axis: 'y', from: to - 0.6, to: to + (last ? 0.9 : 0.25), color: WHITE });
-    const t = Math.min(rx, rz) * 0.34, c = (v, q) => [v * t, rx * q * 0.8, rz * q]; if (snow && last) loft(b, [c(0, 0.58), c(0.45, 0.42), c(0.8, 0.2), c(1, 0)], { seg: 7, color: WHITE, at: [x + lean * k / n, to + 0.8, z] });
+    if (snow) extrude(b, plan(0.3), { axis: 'y', from: to - 0.6, to: to + 0.5, color: WHITE });
     y = to;
   }
 };
@@ -49,17 +49,17 @@ export default {
     const L = x1 + 33, m = pick(3.6, 4.2, 4.6), gaps = pick([0.5], [0.42], [0.35, 0.67]).map((t) => t * L - 34), ends = [-38 - m, ...gaps, x1 + 4 + m], low = pick([0.74, 0.8], [0.7, 0.82], [0.67, 0.56, 0.84]);
     low.forEach((f, i) => {
       const a = ends[i] + m, e = ends[i + 1] - m, x = (a + e) / 2, l = (e - a) / 2, q = i ? 1 : -1, y = P * 0.3 + i * 0.4;
-      crag(shell, x, Z, l, r, P * f * 0.8, i + 1, { lean: q * l * 0.1 }); crag(shell, x + q * l * 0.3, Z + 0.5, l * 0.62, r * 0.8, P * f, i + 4);
+      crag(shell, x, Z, l, r, P * f * 0.8, i + 1, { lean: q * l * 0.1 }); crag(shell, x + q * l * 0.3, Z + 0.5, l * 0.62, r * 0.8, P * f, i + 4, { lean: (i % 2 ? -0.5 : 0.3) * l });
       crag(shell, x - q * l * 0.3, Z + r * 0.6, l * 0.5, r * 0.5, y, i + 7, { peak: false }); crag(shell, x + q * l * 0.45, Z + r * 0.72, l * 0.34, r * 0.38, y * 0.5, i + 9, { peak: false });
       if (size > 1) house(shell, x - q * l * 0.3, Z + r * 0.66, 4, 3, 4, RED, WHITE, 2.4, y); // a red hut on the ledge
     });
-    [[0.14, 0.24, 0.8], [0.4, 0.26, 1], [0.66, 0.24, 0.86], [0.9, 0.16, 0.7]].forEach(([t, l, f], i) => crag(shell, t * L - 34, -Z, l * L, r, P * f, i + 11, { lean: 3 - i * 2 }));
+    [[0.14, 0.22, 0.68], [0.38, 0.32, 1], [0.64, 0.18, 0.66], [0.86, 0.2, 0.88]].forEach(([t, l, f], i) => crag(shell, t * L - 34, -Z, l * L, r, P * f, i + 11, { lean: 8 - i * 5 }));
     for (const x of gaps) { const z = Z + 5; block(shell, x - m - 1, 0, Z - 3, x + m + 1, W - 0.3, z, SLATE); block(lamp, x - m, W - 0.2, Z - 3, x + m, W + 0.05, z + 0.4, BLUE); onWall(lamp, [[x - m, z], [x + m, z]], (b, l) => fall(b, 0, l, 0.5, W, 0.5, 1)); }
     crag(shell, x1 + 4, 0, 6, Z, W * 1.2, 20);
     // the end of the fjord: the water falls down over the whole width between two rocks
     for (const q of [-1, 1]) { crag(shell, -33, q * (V + 7.4), 8, 8.6, W * (1.27 + q * 0.03), 2 + q); crag(shell, -22, q * (V + 9), 7, 6, W * (1.13 + q * 0.02), 5 + q); crag(shell, -38, q * (V + 2.8), 4, 3.4, W * (0.5 + q * 0.03), 3 + q, { peak: false }); }
     onWall(lamp, [[-36, -V], [-36, V]], (b, l) => fall(b, 0, l, 0.6, W + 0.1, 0.6, 1.1));
-    const len = pick(18, 23, 28); put(shell, { at: [pick(-15, -10, -4), W, -3], turn: Math.PI }, (b) => ship(b, { len, masts: size, hull: WHITE, trim: GOLD, sail: WHITE, flag: RED }));
+    const len = pick(18, 23, 28); put(shell, { at: [pick(-15, -10, -4), W, -3], turn: Math.PI }, (b) => ship(b, { len, masts: size, hull: RED, trim: GOLD, sail: WHITE, flag: RED }));
     // the harbour gate, with a red light on the left and a green one on the right, as at every harbour
     const w = pick(8, 8.6, 9.4), h = pick(8, 9.5, 11);
     arcade(shell, [[-37, -w], [-37, w]], { n: 1, h, depth: 5, pier: 1 - 5.6 / w, spring: 0.25, color: SLATE, edge: WHITE, pane: [lamp, '#ffdc8a'] });
@@ -73,15 +73,15 @@ export default {
     name: { de: 'Kieler Rathausturm', en: 'Kiel Town Hall Tower' }, at: [92, -124], turn: -0.3, scale: 0.94,
     build({ land }) {
       block(land, -30, -0.5, -18, 30, 1, 14, '#c9c2b4');
-      // the town hall of pale stone with its red roof
-      block(land, -28, 1, -15, 20, 12, 1, SAND); block(land, -28.5, 11.5, -15.5, 20.5, 12.4, 1.5, WHITE); hipRoof(land, [-28, -15, 20, 1], { y: 12.4, h: 7, flat: 0.75, color: BRICK });
+      // the town hall of pale stone with its dark roof of slate, and a wing of brick
+      block(land, -28, 1, -15, 20, 12, 1, SAND); block(land, -28.5, 11.5, -15.5, 20.5, 12.4, 1.5, WHITE); hipRoof(land, [-28, -15, 20, 1], { y: 12.4, h: 9, flat: 0.6, color: SLATE });
       windows(land, [[-28, 1], [9, 1]], { n: 9, rows: 3, y: 2.2, gap: 3.2, w: 1.7, h: 2.1, color: '#3a5578' });
-      // the tower: a slim shaft of brick, the clock, the open gallery, the green top
-      const R = 3.9, x = 14, z = 3, wall = wallsOf(x - R, z - R, x + R, z + R);
-      tower(land, { at: [x, z], y: 1, parts: [[3, R + 0.8, SAND], [25, R, BRICK], [0.8, R + 0.5, SAND], [7.4, R, BRICK], [1, R + 1, SAND]] });
-      for (const w of Object.values(wall)) { onWall(land, w, (b, l) => { for (const u of [0, 0.31, 0.62, 0.93]) block(b, l * u, 4, 0, l * (u + 0.07), 29, 0.35, '#8c3628'); for (let y = 8; y < 28; y += 5) block(b, l * 0.47, y, 0, l * 0.53, y + 2.4, 0.2, INK); }); arcade(land, w, { n: 3, y: 38.2, h: 5.6, depth: 0.5, pier: 0.28, color: SAND, edge: WHITE }); }
-      for (const [a, c, t] of [[x, z + R + 0.1, 0], [x - R - 0.1, z, -Math.PI / 2]]) clock(land, { at: [a, 33.6, c], r: 3, turn: t });
-      tower(land, { at: [x, z], y: 43.8, parts: [[1, R + 0.9, SAND]], roof: { h: 10, color: COPPER } });
+      // the tower: a strong shaft of brick with the clock at its top, above it a slim part with long columns of stone, a green collar and a very steep dark spire
+      const R = 4.6, x = 14, z = 3, at = [x, z], T = 3.5;
+      tower(land, { at, y: 1, parts: [[3, R + 0.7, SAND], [23, R, BRICK], [1.4, R + 0.7, SAND], [10, T, BRICK], [1, T + 0.6, SAND], [1.4, T, BRICK], [1.8, T + 0.7, COPPER], [0.3, T - 0.8, SPIRE]], roof: { h: 13, color: SPIRE } });
+      for (const w of Object.values(wallsOf(x - T, z - T, x + T, z + T))) onWall(land, w, (b, l) => { for (const u of [0, 2, 4, 6]) block(b, u, 28.4, 0, u + 1, 38.4, 0.7, SAND); for (const u of [1.1, 3.1, 5.1]) block(b, u, 30, 0, u + 0.8, 37, 0.1, '#5c2a24'); });
+      for (const w of Object.values(wallsOf(x - R, z - R, x + R, z + R))) onWall(land, w, (b, l) => { for (const y of [8, 12, 16]) for (const u of [3.4, 5.1]) block(b, u, y, 0, u + 0.8, y + 1.8, 0.1, INK); block(b, 1.6, 20.2, 0, 7.6, 26.2, 0.1, GOLD); });
+      for (const [a, c, t] of [[x, z + R + 0.1, 0], [x - R - 0.1, z, -Math.PI / 2]]) clock(land, { at: [a, 23.2, c], r: 2.7, turn: t });
       put(land, { at: [-14, 0, 24] }, (b) => ship(b, { len: 26, hull: WHITE, trim: GOLD, sail: WHITE, flag: NAVY }));
     },
   },
@@ -126,8 +126,9 @@ export default {
     disk('#4a9a4c', 180, 190, 330, 52); disk('#5fab55', 850, 190, 330, 46);
     for (let i = 0; i < 18; i++) { const x = i * 58 + 6; if (Math.abs(x - 500) < 130) continue; box(BRICK, x, 140, 38, 36); poly('#8c3b30', [[x - 5, 142], [x + 19, 116], [x + 43, 142]]); for (const q of [6, 22]) box('#fff3d6', x + q, 150, 9, 13); }
     box('#1f78c4', 0, 172, w, 84); for (let i = 0; i < 40; i++) box('#8fd0ff', (i * 181) % w, 180 + (i * 37) % 70, 34, 3);
-    box(SAND, 400, 128, 224, 46); poly(BRICK, [[392, 130], [420, 104], [604, 104], [632, 130]]); for (let i = 0; i < 24; i++) box('#3a5578', 408 + (i % 12) * 18, i < 12 ? 136 : 154, 9, 12);
-    box(BRICK, 494, 52, 36, 122); for (const x of [494, 510, 526]) box('#8c3628', x, 90, 4, 84); box(SAND, 490, 48, 44, 5); disk(WHITE, 512, 70, 13); poly(INK, [[512, 60], [512, 70], [519, 74]], 3); box(SAND, 494, 30, 36, 20); for (const x of [499, 509, 519]) box(NAVY, x, 34, 6, 15); poly(COPPER, [[489, 31], [512, 2], [535, 31]]);
+    box(SAND, 400, 128, 224, 46); poly(SLATE, [[392, 130], [420, 100], [604, 100], [632, 130]]); for (let i = 0; i < 24; i++) box('#3a5578', 408 + (i % 12) * 18, i < 12 ? 136 : 154, 9, 12);
+    box(BRICK, 492, 88, 40, 86); box(SAND, 488, 82, 48, 7); box(GOLD, 498, 92, 28, 28); disk(WHITE, 512, 106, 12); poly(INK, [[512, 98], [512, 106], [518, 110]], 3); for (const x of [503, 515]) for (const y of [126, 142]) box(INK, x, y, 6, 9);
+    box(BRICK, 498, 44, 28, 38); for (let i = 0; i < 4; i++) box(SAND, 497 + i * 9, 48, 4, 36); box(COPPER, 494, 37, 36, 8); poly(SPIRE, [[500, 38], [512, 1], [524, 38]]);
     for (const [x, y, s, c] of [[90, 214, 1.1, RED], [210, 236, 1.4, NAVY], [330, 206, 1, INK], [430, 240, 1.3, RED], [610, 236, 1.4, NAVY], [710, 208, 1, RED], [820, 238, 1.4, INK], [950, 216, 1.2, NAVY]]) { poly(WHITE, [[x, y - 8], [x, y - 62 * s], [x + 30 * s, y - 8]]); poly('#dbe8f6', [[x - 4, y - 8], [x - 4, y - 50 * s], [x - 22 * s, y - 8]]); poly(c, [[x - 26 * s, y - 5], [x + 32 * s, y - 5], [x + 22 * s, y + 8 * s], [x - 18 * s, y + 8 * s]]); }
   },
 };
