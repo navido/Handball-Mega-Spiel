@@ -28,19 +28,18 @@ const bush = (b, rnd, x, y, z, r) => {
 
 export default {
   id: 'ludwigshafen',
-  name: { de: 'Eulenbaum', en: 'Owl Tree' }, hello: { de: 'UHU, UHU!', en: 'TWIT-TWOO!' }, colors: [RED, WHITE],
+  name: { de: 'Eulenbaum', en: 'Owl Tree' }, hello: { de: 'SCHU-HU!', en: 'TWIT-TWOO!' }, colors: [RED, WHITE],
   look: { out: '#2f6a4c', wood: '#efc88e', area: '#e2553f' },
   mood: { like: 'night', low: '#5f84cc', light: '#dce2ff', power: 1.1, fill: 0.85, land: '#b4c0f0', mist: ['#7088c8', 0.004, 7, 0.0003] }, light: 'warm', floor: 'gold',
   hall: ({ pick }) => ({ x: pick(31, 35, 43), z: pick(21, 25, 33), h: pick(13.5, 15, 19) }),
 
-  // A clearing in the Palatinate Forest: rocks of red sandstone, vines, and the Rhine
+  // A clearing in the Palatinate Forest: vines, and the Rhine
   ground({ ground, land, rnd, free }) {
     disc(ground, 0, 0, 720, 720, '#5f9f58'); disc(ground, 40, 150, 120, 40, '#6fb062');
     road(ground, [[-170, 0], [-40, 0]], 15, STONE);
     for (const [m, c] of [[40, CREAM], [34, WATER]]) road(ground, [[-420, -170], [-160, -120], [60, -100], [170, -62], [420, -20]], m, c);
     for (const [x, z] of [[-190, -300], [0, -330], [330, -230]]) hill(land, x, z, { rx: 160, rz: 80, h: 30, color: LEAF[1] });
     for (let i = 0; i < 9; i++) block(land, -150 + i * 9, 0, -84, -147 + i * 9, 3, -42, LEAF[i % 3]);
-    for (const [x, z, r] of [[-70, 62, 6], [-60, 67, 4], [84, 52, 7], [93, 58, 5]]) for (const [y, w, h] of [[0.7, 1, 1.1], [1.6, 1.2, 0.35]]) blob(land, [x, r * y, z], [r * w, r * h, r * w], BRICK, { e: 3, seg: 10, rows: 6, low: -0.5 });
     spread(rnd, 76, [-200, -210, 280, 170], (x, z) => free(x, z, 18) && Math.hypot(x - 90, z + 124) > 44 && (z < -150 || z > 84 || (x > 80 && z > -34)), (x, z, i) => (i % 3 ? fir(land, x, z, rnd(1.6, 2.6), LEAF[1]) : tree(land, x, z, 2, LEAF)));
   },
 
@@ -76,8 +75,8 @@ export default {
     sign({ at: [-42.6, h + pick(0.7, 0.9, 1), 0], w: w * 1.3, h: pick(2.5, 2.9, 3.3), back: WINE });
 
     // the holes of the long sides, and who lives there
-    const S = pick(2.7, 3.2, 3.6);
-    for (const [a, v, k, who] of [[2.2, 0.62, 1, 1], [1.82, 0.36, 0.7, 0], [1.5, 0.48, 1.1, 1], [1.16, 0.38, 0.8, 1], [0.86, 0.68, 0.9, 0], [0.5, 0.45, 1, 1]]) put(both, { at: at(a, top * v, 0.3), turn: turn(a), scale: S * k }, (o) => { hole(o, 1); if (who) put(o, { at: [0, -0.95, 0.35], scale: 0.84 }, owl); });
+    const S = pick(3.5, 4.1, 3.9);
+    for (const [a, v, k, who] of [[2.1, 0.56, 1.1, 1], [1.76, 0.38, 0.5, 0], [1.4, 0.5, 1.25, 1], [1.04, 0.34, 0.5, 0], [0.7, 0.55, 1, 1]]) put(both, { at: at(a, top * v, 0.3), turn: turn(a), scale: S * k }, (o) => { hole(o, 1); if (who) put(o, { at: [0, -0.95, 0.35], scale: 0.84 }, owl); });
 
     // the crown
     for (const [x, v, z, r] of pick([[8, 22.4, -6, 5]], [[-18, 29, -14, 6.6], [-10, 29, 15, 6.6], [20, 29, 16, 6.6], [22, 29, -12, 6.6]], [[-3, 37, 0, 9], [18, 37, 0, 10], ...[-2.5, -1.7, -0.8, 0, 0.8, 1.6, 2.4].map((a) => [10 + cos(a) * 28, 32.5, sin(a) * 25, 9.5])])) {

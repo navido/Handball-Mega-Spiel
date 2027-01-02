@@ -1,7 +1,7 @@
 // Leipzig: the Traellerhalle. The city of music gets a giant organ that sings like a lark.
 // Round towers of silver pipes, flat rows of pipes between them, ranks of pipes as the roof, and huge keyboards as steps all around the foot.
-// The front pipes sing with open mouths, larks sit on top. One more keyboard and more towers for every size; the small one is a street organ with a crank.
-import { arcade, beam, blob, block, brush, cone, copies, disc, extrude, face, field, gabled, gableRoof, loft, onWall, path, put, road, spread, starOf, tower, tree, windows } from '../kit/parts.js';
+// The front pipes sing with open mouths, larks sit on the corner towers (never in front of the monument). One more keyboard and more towers for every size; the small one is a street organ with a crank.
+import { arcade, beam, blob, block, brush, cone, copies, disc, face, field, gabled, gableRoof, loft, onWall, path, put, road, spread, tower, tree, windows } from '../kit/parts.js';
 
 const PI = Math.PI, LIME = '#8fd14a', GREEN = '#3f9a45', WHITE = '#ffffff', CREAM = '#f6e7c6', WOOD = '#d9a968', OAK = '#a8713c', SILVER = '#a9bdd4', TIN = '#7f93b0', GOLD = '#ffc53a', INK = '#23263a', RED = '#c9434a', STONE = '#6a5a50', DARK = '#473b38', SHADE = '#8a7768', BROWN = '#9a6534';
 
@@ -63,7 +63,7 @@ export default {
   house({ shell, lamp, ground, pick, size, sign }) {
     const b = shell, x1 = pick(32, 41, 49), Z = pick(23, 28, 33.5), T = pick(14.5, 16.5, 20), n = size, up = 2.6, foot = n * up + 0.8, deep = pick(4.6, 3.6, 3), r = pick(1.9, 2, 2.1), gate = pick(8.5, 10, 11.5);
     field(ground, -37 - n * deep - 4, -Z - n * deep - 4, x1 + 5, Z + n * deep + 4, CREAM);
-    block(b, -37, 0, -Z, x1, T, Z, CREAM); block(b, -37, T, -Z, x1, T + 0.62, Z, GREEN);
+    block(b, -37, 0, -Z, x1, T, Z, OAK); block(b, -37, T, -Z, x1, T + 0.62, Z, GREEN);
     const front = [[-37, -Z], [-37, Z]], side = [[-37, Z], [x1, Z]], far = [[x1, -Z], [-37, -Z]];
     // the keyboards: steps around the foot, open at the door
     for (const wall of [front, side, far]) onWall(b, wall, (_, l) => { for (const [a, e] of wall === front ? [[0.05, Z - 7], [Z + 7, l - 0.05]] : [[0, l]]) for (let k = 0; k < n; k++) {
@@ -71,16 +71,16 @@ export default {
     } });
     // rows and towers of pipes
     const marks = pick([], [0, 0.5, 1], [0, 0.25, 0.5, 0.75, 1]), R = pick(3, 3.8, 4.4), tops = pick([], [24, 30], [29, 34, 39.7]), low = T - foot + 1;
-    const fill = (wall, at) => { const [[x, z], [p, q]] = wall, l = Math.hypot(p - x, q - z), m = at.length ? R * 1.3 / l : 0, go = (t) => [x + (p - x) * t, z + (q - z) * t]; (at.length ? at : [0, 1]).slice(1).forEach((t, i) => row(b, [go((at[i] || 0) + m), go(t - m)], foot, r, (v) => low + (at.length ? (2 * v - 1) ** 2 * 5 : Math.sin(v * PI) * 9))); };
+    const fill = (wall, at) => { const [[x, z], [p, q]] = wall, l = Math.hypot(p - x, q - z), m = at.length ? R * 1.3 / l : 0, go = (t) => [x + (p - x) * t, z + (q - z) * t]; (at.length ? at : [0, 1]).slice(1).forEach((t, i) => row(b, [go((at[i] || 0) + m), go(t - m)], foot, r, (v) => low + (at.length ? (2 * v - 1) ** 2 * 5 : Math.sin(v * PI) ** 2 * 13))); };
     fill(front, size > 1 ? [0, 0.5, 1] : []); fill(side, marks); fill(far, marks);
-    for (const s of [-1, 1]) marks.forEach((t, i) => put(b, { at: [-37 + t * (x1 + 37), 0, s * Z], turn: t ? (s > 0 ? 0 : PI) : -PI / 2 + s * PI / 4 }, () => { const h = s < 0 ? tops[0] - 2 : tops[Math.min(i, marks.length - 1 - i)]; bundle(b, R, h, 3); if (size > 2) put(b, { at: [0, h * 0.8 - 1.5, R * 1.5] }, () => extrude(b, starOf(5, 2.4), { to: 0.5, color: GOLD, edge: WOOD })); if (i % 2 < 1 && s > 0) put(b, { at: [0, h + 3, 0], scale: 5 }, lark); }));
+    for (const s of [-1, 1]) marks.forEach((t, i) => put(b, { at: [-37 + t * (x1 + 37), 0, s * Z], turn: t ? (s > 0 ? 0 : PI) : -PI / 2 + s * PI / 4 }, () => { const h = s < 0 ? tops[0] - 2 : tops[Math.min(i, marks.length - 1 - i)]; bundle(b, R, h, 3); if (i % (marks.length - 1) < 1 && s > 0) put(b, { at: [0, h + 3, 0], scale: 5 }, lark); }));
     // ranks of pipes as the roof, the highest in the middle
-    const c = (x1 - 37) / 2, w = pick(4, 4.6, 5), A = pick(9, 14, 21); for (let i = -7; i < 8; i++) for (let k = -2; k < 3; k++) { const x = c + i * w, z = k * Z / 3.1, v = Math.cos(i / 7.5 * PI / 2) * Math.cos(k / 3.1 * PI / 2); if (v > 0.1) pipe(b, x, T, z, w * 0.42, 2 + A * v, { seg: 8, bare: 1 }); }
+    const c = (x1 - 37) / 2, w = pick(4, 4.6, 8), A = pick(9, 14, 18), g = pick(7, 7, 4); for (let i = -g; i <= g; i++) for (let k = -2; k < 3; k++) { const x = c + i * w, z = k * Z / 3.1, v = Math.cos(i / (g + 0.5) * PI / 2) * Math.cos(k / 3.1 * PI / 2); if (v > 0.1) pipe(b, x, T, z, w * 0.42, 2 + A * v, { seg: 8, bare: 1 }); }
     // the door, the middle tower over it, and the name on a sheet of music
     arcade(b, [[-37.04, -9], [-37.04, 9]], { n: 1, h: gate, depth: 6, pier: 0.38, spring: 0.3, color: WOOD, edge: OAK, pane: [lamp, '#ffdc8a'] }); block(b, -43.6, gate, -9.6, -33, gate + 0.9, 9.6, GREEN);
-    put(b, { at: [-35.5, gate, 0], turn: -PI / 2 }, () => { const h = pick(13.2, 17, 18.5); bundle(b, pick(3.9, 4.8, 5.2), h, 2); put(b, { at: [0, h + 2, 0], scale: pick(4.4, 5.2, 5.6) }, lark); });
+    put(b, { at: [-35.5, gate, 0], turn: -PI / 2 }, () => { const h = pick(13.2, 17, 18.5); bundle(b, pick(3.9, 4.8, 5.2), h, 2); });
     sign({ at: [-43.4, gate + 2.9, 0], w: 18, h: 3.4, back: GREEN });
-    if (size < 2) put(b, { at: [0, 9, Z + 2] }, () => { b.ball(4, { color: GOLD, at: [0, 0, 0], scale: [1, 1, 0.5] }); path(b, [[0, 0, 0], [0, 0, 3], [7, 5, 3], [7, 5, 5.6]], 1.5, RED); });
+    if (size < 2) put(b, { at: [-35, T + 1, Z - 1], turn: -0.7, scale: 4.6 }, lark), put(b, { at: [0, 9, Z + 2] }, () => { b.ball(4, { color: GOLD, at: [0, 0, 0], scale: [1, 1, 0.5] }); path(b, [[0, 0, 0], [0, 0, 3], [7, 5, 3], [7, 5, 5.6]], 1.5, RED); });
   },
 
   landmark: {

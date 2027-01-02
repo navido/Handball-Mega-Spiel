@@ -52,12 +52,11 @@ function gull(b) {
 function pig(b) {
   blob(b, [0, 1.9, -0.5], [2, 2, 1.9], PINK, { seg: 14, rows: 9 }); blob(b, [0, 3.9, 0.9], [1.5, 1.35, 1.3], PINK, { seg: 14, rows: 9 }); tube(b, [[0, 3.7, 2], [0, 3.7, 2.7]], 0.75, '#ff6f90', { seg: 12 });
   for (const s of [-1, 1]) { ball(b, [s * 0.3, 3.75, 2.7], 0.18, CHOC); ball(b, [s * 0.62, 4.35, 2.02], 0.22, CHOC); ball(b, [s * 1.15, 4.75, 1.3], [0.62, 0.75, 0.2], '#ff6f90', [0.7, 0, s * 0.7]); tube(b, [[s * 1.1, 1.6, 0.9], [s * 1.2, 0.3, 1.9]], 0.5, PINK); }
-  for (const [x, y] of [[-0.3, 2.9], [0.3, 2.9], [0, 2.5]]) ball(b, [x + 0.9, y, 2.35], [0.33, 0.33, 0.33 * 0.3], '#3da64a');
 }
 
 export default {
   id: 'luebeck',
-  name: { de: 'Marzipan-Speicher', en: 'Marzipan Wharf' }, hello: { de: 'MOIN, NASCHIS!', en: 'SWEET DAY!' }, colors: [RED, WHITE],
+  name: { de: 'Marzipan-Speicher', en: 'Marzipan Wharf' }, hello: { de: 'MOIN, MÖWE!', en: 'HELLO, GULL!' }, colors: [RED, WHITE],
   look: { out: '#ef8fa6', wood: '#f0cb90', area: '#e2553f' },
   mood: { like: 'morning', low: '#a9d2fa', mist: ['#dceafa', 0.005, 5, 0.0004] }, light: 'sunny', floor: 'soft',
   hall: ({ pick }) => ({ x: pick(31, 35, 43), z: pick(21, 25, 33), h: pick(14, 15, 18) }),
@@ -92,16 +91,15 @@ export default {
     for (let i = 0; i < m; i++) {
       const mid = i === m >> 1, H = h + (mid ? pick(2, 2, -1.5) : [-1, 0, 0, -1, 1][i] + 0.3);
       put(B, { at: [mid ? -41 : -38.4, 0, (i + 0.5 - m / 2) * v], turn: -Math.PI / 2 }, (b) => home(b, { w: v, h: H, up: mid ? pick(10, 11, 7.5) : up, n: mid ? 3 : 4, d: 17, color: [PEACH, mid ? CREAM : ROSE, mid ? CREAM : PIST, PEACH, PIST][i], floors, cols: 2, skip: mid ? pick(1, 1, 3) : 0 }));
-      if (mid) put(B, { at: [-41, 0, 0], turn: -Math.PI / 2 }, ([b, l]) => { // an open door of chocolate bars with cherries
-        extrude(b, gab(13.6, g * 0.8, g * 0.25, 3), { from: 0, to: 0.7, color: CHOC }); extrude(l, gab(10.4, g * 0.72, g * 0.2, 3, 0.1), { from: 0.6, to: 0.8, color: '#ffdc8a' });
+      if (mid) put(B, { at: [-41, 0, 0], turn: -Math.PI / 2 }, ([b, l]) => { // an open door: its leaves are chocolate bars with cherries
+        extrude(b, gab(13.6, g * 0.8, g * 0.25, 3), { from: 0, to: 0.7, color: CHOC }); extrude(l, gab(10.4, g * 0.72, g * 0.2, 3, 0.1), { from: 0.6, to: 0.8, color: '#ffdc8a' }); for (const s of [-1, 1]) { block(b, s * 4 - 1.5, 0, 0.7, s * 4 + 1.5, g * 0.66, 1.3, MILK); ball(b, [s * 3.1, g * 0.34, 1.5], 0.6, RED); }
         if (size > 2) put(b, { at: [0, H + 7.9, -1.5], scale: 1.45 }, pig);
       });
       else put(shell, { at: [-39, H + up * 0.75 + 0.5, (i + 0.69 - m / 2) * v], turn: i % 2 ? -1 : -2, scale: 1.15 }, gull);
     }
     sign({ at: [-42.1, g + pick(2, 3, 3.4), 0], w: v * 0.94, h: pick(2.6, 3.6, 3.4), back: RED });
     // a beam that lifts a bag of sugar
-    if (size > 1) for (const i of pick([], [2], [1, 4])) { const [x, H] = tops[i]; block(shell, x - 0.4, H + 4.6, Z - 1, x + 0.4, H + 5.4, Z + 4.4, CHOC); block(shell, x - 0.1, H - 3, Z + 3.5, x + 0.1, H + 5, Z + 3.7, CHOC); ball(shell, [x, H - 5, Z + 3.6], [1.7, 2.3, 1.4], WHITE); ball(shell, [x, H - 2.8, Z + 3.6], [0.8, 0.4, 0.8], RED); }
-    for (let x = -32; x < x1; x += 11) ball(shell, [x, 0.7, Z + 3.9], 0.9, RED);
+    for (const i of pick([], [2], [1, 4])) { const [x, H] = tops[i]; block(shell, x - 0.4, H + 4.6, Z - 1, x + 0.4, H + 5.4, Z + 4.4, CHOC); block(shell, x - 0.1, H - 3, Z + 3.5, x + 0.1, H + 5, Z + 3.7, CHOC); ball(shell, [x, H - 5, Z + 3.6], [1.7, 2.3, 1.4], WHITE); }
     put(land, { at: [pick(20, 24, 8), 0, 70], turn: Math.PI }, (b) => ship(b, { len: pick(15, 20, 27), hull: MILK, masts: size > 1 ? 2 : 1, sail: WHITE, flag: RED }));
   },
 
@@ -117,7 +115,7 @@ export default {
       for (const s of [-1, 1]) put([land, glow], { at: [s * 17.5, 0, 0], rot: [0, 0, s * 0.045] }, ([b, l]) => {
         const rows = []; for (let i = 0; i < 20; i++) for (const y of [i * 1.5, i * 1.5 + 1.5]) rows.push([y, 10.4 - y * 0.02, 10.4 - y * 0.02, i % 2 ? SOOT : BRICK]);
         loft(b, rows, { seg: 24 }); for (const y of [9.4, 19.6]) loft(b, [[y, 10.7, 10.7, '#e0a070'], [y + 1.4, 10.7, 10.7]], { seg: 24 });
-        loft(b, [[29.6, 11.6, 11.6, SLATE], [34, 8.4, 8.4, SLATE], [53, 0.1, 0.1]], { seg: 24 }); ball(b, [0, 53, 0], 0.7, GOLD);
+        loft(b, [[29.6, 11.6, 11.6, SLATE], [34, 8.4, 8.4, SLATE], [53, 0.1, 0.1]], { seg: 24 });
         const ring = ringOf(14, { rx: 10.75 }); for (const [y, H] of [[1.8, 6], [12, 6.2], [22, 6]]) for (const wall of sidesOf(ring)) windows(b, wall, { n: 1, y, w: 2.3, h: H, round: 'point', color: y > 20 ? '#20242e' : WHITE });
       });
     },
@@ -160,10 +158,10 @@ export default {
     sky(w, h, '#4a9fe4', '#ffe9dc'); for (const x of [60, 330, 690, 930]) for (const q of [-28, 0, 28]) disk(WHITE, x + q, 40 + x % 20, q ? 13 : 20);
     for (const x of [96, 124, 226, 318, 720, 826, 852]) { box(BRICK, x - 10, 118, 20, 80); poly('#3f9f86', [[x - 12, 120], [x, 44], [x + 12, 120]]); }
     for (let i = 0; i < 16; i++) { const x = i * 66 - 6, c = PAINT[i % 4], t = 150 + (i % 3) * 9; for (let k = 3; k--;) { box(CHOC, x + k * 11, t - 15 - k * 13, 66 - k * 22, 9); box(c, x + k * 11, t - 11 - k * 13, 66 - k * 22, 80); } for (const q of [14, 40]) box(PANE, x + q, t + 12, 12, 20); }
-    box(WATER, 0, 214, w, 42); box('#8fd0ee', 0, 226, w, 3);
+    box(WATER, 0, 214, w, 42);
     box(BRICK, 470, 92, 84, 124); for (let i = 0; i < 4; i++) { box(BRICK, 472 + i * 10, 80 - i * 13, 80 - i * 20, 14); for (const y of [74, 104]) box(WHITE, 484 + i * 16, y, 8, 20); }
     box(GOLD, 474, 138, 76, 6); disk(SOOT, 512, 176, 19); box(SOOT, 493, 176, 38, 40);
     for (const x of [428, 596]) { for (let y = 92; y < 216; y += 8) box(y % 16 > 8 ? SOOT : BRICK, x - 44, y, 88, 8); for (let i = 0; i < 12; i++) box(WHITE, x - 35 + (i % 4) * 20, 102 + (i >> 2) * 38, 10, 22); poly(SLATE, [[x - 52, 94], [x, 6], [x + 52, 94]]); }
-    for (const [x, y] of [[190, 70], [384, 30], [770, 60], [890, 90], [40, 92]]) { poly(WHITE, [[x - 30, y - 12], [x - 12, y - 16], [x, y], [x + 12, y - 16], [x + 30, y - 12]], 7); disk(WHITE, x, y + 2, 11, 6); disk(GOLD, x + 13, y + 3, 5, 2); }
+    for (const [x, y] of [[190, 70], [310, 30], [770, 60], [890, 90], [40, 92]]) { poly(WHITE, [[x - 30, y - 12], [x - 12, y - 16], [x, y], [x + 12, y - 16], [x + 30, y - 12]], 7); disk(WHITE, x, y + 2, 11, 6); disk(GOLD, x + 13, y + 3, 5, 2); }
   },
 };

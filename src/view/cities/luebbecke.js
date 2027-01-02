@@ -12,7 +12,7 @@ const stamp = (b, s, z) => {
   b.ball(s * 0.27, { color: INK, at: [-s * 0.3, s * 0.42, z], scale: [0.8, 1, 0.3] }, 10, 6); b.ball(s * 0.07, { color: WHITE, at: [-s * 0.68, -s * 0.12, z + 0.2] }, 6, 4);
   path(b, [[0.7, -0.3], [1.1, -0.34], [1.3, -0.02], [1.15, 0.3], [1.35, 0.5]].map(([x, y]) => [x * s, y * s, z]), s * 0.12, INK);
 };
-// A full sack, [x, y, z] = its middle, [w, h, d] = half sizes, c = number of its colour. Cloth in folds, tied with a red rope. mark = a red patch with the mouse in front
+// A full sack, [x, y, z] = its middle, [w, h, d] = half sizes, c = number of its colour. Cloth in folds, tied with a red rope. mark = a cream patch with the mouse in front, sewn on with red thread
 const sack = (b, [x, y, z, w, h, d, turn = 0, c = 0, mark], n = 20) => put(b, { at: [x, y, z], turn }, (q) => {
   const r = Math.min(w, d), k = r * 0.44, colors = [LINEN[c], SEAM], o = { seg: n * 0.8, skirt: 0, sag: 0.75 };
   blob(q, [0, 0, 0], [w, h, d], LINEN[c], { e: 2.6, taper: 0.14, seg: n, rows: n * 0.6, low: -h * 0.84 });
@@ -20,8 +20,8 @@ const sack = (b, [x, y, z, w, h, d, turn = 0, c = 0, mark], n = 20) => put(b, { 
   post(q, 0, h * 1.15, 0, r * 0.3, h * 0.1, RED, r * 0.3, 12);
   put(q, { at: [0, h * 1.55, 0], rot: [PI, 0, 0] }, (t) => { tent(t, { ...o, at: [0, 0, 0], r: r * 0.56, h: h * 0.36, colors: [FLOUR, LINEN[c]], top: 0.3 }); post(t, 0, h * 0.05, 0, r * 0.5, 0.1, SEAM, 0, 12); });
   if (!mark) return;
-  extrude(q, [[-k, -k], [k * 0.94, -k * 1.04], [k, k], [-k * 1.05, k * 0.93]], { from: d * 0.84, to: d + 0.3, color: RED, edge: FLOUR }); stamp(q, k * 0.68, d + 0.4);
-  for (const u of [-1, -0.33, 0.33, 1]) for (const e of [-k, k]) { q.box(k * 0.07, k * 0.25, 0.5, { color: FLOUR, at: [u * k, e, d + 0.2] }); q.box(k * 0.25, k * 0.07, 0.5, { color: FLOUR, at: [e, u * k, d + 0.2] }); }
+  extrude(q, [[-k, -k], [k * 0.94, -k * 1.04], [k, k], [-k * 1.05, k * 0.93]], { from: d * 0.84, to: d + 0.3, color: '#fffaf0', edge: RED }); stamp(q, k * 0.68, d + 0.4);
+  for (const u of [-1, -0.33, 0.33, 1]) for (const e of [-k, k]) { q.box(k * 0.1, k * 0.4, 0.5, { color: RED, at: [u * k, e, d + 0.2] }); q.box(k * 0.4, k * 0.1, 0.5, { color: RED, at: [e, u * k, d + 0.2] }); }
 });
 // A mouse that sits, 1.5 units high, looks to +z: a pointed nose, whiskers, a red scarf. It holds a handball
 const mouse = (b) => {
@@ -73,8 +73,8 @@ export default {
       both(-7, 21, 12, 11, 9, 11.5, -0.7, 0, 1); both(14, 21.5, 15, 10.5, 9.6, 11, 0, 1); both(36, 21, 13, 11.5, 9, 12, 0.2, 2, 1);
       sack(shell, [27, 32, 0, 10, 8, 10, -0.2, 0, 1]);
       // the hoist lifts the last sack
-      sack(shell, [5, 36, 0, 6.5, 5.2, 6.5, -0.6, 2, 1]); post(shell, 41, 20, 0, 1.2, 29, WOOD); beam(shell, [44, 47.5, 0], [1, 47.5, 0], 1.6, WOOD);
-      put(shell, { at: [5, 46.5, 1.5] }, (b) => wheel(b, { r: 2.8, n: 6, t: 0.6, color: RED })); beam(shell, [5, 42, 0], [5, 47, 0], 0.5, DARK);
+      sack(shell, [5, 31, 0, 6, 4.8, 6, -0.6, 2, 1]); post(shell, 41, 20, 0, 1.2, 24, WOOD); beam(shell, [44, 42.5, 0], [1, 42.5, 0], 1.6, WOOD);
+      put(shell, { at: [5, 41.5, 1.5] }, (b) => wheel(b, { r: 2.8, n: 6, t: 0.6, color: RED })); beam(shell, [5, 37, 0], [5, 42, 0], 0.5, DARK);
     })();
     // the door: a hole with gnawed edges, and flour that runs out of it
     const R = pick(6.4, 7, 8), up = R * 0.45, hole = (r, j) => [[r, 0], ...Array.from({ length: 17 }, (_, i) => { const a = i / 16 * PI, q = r * (1 + (i % 2) * j); return [Math.cos(a) * q, up + Math.sin(a) * q]; }), [-r, 0]];
@@ -114,8 +114,8 @@ export default {
 
   stands({ tier, pick, size, rail, ribbon, along, solid, free }) {
     const sides = ['left', 'right'], all = size > 1 ? 'all' : sides, o = { run: 1, color: ['#dfc08a', '#cfa970'], edge: FLOUR, corner: false, paint: (u, row) => ((Math.round(u / 0.98) + row * 2) % 5 ? RED : INK) };
-    const wheat = (d, y, where) => along(d, 0.8, (u, side, [x, v, z], f) => { if (!free(u, side)) return; for (const s of [-1, 1]) solid.box(0.62, 0.2, 0.15 + s * 0.02, { color: s > 0 ? GRAIN : '#e0a93a', at: [x, v + s * 0.16, z], rot: [0, f, s * 0.6] }); }, { y, sides: where });
-    const low = tier({ ...o, rows: pick(4, 6, 6), rise: 0.58, sides: all }); wheat(0.02, 1.25, all); rail(0.02, 1.25, WOOD, { sides: all, gaps: true });
+    const wheat = (d, y, where) => along(d, 1.9, (u, side, [x, v, z], f) => { if (!free(u, side)) return; for (const s of [-1, 1]) solid.box(0.85, 0.27, 0.15 + s * 0.02, { color: s > 0 ? GRAIN : '#e0a93a', at: [x, v + s * 0.19, z], rot: [0, f, s * 0.6] }); }, { y, sides: where });
+    const low = tier({ ...o, rows: pick(4, 6, 6), rise: 0.58, sides: all }); wheat(0.02, 1.1, all); rail(0.02, 1.25, WOOD, { sides: all, gaps: true });
     if (size < 3) return;
     const d = low.d + 0.7, y = low.y + 2.8; tier({ ...o, at: d, rows: 4, y, rise: 0.72, space: 1, sides, float: 1 });
     rail(d, y + 0.5, WOOD, { sides, t: 0.14 }); wheat(d, y + 0.5, sides); ribbon(d - 0.14, y - 0.9, 0.8, [RED, RED, FLOUR], { sides, len: 0.9 });
