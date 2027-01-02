@@ -32,7 +32,8 @@ function measure({ teams, legs }, careers) {
   }
   return { seasons, matches };
 }
-const runs = new Map(LENGTHS.map((l) => [l.id, { ...l, ...measure(l, 150) }]));
+const CAREERS = { '10x1': 400, '18x1': 200, '10x2': 200, '18x2': 100 }; // a short season is more chance and less work, so it needs more of them
+const runs = new Map(LENGTHS.map((l) => [l.id, { ...l, ...measure(l, CAREERS[l.id]) }]));
 
 test('goals, draws and the home advantage are like in played matches, for every length', () => {
   for (const { id, matches } of runs.values()) {
