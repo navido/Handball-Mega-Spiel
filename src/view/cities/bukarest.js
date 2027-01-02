@@ -35,7 +35,7 @@ const shelf = (b, rnd, u0, u1, y, h, d, w = 1) => { for (let u = u0, i = Math.fl
 
 export default {
   id: 'bukarest',
-  name: { de: 'Bücherstapel', en: 'The Book Stack' }, hello: { de: 'BUNĂ ZIUA!', en: 'BUNĂ ZIUA!' }, colors: [RED, WHITE],
+  name: { de: 'Bücherstapel', en: 'The Book Stack' }, hello: { de: 'BUNĂ!', en: 'BUNĂ!' }, colors: [RED, WHITE],
   look: { out: '#2b7a58', wood: '#f0cd94', area: '#e2553f' },
   mood: { like: 'day', weather: 'leaves', light: '#ffe2ae', cloud: '#ffeeda' }, light: 'warm', floor: 'warm',
   hall: () => ({ x: 43, z: 33, h: 18 }),

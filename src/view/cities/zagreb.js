@@ -1,14 +1,15 @@
 // Zagreb: the Kragen-Arena. "Krawatte" comes from "Croat", so the stadium is the collar of a huge shirt that lies on the meadow, freshly ironed.
-// The white collar stands around the hall and ends in two points. Between them sits the knot of the largest necktie in the world: the door is in the tie,
-// and the tie goes on as the way of the fans. A grey tomcat with a tie of his own sits on the blue cushion behind the collar.
+// The white collar stands around the hall and ends in two long points. Between them the knot of the largest necktie in the world bulges out: the door is in the tie,
+// and the tie goes on as the way of the fans. The wind blows its second end over the shoulder, along the long side, so the tie is seen from everywhere.
+// The roof is the striped cloth of the shirt. A brown tabby cat with a tie of his own sits on it.
 // The landmark is the Lotrscak Tower on the edge of the upper town, with the smoke of the noon cannon and the little blue cable car.
 import { beam, blob, block, brush, copies, disc, extrude, gabled, hill, loft, onWall, path, post, put, quad, ringOf, sidesOf, spread, tower, tree, tube, windows } from '../kit/parts.js';
 
 const PI = Math.PI, { sin, cos, abs, max, min, sign } = Math;
 const BLUE = '#1a5fc8', NAVY = '#163a7c', RED = '#d8303c', WHITE = '#ffffff', PALE = '#a9c8ee', SKY = '#dce9fa', PEARL = '#fff1cf', GOLD = '#f4bf45', INK = '#26304a';
-const GREY = '#8d99ab', DARK = '#66738a', PINK = '#f28fa0', GREEN = '#4f9a48', LEAF = '#63ad52', ROOF = '#b9503c', CREAM = '#f7f0e0', STONE = '#b8ab94';
+const GREY = '#b57a48', DARK = '#7a4a2e', PINK = '#f28fa0', GREEN = '#4f9a48', LEAF = '#63ad52', ROOF = '#b9503c', CREAM = '#f7f0e0', STONE = '#b8ab94';
 // Patterns of ties
-const SILK = [BLUE, BLUE, BLUE, WHITE, BLUE, BLUE, BLUE, RED], TIES = [SILK, [RED, RED, GOLD], ['#2f9a5c', '#2f9a5c', WHITE], [GOLD, GOLD, NAVY], ['#8a4fc0', '#8a4fc0', PINK], [WHITE, RED, WHITE, BLUE]];
+const SILK = [BLUE, BLUE, BLUE, WHITE, BLUE, BLUE, BLUE, RED], THICK = SILK.flatMap((c) => [c, c]), TIES = [SILK, [RED, RED, GOLD], ['#2f9a5c', '#2f9a5c', WHITE], [GOLD, GOLD, NAVY], ['#8a4fc0', '#8a4fc0', PINK], [WHITE, RED, WHITE, BLUE]];
 
 // Cloth with slanting stripes: fn(t, s) -> [x, y, z], t = -1..1 across, s = 0..1 along. n stripes, k = how much they slant, m = pieces across
 const cloth = (b, fn, n, cols, k = 3, m = 2) => {
@@ -24,24 +25,24 @@ const button = (b, r, c = PEARL, n = 18) => { for (const q of [1, 0.66]) extrude
 // The tomcat, 10 units high, sits and looks to +z. up = he holds a tie over his head, like a fan with his scarf
 const cat = (b, up) => {
   const egg = (c, x, y, z, half, seg = 12, o) => blob(b, [x, y, z], half, c, { seg, rows: seg * 0.7 | 0, ...o });
-  egg(GREY, 0, 3, 0, [2.7, 3.5, 2.3], 18, { taper: 0.22 }); egg(CREAM, 0, 2.7, 0.75, [1.8, 2.6, 1.8], 16); egg(GREY, 0, 7.1, 0.3, [2.7, 2.1, 2.1], 20, { e: 2.3 });
+  egg(GREY, 0, 3, 0, [2.7, 3.5, 2.3], 18, { taper: 0.22 }); egg(GREY, 0, 7.1, 0.3, [2.7, 2.1, 2.1], 20, { e: 2.3 });
   tube(b, [[0.5, 0.9, -1.8], [3, 0.7, -2], [4.3, 1.3, -0.6], [4.5, 3, 0], [3.9, 4.3, 0]], 0.55, [GREY, DARK]);
   for (const x of [-0.8, 0, 0.8]) egg(DARK, x, 8.8 - abs(x) * 0.25, 1.35, [0.2, 0.55, 0.45], 7);
   for (const s of [-1, 1]) {
-    for (const [q, z, c] of [[1, 0, GREY], [0.6, 0.12, PINK]]) extrude(b, [[-0.9, -1], [0.9, -1], [0.35, 1.3]].map(([x, y]) => [s * (1.55 + x * q), 9.1 + y * q]), { from: z - 0.3, to: z + 0.3, color: c });
-    egg(WHITE, s * 1.02, 7.5, 1.95, [0.72, 0.8, 0.42]); egg(INK, s * 0.94, 7.45, 2.25, [0.42, 0.55, 0.22], 10); egg(WHITE, s * 0.94 + 0.16, 7.72, 2.44, [0.14, 0.16, 0.08], 6);
+    for (const [q, z, c] of [[1, 0, s > 0 ? DARK : GREY], [0.6, 0.12, PINK]]) extrude(b, [[-0.9, -1], [0.9, -1], [0.35, 1.3]].map(([x, y]) => [s * (1.55 + x * q), 9.1 + y * q]), { from: z - 0.3, to: z + 0.3, color: c });
+    egg(INK, s * 1.1, 7.4, 2.15, [0.36, 0.5, 0.25], 10); egg(WHITE, s * 1.1 + 0.12, 7.6, 2.37, [0.12, 0.14, 0.08], 6);
     egg(CREAM, s * 0.55, 6.3, 2.1, [0.75, 0.6, 0.6]);
     for (const y of [-0.3, 0.25]) beam(b, [s * 1.2, 6.4, 2.4], [s * 3.5, 6.4 + y * 1.7, 2], 0.09, WHITE);
-    tube(b, up ? [[s * 1.7, 4.8, 0.4], [s * 3.3, 6.6, 0.9], [s * 3.7, 10.4, 1]] : [[s * 1.6, 4.6, 0.8], [s * 1.7, 2.5, 1.9], [s * 1.2, 0.7, 2.2]], 0.72, GREY); if (up) egg(CREAM, s * 3.7, 10.7, 1.1, 0.85); egg(CREAM, s * 1.2, 0.6, 2.5, [0.95, 0.65, 1.2]);
+    tube(b, up ? [[s * 1.7, 4.8, 0.4], [s * 3.3, 6.6, 0.9], [s * 3.7, 10.4, 1]] : [[s * 1.6, 4.6, 0.8], [s * 1.7, 2.5, 1.9], [s * 1.2, 0.7, 2.2]], 0.72, GREY); if (up) egg(GREY, s * 3.7, 10.7, 1.1, 0.85); egg(GREY, s * 1.2, 0.6, 2.5, [0.95, 0.65, 1.2]);
   }
-  egg(PINK, 0, 6.75, 2.65, [0.34, 0.24, 0.2], 8); put(b, { at: [0, 4.3, 2.5] }, (q) => necktie(q, 1, 3.4, TIES[3], (s) => sin(s * 2.6) * 0.3));
+  egg(DARK, 1.25, 7.5, 1.45, [1.05, 1.15, 0.75]); egg(PINK, 0, 6.75, 2.65, [0.34, 0.24, 0.2], 8); put(b, { at: [0, 4.3, 2.5] }, (q) => necktie(q, 1, 3.4, TIES[3], (s) => sin(s * 2.6) * 0.3));
   if (up) cloth(b, (t, s) => [6.4 - 12.8 * s, 11 + t * 1.5 * wide(s), 1.6 + cos(s * 9) * 0.3], 20, SILK, 3);
 };
 
 // The collar: a round plan, a = angle from the front over the long side to the back, m = metres outwards
-const E = 2.6, pow = (v) => sign(v) * abs(v) ** (2 / E), plan = (a, m) => [7 - pow(cos(a)) * (43 + m), pow(sin(a)) * (36 + m)], topAt = (a) => 27 - cos(a) * 8;
+const E = 2.6, pow = (v) => sign(v) * abs(v) ** (2 / E), plan = (a, m) => [7 - pow(cos(a)) * (43 + m), pow(sin(a)) * (34 + m)], topAt = (a) => 25 - cos(a) * 3;
 // One half of the folded collar: u = 0 at the front edge .. 1 at the back, v = 0 at the fold .. 1 at the lower edge, o = metres in front of it
-const leaf = (q) => (u, v, o = 0) => { const m = 0.6 + min(1, v * 7) ** 0.5 * 1.4 + v * 4 + o + 5 * v * max(0, 1 - u * 6), a0 = Math.asin(((3.5 + 16 * v) / (36 + m)) ** (E / 2)), a = a0 + (PI - a0) * u, [x, z] = plan(a, m), y = topAt(a); return [x, y - (y - 1.2 - 19 * u ** 0.6) * v, q * z]; };
+const leaf = (q) => (u, v, o = 0) => { const m = 0.6 + min(1, v * 7) ** 0.5 * 1.4 + v * 4 + o + 7 * v * max(0, 1 - u * 6), a0 = Math.asin(((7 + 17 * v) / (34 + m)) ** (E / 2)), a = a0 + (PI - a0) * u, [x, z] = plan(a, m), y = topAt(a); return [x, y - (y - 1.2 - 13 * u ** 0.6) * v, q * z]; };
 export default {
   id: 'zagreb',
   name: { de: 'Kragen-Arena', en: 'Collar Arena' }, hello: { de: 'BOK! MIAU!', en: 'BOK! MEOW!' }, colors: [BLUE, WHITE],
@@ -65,7 +66,7 @@ export default {
   house({ shell, lamp, sign: write }) {
     // the shirt below the collar with its buttons, which are windows
     cloth(shell, (t, s) => { const [x, z] = plan(s * PI * 2, 0); return [x, t < 0 ? -0.5 : topAt(s * PI * 2), z]; }, 112, [WHITE, '#86b4ec'], 0, 1);
-    sidesOf(ringOf(24, { x: 7, rx: 43.3, rz: 36.3, e: E })).forEach((w, i) => { if (w[0][0] > -30 || abs(w[0][1] + w[1][1]) > 40) onWall([shell, lamp], w, ([b, l], n) => { put(b, { at: [n / 2, 5.2, -0.3] }, (c) => extrude(c, ringOf(18, { rx: 3.3 }), { to: 0.6, color: BLUE })); put(l, { at: [n / 2, 5.2, 0.3] }, (c) => button(c, 2.7)); }); });
+    sidesOf(ringOf(24, { x: 7, rx: 43.3, rz: 34.3, e: E })).forEach((w, i) => { if (w[0][0] > -30 || abs(w[0][1] + w[1][1]) > 40) onWall([shell, lamp], w, ([b, l], n) => { put(b, { at: [n / 2, 5.2, -0.3] }, (c) => extrude(c, ringOf(18, { rx: 3.3 }), { to: 0.6, color: BLUE })); put(l, { at: [n / 2, 5.2, 0.3] }, (c) => button(c, 2.7)); }); });
     // the collar, its piping and its seam
     for (const q of [-1, 1]) {
       const f = leaf(q); cloth(shell, (t, s) => f(s, t / 2 + 0.5), 44, [WHITE], 0, 12);
@@ -73,16 +74,15 @@ export default {
       for (let i = 0; i < 50; i++) beam(shell, f(0.03 + i * 0.0194, 0.9, 0.1), f(0.042 + i * 0.0194, 0.9, 0.1), 0.42, BLUE); for (let i = 1; i < 11; i++) beam(shell, f(0.03, i * 0.08, 0.1), f(0.03, i * 0.08 + 0.045, 0.1), 0.42, BLUE);
       put(shell, { at: f(0.075, 0.8, 0), turn: -PI / 2 + q * 0.25, rot: [-0.2, 0, 0] }, (b) => button(b, 1.7));
     }
-    // the cushion with its dots
-    const at = (x, z) => 21 + (x - 8) * 0.17 + 7.5 * max(0, 1 - abs((x - 8) / 41) ** E - abs(z / 34) ** E) ** (1 / E);
-    blob(shell, [8, 21, 0], [41, 7.5, 34], BLUE, { e: E, seg: 44, rows: 20, rot: [0, 0, 0.17] });
-    for (let i = 0; i < 8; i++) for (let k = 0; k < 6; k++) { const x = i * 9.4 - 25, z = k * 10 - 25 + i % 2 * 5; if (at(x, z) - at(x, 99) > 2) shell.ball(1.2, { color: k % 2 ? RED : WHITE, at: [x, at(x, z), z], scale: [1, 0.35, 1] }, 10, 6); }
-    put(shell, { at: [26, 29.6, 3], turn: -0.62, scale: 1.45 }, (b) => cat(b));
-    // the tie: knot, blade with the door, and a golden clip with the name
-    cloth(shell, (t, s) => { const r = min(1, s * 9, (1 - s) * 9 + 0.5); return [-36.5 - cos(t * 1.5) * 4.6 * r, 24.5 - s * 9.5, sin(t * 1.5) * (7 - 2.6 * s) * (0.6 + 0.4 * r)]; }, 8, SILK, 3, 8);
-    cloth(shell, (t, s) => [-38 - 3 * s - 1.2 * (1 - t * t), 15.5 * (1 - s), t * (4.6 + 7.4 * s)], 8, SILK, 3, 6);
-    for (const [q, m, c] of [[shell, 0.8, GOLD], [lamp, 0, '#ffe08a']]) windows(q, [[m / 4 - 42.6, -5], [m / 4 - 42.6, 5]], { n: 1, y: 0, w: 6.8 + m * 2, h: 8 + m, round: true, color: c });
-    block(shell, -42.8, 11.2, -10.5, -41, 14.8, 10.5, GOLD); write({ at: [-43, 13, 0], w: 20, h: 2.9, back: NAVY });
+    // the roof: a soft pillow in the striped cloth of the shirt
+    cloth(shell, (t, s) => { const z = s * 2 - 1, e = (1 - abs(z) ** E) ** (1 / E), x = t * 42 * e; return [x + 7, 23 + x * 0.065 + 5 * max(0, 1 - abs(x / 42) ** E - abs(z) ** E) ** (1 / E), z * 33.5]; }, 30, [WHITE, '#86b4ec'], 0, 14);
+    put(shell, { at: [24, 27.5, 2], turn: -0.3, scale: 1.75 }, (b) => cat(b));
+    // the tie: a fat knot, the blade with the door, a golden clip with the name, and the second end in the wind over the shoulder
+    cloth(shell, (t, s) => { const r = (1 - (s * 2 - 1) ** 4) ** 0.5; return [-38 - cos(t * 1.8) * 10.5 * r, 26 - s * 12, sin(t * 1.8) * (9.5 - 4 * s) * r]; }, 10, SILK, 3, 10);
+    cloth(shell, (t, s) => [-40 - 3 * sin(s * 3), 15.5 * (1 - s), t * (4.6 + 7.4 * s)], 8, SILK, 3, 6);
+    const f = leaf(1); cloth(shell, (t, s) => f(s * 0.56, 0.47 - 0.07 * sin(s * 9) + t * 0.36 * wide(s), 1 + sin(s * 14) * 0.7), 44, THICK, 6, 6);
+    for (const [q, m, c] of [[shell, 0.8, GOLD], [lamp, 0, '#ffe08a']]) windows(q, [[m / 4 - 43.4, -5], [m / 4 - 43.4, 5]], { n: 1, y: 0, w: 6.8 + m * 2, h: 8 + m, round: true, color: c });
+    block(shell, -44.8, 10.2, -10.5, -41, 13.8, 10.5, GOLD); write({ at: [-45, 12, 0], w: 20, h: 2.9, back: NAVY });
   },
 
   landmark: {
@@ -137,7 +137,7 @@ export default {
     for (const y of [112, 146, 184]) for (const x of [500, 517]) box(INK, x, y, 8, 15);
     for (const [x, y, r] of [[556, 114, 7], [570, 108, 10], [588, 100, 13]]) disk(WHITE, x, y, r);
     for (const [x0, x1] of [[20, 440], [620, 1010]]) { poly(INK, [[x0, 70], [(x0 + x1) / 2, 84], [x1, 70]], 3); for (const i of [0, 2, 3, 5]) { const x = x0 + 36 + i * 68, c = TIES[i]; poly(c[0], [[x - 6, 76], [x + 6, 76], [x + 4, 86], [x + 12, 122], [x, 136], [x - 12, 122], [x - 4, 86]]); for (const y of [96, 112]) poly(c[c.length - 1], [[x - 6, y + 7], [x + 6, y]], 5); } }
-    const puss = (x, y, c, d, t) => { poly(c, [[x + 14, y + 18], [x + 34, y + 14], [x + 38, y - 8]], 8); disk(c, x, y + 8, 18, 20); disk(c, x, y - 20, 19, 16); for (const s of [-1, 1]) { poly(c, [[x + s * 17, y - 20], [x + s * 15, y - 46], [x + s * 3, y - 33]]); disk(WHITE, x + s * 7, y - 22, 5, 6); disk(INK, x + s * 6, y - 21, 3, 4); disk(d, x + s * 7, y + 26, 7, 4); } disk(d, x, y - 12, 8, 5); disk(PINK, x, y - 15, 3, 2); poly(t, [[x - 4, y - 4], [x + 4, y - 4], [x + 6, y + 14], [x, y + 21], [x - 6, y + 14]]); };
-    puss(122, 124, '#e8934a', CREAM, BLUE); puss(318, 133, GREY, CREAM, RED); puss(706, 124, CREAM, WHITE, RED); puss(905, 133, '#9a6a4a', CREAM, GOLD);
+    const puss = (x, y, c, d, t) => { poly(c, [[x + 14, y + 18], [x + 34, y + 14], [x + 38, y - 8]], 8); disk(c, x, y + 8, 18, 20); disk(c, x, y - 20, 19, 16); for (const s of [-1, 1]) { poly(c, [[x + s * 17, y - 20], [x + s * 15, y - 46], [x + s * 3, y - 33]]); disk(INK, x + s * 7, y - 22, 3, 4); disk(d, x + s * 7, y + 26, 7, 4); } disk(d, x, y - 12, 8, 5); disk(PINK, x, y - 15, 3, 2); poly(t, [[x - 4, y - 4], [x + 4, y - 4], [x + 6, y + 14], [x, y + 21], [x - 6, y + 14]]); };
+    puss(122, 124, '#e8934a', CREAM, BLUE); puss(318, 133, '#d0a468', CREAM, RED); puss(706, 124, CREAM, WHITE, RED); puss(905, 133, '#9a6a4a', CREAM, GOLD);
   },
 };

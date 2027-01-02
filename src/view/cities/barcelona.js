@@ -2,7 +2,7 @@
 // Its back is the roof, its chin lies over the entrance, its tail curls up at the far end. Inside two newts climb up the white walls with their sticky toes.
 import { arcade, arch, arcOf, battlement, blob, block, brush, cutOf, disc, extrude, field, hill, onWall, palm, path, post, loft, put, quad, ringOf, road, spread, starOf, tree, tube, windows } from '../kit/parts.js';
 
-const PI = Math.PI, { sin, cos, abs, floor, max, min } = Math;
+const PI = Math.PI, { sin, cos, abs, floor, max, min, sign } = Math;
 const TURQ = '#14b8b0', YELLOW = '#ffcb2e', ORANGE = '#ff8a2a', ROYAL = '#2350c8', CHERRY = '#d22444', WHITE = '#ffffff', CREAM = '#fff3da', INK = '#16275e', SAND = '#f0dcae';
 const LID = '#0c8fa0', BRICK = '#c05c3a', DARK = '#8e3a28', STONE = '#f2dcb0';
 const GAY = [ORANGE, TURQ, YELLOW, CHERRY, ROYAL];
@@ -21,7 +21,7 @@ const snake = (b, n, m, at, radius, k, color) => tiles(b, n, m, (u, v) => {
   const p = at(u), q = at(u + 0.01), i = k ? 0 : 1, x = q[i] - p[i], y = q[i + 1] - p[i + 1], a = v * 2 * PI, r = radius(u), c = cos(a) * r / Math.hypot(x, y);
   p[i] -= y * c; p[i + 1] += x * c; p[k] += sin(a) * r; return p;
 }, color);
-const pow = (v, e) => Math.sign(v) * abs(v) ** e;
+const pow = (v, e) => sign(v) * abs(v) ** e;
 
 // A newt on a wall, about 14 high: it climbs up and looks at the court
 const newt = (b, c, d, q) => {
@@ -47,10 +47,10 @@ export default {
   ground({ ground, land, rnd, free }) {
     disc(ground, 0, 0, 720, 720, '#a9c46c'); for (let i = 0; i < 16; i++) disc(ground, rnd(-400, 200), rnd(-420, 330), rnd(24, 80), rnd(8, 20), i % 2 ? '#b8cf7c' : '#98ba60');
     field(ground, -230, -290, 190, -78, '#dcd2b4'); field(ground, 190, -720, 720, 720, SAND); field(ground, 214, -720, 720, 720, '#2f9fe0');
-    road(ground, [[51, -135], [25, -42]], 22, SAND); road(ground, [[-170, 0], [-40, 0]], 15, SAND);
+    road(ground, [[30, -145], [0, -42]], 22, SAND); road(ground, [[-170, 0], [-40, 0]], 15, SAND);
     for (const x of [-230, -60, 110]) hill(land, x, -390, { rx: 150, h: 62, color: '#7fa862', cap: '#6c9a58' });
     for (let i = 0; i < 12; i++) for (let k = 0; k < 5; k++) {
-      const x = i * 35 - 210, z = -100 - k * 35; if (Math.hypot(x - 46, z + 114) < 48 || !free(x, z, 20)) continue;
+      const x = i * 35 - 210, z = -100 - k * 35; if (Math.hypot(x - 24, z + 122) < 48 || !free(x, z, 20)) continue;
       const h = 9 + noise(i, k) * 7; put(land, { at: [x, 0, z] }, (b) => { extrude(b, cutOf(-14, 14, 14, 5), { axis: 'y', to: h, color: '#c9694a', edge: ['#f4dfb4', '#eec49a', '#f6ead2'][(i + k) % 3], holes: [cutOf(-6, 6, 6, 2)] }); windows(b, [[-9, 14], [9, 14]], { n: 4, rows: 3, y: 2, gap: h / 3.6, w: 1.8, h: h / 6, color: '#54708c' }); });
     }
     // a pond with two young newts in the sun
@@ -59,7 +59,7 @@ export default {
     spread(rnd, 44, [-190, -80, 186, 170], (x, z) => free(x, z, 20) && !(z > 30 && z < 110 && x < 90), (x, z, i) => (i % 3 ? tree(land, x, z, rnd(1.3, 2), ['#5f9a48', '#7aae52']) : palm(land, x, z, rnd(1.4, 2))));
   },
 
-  house({ ground, land, shell, lamp, sign }) {
+  house({ ground, shell, lamp, sign: write }) {
     for (const [m, c] of [[19, SAND], [15, TURQ], [12.5, CREAM], [10, YELLOW], [8, SAND]]) ground.fan([6, 0], [...ringOf(48, { x: 6, rx: 46 + m, rz: 35 + m, e: 2.8 }), [52 + m, 0]], { color: c });
     // plan and height of the body at t = 0 (neck) .. 1 (tail)
     const end = (t) => max(0, 1 - max(0, (t - 0.66) / 0.34) ** 2.6) ** 0.45, wide = (t) => (21 + 13 * sin(min(1, t * 1.9) * PI / 2)) * end(t), eave = (t) => 9.5 + 1.5 * cos(t * 38), X = (t) => t * 87 - 35.5;
@@ -74,7 +74,7 @@ export default {
       for (let i = 0; i < 3; i++) bubble([-39, 4.5 + i % 2 * 3, s * (10 + i * 3.8)], i, 1);
       // feet with round toes
       for (const x of [-19, 33]) {
-        snake(shell, 18, 12, (u) => [x, 20 + 18 * u * (1 - u) - 19 * u * u, s * (18 + 40 * u - 20 * u * u)], (u) => 6.2 - 3 * u, 0, (u) => [TURQ, TURQ, YELLOW, ORANGE, YELLOW, TURQ, ROYAL, TURQ, TURQ][floor(u * 9)]);
+        snake(shell, 18, 12, (u) => [x + sin(u * 3) * sign(x) * 8, 20 + 18 * u * (1 - u) - 19 * u * u, s * (18 + 40 * u - 20 * u * u)], (u) => 6.2 - 3 * u, 0, (u) => [TURQ, TURQ, YELLOW, ORANGE, YELLOW, TURQ, ROYAL, TURQ, TURQ][floor(u * 9)]);
         for (let i = -1.5; i < 2; i++) { const e = [x + i * 4.2, 1.3, s * (41.2 - abs(i) * 1.2)]; tube(shell, [[x, 2.6, s * 37], e], 1.5, TURQ, { top: 1 }); shell.ball(1.7, { color: ORANGE, at: e }, 9, 6); }
       }
     }
@@ -85,6 +85,7 @@ export default {
     snake(shell, 54, 10, coil, (u) => 5 - u * 3.9, 2, (u) => BANDS[floor(u * 27) % 10]);
     for (let i = 3; i < 15; i++) { const u = i * 0.036, a = u * 12.6 - 2.7, [x, y] = coil(u), r = 5.4 - u * 3.9; shell.ball(1.1, { color: GAY[i % 5], at: [x + cos(a) * r, y + sin(a) * r, 0] }, 8, 6); }
     // the head: it sleeps and smiles
+    put(shell, { at: [-1.2, 0, -8.9], turn: 0.35 }, () => {
     const skin = (y, z) => [-32 - 15.7 * max(0, 1 - abs((y - 21) / 9.5) ** 2.5 - abs(z / 21) ** 2.5) ** 0.4, y, z];
     tiles(shell, 32, 30, (u, v) => { const a = u * 2 * PI, q = v * PI, s = sin(q) ** 0.8; return [-32 - pow(cos(a), 0.8) * s * 15.5, 21 + pow(sin(a), 0.8) * s * 9.5, cos(q) * -21]; }, (u, v) => (u > 0.53 && u < 0.97 ? YELLOW : abs(v - 0.5) < 0.05 ? ORANGE : abs(v - 0.5) < 0.1 ? YELLOW : TURQ));
     tube(shell, Array.from({ length: 17 }, (_, i) => { const z = (i - 8) * 2.1; return skin(17.3 + z * z / 60, z); }), 0.55, INK);
@@ -93,15 +94,14 @@ export default {
       tube(shell, Array.from({ length: 9 }, (_, i) => { const a = (i - 4) * 0.27; return [-36 - cos(a) * 6.6, 32 - cos(a * 1.1) * 2.6, s * 11.5 + sin(a) * 6.6]; }), 0.5, INK);
       for (const a of [-0.7, 0, 0.7]) tube(shell, [[6.5, 31.6 - cos(a) * 2], [7.9, 27.6]].map(([q, y]) => [-36 - cos(a) * q, y, s * 11.5 + sin(a) * q]), 0.35, INK);
     }
+    });
     // the gate under the chin
     arcade(shell, [[-34, -21], [-34, 21]], { n: 1, h: 14, depth: 5, pier: 1 - 6 / 21, spring: 0.3, color: '#f4efe2', pane: [lamp, '#ffdc8a'] });
-    arch(shell, [-39.2, 4, -6.6], [-39.2, 4, 6.6], 6.6, 1.1, CHERRY); sign({ at: [-41, 12.1, 0], w: 17, h: 2.7, back: ROYAL });
-    // a bench that winds along the way
-    for (const s of [-1, 1]) tiles(land, 36, 3, (u, v) => { const x = s > 0 ? -53 - u * 40 : -93 + u * 40, a = v * PI; return [x, sin(a) * 2, s * (11 + sin(x * 0.4) * 2) + cos(a) * s * 1.1 * -s]; }, (u) => GAY[floor(u * 18) % 5]);
+    arch(shell, [-39.2, 4, -6.6], [-39.2, 4, 6.6], 6.6, 1.1, CHERRY); write({ at: [-41, 12.1, 0], w: 17, h: 2.7, back: ROYAL });
   },
 
   landmark: {
-    name: { de: 'Triumphbogen', en: 'Triumphal Arch' }, at: [51, -135], turn: -0.28,
+    name: { de: 'Triumphbogen', en: 'Triumphal Arch' }, at: [30, -145], turn: -0.28,
     build({ land }) {
       block(land, -21, 0, -8, -7, 2, 8, STONE); block(land, 7, 0, -8, 21, 2, 8, STONE);
       arcade(land, [[-19, -6], [19, -6]], { n: 1, h: 36, depth: 12, pier: 1 - 15.6 / 38, spring: 0.44, color: BRICK, edge: DARK });
@@ -133,7 +133,7 @@ export default {
   room(r) {
     const { X, Z, H, walls, lamps } = r, C = 10.5, p = r.cut(C, { color: '#f7f2e6' });
     for (const w of [[p[0], p[1]], [p[1], p[2]], [p[3], p[4]], [p[4], p[5]]]) onWall(walls, w, (b, l) => tiles(b, floor(l / 1.5), 5, (u, v) => [u * l, H - 5 + v * 4.6 + sin(u * l * 0.45) * (1 - v) * 1.2, 0.1], (u, v) => [YELLOW, TURQ, TURQ, ROYAL, ROYAL][floor(v * 5)]));
-    [[1, 2, TURQ, YELLOW, 1], [3, 4, ORANGE, ROYAL, -1]].forEach(([i, k, c, d, q]) => onWall(walls, [p[i], p[k]], (b, l) => put(b, { at: [l / 2, 1, 0.6], scale: [0.95, 0.77, 1] }, (m) => newt(m, c, d, q))));
+    [[1, 2, TURQ, YELLOW, 1], [3, 4, ORANGE, ROYAL, -1]].forEach(([i, k, c, d, q]) => onWall(walls, [p[i], p[k]], (b, l) => put(b, { at: [l / 2, 1, 0.6], scale: [0.9, 0.56, 1] }, (m) => newt(m, c, d, q))));
     r.mural({ from: C + 0.6, to: 2 * Z - C - 0.6, y0: 4.9, y1: 13, frame: TURQ });
     r.shell((u, v) => sin(v * PI) * (4.5 + cos(u * 19)), { nx: 20, nz: 16, color: (i, k) => (k < 1 || k > 14 ? ROYAL : k < 2 || k > 13 ? TURQ : (i + k) % 2 ? '#fffaf0' : '#f2ead8'), end: '#f7f2e6' });
     for (let i = 0; i < 6; i++) for (const k of [-1, 0, 1]) extrude(lamps, starOf(6, 2.2, 1.2).map(([a, c]) => [i * 10.5 - 24 + k * k * 5 + a, k * 12 + c]), { axis: 'y', from: H + 2.3 - k * k * 1.2, to: H + 2.5 - k * k * 1.2, color: GAY[(i * 2 + k + 1) % 5] });
@@ -150,9 +150,9 @@ export default {
     box(BRICK, 440, 50, 144, 136); disk('#bfe8fb', 512, 120, 30); box('#bfe8fb', 482, 120, 60, 66); box(STONE, 436, 62, 152, 18); box(DARK, 436, 80, 152, 4); for (let i = 0; i < 12; i++) box('#b08e5c', 444 + i * 12, 65, 5, 14);
     for (const x of [440, 478, 546, 584]) { box('#cc6a44', x - 6, 44, 12, 142); box(STONE, x - 10, 36, 20, 10); for (const q of [-8, 0, 8]) poly(STONE, [[x + q - 4, 37], [x + q, 24], [x + q + 4, 37]]); }
     const molch = (x, y, s, c, d) => {
-      const at = (p) => p.map(([a, b]) => [x + a * s, y + b * s]);
-      for (const a of [-26, 18]) for (const q of [-1, 1]) { poly(c, at([[a, 0], [a + 8, q * 20], [a + 18, q * 24]]), 8 * abs(s)); disk(d, x + (a + 20) * s, y + q * 24 * s, 7 * abs(s)); }
-      poly(c, at([[-88, -26], [-74, -32], [-62, -14], [-46, 0]]), 11 * abs(s)); poly(c, at([[-46, 0], [-16, -5], [22, 0]]), 27 * abs(s)); disk(c, x + 48 * s, y - 6 * s, 25 * abs(s), 19 * abs(s)); for (const a of [-44, -22, 0, 20]) disk(d, x + a * s, y - 4 * s, 5 * abs(s));
+      const at = (p) => p.map(([a, b]) => [x + a * s, y + b * abs(s)]);
+      for (const a of [-26, 18]) for (const q of [-1, 1]) { poly(c, at([[a, 0], [a + 8, q * 20], [a + 18, q * 24]]), 8 * abs(s)); disk(d, x + (a + 20) * s, y + q * 24 * abs(s), 7 * abs(s)); }
+      poly(c, at([[-88, -26], [-74, -32], [-62, -14], [-46, 0]]), 11 * abs(s)); poly(c, at([[-46, 0], [-16, -5], [22, 0]]), 27 * abs(s)); disk(c, x + 48 * s, y - 6 * abs(s), 25 * abs(s), 19 * abs(s)); for (const a of [-44, -22, 0, 20]) disk(d, x + a * s, y - 4 * abs(s), 5 * abs(s));
       disk(WHITE, x + 54 * s, y - 20 * abs(s), 9 * abs(s)); disk(INK, x + 57 * s, y - 20 * abs(s), 5 * abs(s)); poly(INK, at([[48, 2], [58, 5], [68, -2]]), 3);
     };
     molch(150, 200, 1, CHERRY, YELLOW); molch(330, 222, 0.7, ROYAL, WHITE); molch(700, 222, -0.7, ORANGE, ROYAL); molch(890, 200, -1, TURQ, YELLOW);

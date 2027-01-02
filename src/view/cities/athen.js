@@ -3,19 +3,19 @@
 // The stadium has no roof. In the match `shell` and `lamp` are hidden, so the cloud and most of the bolts belong to the stands. The Parthenon stays far away, older and quieter.
 import { block, blob, colonnade, copies, disc, extrude, face, hill, onWall, post, poplar, put, ringOf, road, spread, tube } from '../kit/parts.js';
 
-const PI = Math.PI, GOLD = '#f2a81d', SHINE = '#ffd83a', AMBER = '#e8930f', WHITE = '#ffffff', MARBLE = '#f3efe6', SHADE = '#cfc6bb', BLACK = '#2b2b33', VIOLET = '#5a48a8', HONEY = '#f7c26c', DUST = '#a8743a', LAUREL = '#4f9a48';
+const PI = Math.PI, GOLD = '#f2a81d', SHINE = '#ffd83a', AMBER = '#e8930f', WHITE = '#ffffff', MARBLE = '#f3efe6', SHADE = '#cfc6bb', BLACK = '#2b2b33', VIOLET = '#5a48a8', HONEY = '#f7c26c', DUST = '#a8743a';
 
 // A bolt of lightning, h metres high, its tip at the origin. m = -1 mirrors it
 const bolt = ([b, g], h, m = 1, t = h * 0.05) => {
   const p = [[-6, 100], [13, 100], [4, 68], [15, 68], [2, 36], [12, 36], [-7, 0], [-2, 28], [-12, 28], [-3, 58], [-14, 58]].map(([x, y]) => [(x + 7 * (1 - y / 100)) * m * h / 100, y * h / 100]);
   extrude(b, p, { from: -t, to: t, color: GOLD, edge: AMBER }); for (const q of [-t - 0.06, t]) extrude(g, p, { from: q, to: q + 0.06, color: SHINE });
 };
-// The sign of the club: a bolt in a wreath of laurel, 12 m high
-const sign = ([b, g]) => {
-  put([b, g], { at: [0, -5.5, 0] }, (q) => bolt(q, 11, 1, 0.5));
-  for (const s of [-1, 1]) for (let i = 0; i < 7; i++) for (const q of [-1, 1]) {
-    const a = i * 0.36 - 1.3; put(b, { at: [s * Math.cos(a) * 5, Math.sin(a) * 5, q * 0.1], rot: [0, 0, s * (a + q * 0.55)] }, (k) => extrude(k, [[0, -0.3], [0.62, 1], [0, 2.7], [-0.62, 1]], { from: -0.25, to: 0.25, color: q > 0 ? LAUREL : '#8cc152' }));
-  }
+// A friendly sun that looks over the edge of the cloud, 12 m wide. Short, round rays of two lengths: no star, no wreath
+const sun = ([b, g]) => {
+  for (let i = 0; i < 11; i++) { const a = i / 11 * PI * 2 + 0.14, l = i % 2 ? 6 : 6.7; tube(b, [[Math.cos(a) * 4, Math.sin(a) * 4, 0], [Math.cos(a) * l, Math.sin(a) * l, 0]], 0.75, AMBER, { top: 0.35, seg: 7 }); }
+  blob(g, [0, 0, 0], [4.6, 4.6, 1.5], '#ffcf3a', { seg: 16, rows: 10 });
+  for (const s of [-1, 1]) { blob(b, [s * 1.6, 0.9, 1.35], [0.5, 0.75, 0.3], BLACK, { seg: 8, rows: 6 }); blob(b, [s * 2.7, -0.6, 1.05], [0.7, 0.5, 0.3], '#f58a4a', { seg: 8, rows: 6 }); }
+  tube(b, [[-1.5, -0.9, 1.4], [-0.8, -1.7, 1.45], [0, -2, 1.45], [0.8, -1.7, 1.45], [1.5, -0.9, 1.4]], 0.22, '#a8501e', { seg: 6 });
 };
 // A ball of cloud: violet below, white above
 const puff = (b, x, y, z, r, seg = 10) => {
@@ -30,13 +30,13 @@ const carry = (b, front) => ring(32).forEach((p, i) => { if (i % 2 && front === 
 // A running key pattern, s = size
 const key = (b, l, y, s, z = 0.04) => { const n = Math.round(l / s / 6), w = l / n, u = w / 6; for (let i = 0; i < n; i++) for (const [x0, y0, x1, y1] of [[0, 0, 6, 1], [0, 1, 1, 5], [1, 4, 5, 5], [4, 2, 5, 4], [2, 2, 4, 3]]) face(b, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([p, q]) => [i * w + p * u, y + q * s, z]), [0, 0, 1], GOLD); };
 // A winged horse of marble, looks to +z
-const horse = (b) => {
+const horse = ([b, g]) => {
   blob(b, [0, 1.5, 0], [0.42, 0.48, 1], WHITE); tube(b, [[0, 1.65, 0.6], [0, 2.3, 1], [0, 2.85, 1.15]], 0.38, WHITE, { top: 0.2 }); blob(b, [0, 2.8, 1.45], [0.17, 0.2, 0.46], WHITE, { rot: [0.5, 0, 0], seg: 10, rows: 7 });
   tube(b, [[0, 3.15, 1.1], [0, 2.6, 0.75], [0, 2, 0.4]], 0.14, SHADE); tube(b, [[0, 1.7, -0.9], [0, 1.8, -1.4], [0, 0.7, -1.6]], 0.2, SHADE, { top: 0.05 });
   for (const s of [-1, 1]) {
     const x = s * 0.24; tube(b, [[x, 1.3, -0.7], [x, 0.7, -0.85], [x, 0, -0.75]], 0.17, WHITE, { top: 0.1 }); tube(b, s > 0 ? [[x, 1.4, 0.7], [x, 1.15, 1.35], [x, 0.6, 1.25]] : [[x, 1.3, 0.7], [x, 0, 0.75]], 0.16, WHITE, { top: 0.1 });
     post(b, s * 0.1, 2.95, 1.2, 0.06, 0.3, WHITE, 0);
-    put(b, { at: [s * 0.35, 1.7, 0], rot: [0, 0, -s * 0.35] }, (q) => { extrude(q, [[0.5, 0], [0.45, 0.9], [0, 1.8], [-1.3, 2.5], [-1, 1.85], [-1.6, 1.65], [-1.1, 1.2], [-1.5, 0.9], [-0.8, 0.5], [-0.5, 0]], { axis: 'x', from: -0.07, to: 0.07, color: WHITE, edge: SHADE }); });
+    put(g, { at: [s * 0.35, 1.7, 0], rot: [0, 0, -s * 0.35] }, (q) => { extrude(q, [[0.5, 0], [0.45, 0.9], [0, 1.8], [-1.3, 2.5], [-1, 1.85], [-1.6, 1.65], [-1.1, 1.2], [-1.5, 0.9], [-0.8, 0.5], [-0.5, 0]], { axis: 'x', from: -0.07, to: 0.07, color: '#fff4dc', edge: HONEY }); });
   }
 };
 
@@ -62,10 +62,10 @@ export default {
     for (let i = 0; i < 3; i++) extrude(shell, ring(48, 4.6 - i * 1.2), { axis: 'y', from: 0, to: (i + 1) * 0.7, color: i % 2 ? MARBLE : WHITE, edge: i % 2 ? SHADE : MARBLE, holes: [ring(48, -3)] });
     carry([shell, lamp], true);
     // the gate between two bolts, and the horses beside it
-    for (const s of [-1, 1]) { post(shell, -36.5, 2, s * 7, 1.1, 10, MARBLE, 0.95, 12); put(shell, { at: [-42, 0, s * 16.5], turn: -PI / 2 }, (b) => { block(b, -2.2, 0, -5, 2.2, 3, 5, MARBLE); put(b, { at: [0, 3, 0], scale: 3 }, horse); }); }
+    for (const s of [-1, 1]) { post(shell, -36.5, 2, s * 7, 1.1, 10, MARBLE, 0.95, 12); put([shell, lamp], { at: [-42, 0, s * 16.5], turn: -PI / 2 }, (b) => { block(b[0], -2.2, 0, -5, 2.2, 3, 5, MARBLE); put(b, { at: [0, 3, 0], scale: 3.9 }, horse); }); }
     block(shell, -38.5, 12, -10.5, -34.5, 16, 10.5, MARBLE); block(shell, -39, 16, -11, -34, 16.8, 11, WHITE);
     text({ at: [-38.7, 14, 0], w: 18, h: 3, back: VIOLET });
-    put([shell, lamp], { at: [-41.6, 31, 0], turn: -PI / 2 }, sign);
+    put([shell, lamp], { at: [-41.6, 31, 0], turn: -PI / 2 }, sun);
     // a hall of columns under the last row
     for (const s of [-1, 1]) onWall([shell, lamp], s > 0 ? [[-16, 25.5], [25, 25.5]] : [[25, -25.5], [-16, -25.5]], ([b, g], l) => { block(b, 0, 2, -0.4, l, 5.6, 0, VIOLET); colonnade(b, [[0.8, 1], [l - 0.8, 1]], { n: 13, h: 5.6, r: 0.55, color: WHITE }); block(b, 0, 5.6, -0.3, l, 7.9, 1.6, MARBLE); key(g, l, 6, 0.33, 1.66); });
     // old columns, some of them broken
@@ -94,15 +94,16 @@ export default {
 
   // Steps of white marble. The seats carry zigzags of lightning in yellow and black
   stands({ tier, solid, glow, front, niche, rnd, at }) {
-    const paint = (u, row) => (Math.abs(row - Math.abs(((u + 60) % 10) - 5)) < 1.1 ? BLACK : SHINE), o = { paint, color: [WHITE, MARBLE], edge: GOLD, corner: false }, sides = ['left', 'right'];
+    const paint = (u, row) => (Math.abs(row - Math.abs(((u + 60) % 10) - 5)) < 1.1 ? VIOLET : SHINE), o = { paint, color: [WHITE, MARBLE], edge: GOLD, corner: false }, sides = ['left', 'right'];
     const low = tier({ ...o, rows: 6, rise: 0.6 }), d = low.d + 0.5, y = low.y + 1.9; tier({ ...o, at: d, rows: 4, y, rise: 0.66, sides });
     front(low.d + 0.3, 0, y, WHITE, { sides });
     for (const s of [-1, 1]) onWall(glow, s < 0 ? [[-16, -15.48 - low.d + 0.32], [25, -15.48 - low.d + 0.32]] : [[25, 15.48 + low.d - 0.32], [-16, 15.48 + low.d - 0.32]], (b, l) => key(b, l, low.y + 0.7, 0.2));
     // the cloud
-    ring(22, -2.5).forEach(([x, z], i) => puff(solid, x, 30 + i % 2, z, 6.2 + rnd(0, 0.5), 12)); ring(19, -3.5).forEach(([x, z]) => puff(solid, x, 34.5, z, rnd(3.6, 5)));
+    ring(22, -2.5).forEach(([x, z], i) => puff(solid, x, 30 + i % 2, z, [7.2, 5.4, 6.4][i % 3], i % 3 === 1 ? 10 : 12)); ring(17, -3.5).forEach(([x, z], i) => puff(solid, x, 34 + i % 2, z, [5.6, 3.4, 4.4][i % 3]));
+    ring(20, 4.5).forEach(([x, z], i) => x > -30 && !(z > 0 && Math.abs(x - 8) < 14) && puff(solid, x, [27, 33.5, 30][i % 3], z, [2.6, 3.2, 2.2][i % 3], 7));
     carry([solid, glow], false);
     for (let i = 0; i < 11; i += 1) { const z = i * 3 - 15, h = 6.2 + 1.6 * Math.sin(i / 10 * PI); puff(solid, 34.5 + i % 2, h - 2, z, 2.6); }
-    put([solid, glow], { at: [33.5, 9.6, 0], turn: -PI / 2, scale: 0.62 }, sign);
+    put([solid, glow], { at: [32, 9, 0], turn: -PI / 2, scale: 0.46 }, sun);
     // thin bolts shoot out of it
     ring(32, 1).forEach((p, i) => { if (i % 4 < 1 && p[0] > -30) put(glow, { at: [p[0], 15, p[1]], turn: out(p), rot: [-0.2, 0, i % 8 ? 0.25 : -0.25] }, (q) => bolt([q, q], 13, i % 8 ? 1 : -1, 0.2)); });
     // a small thundercloud in both corners: its bolt strikes the marble

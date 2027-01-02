@@ -19,6 +19,8 @@ const gem = ([b, l], c = RUBY, n = 8) => put([b, l], { rot: [PI / 2, 0, 0] }, ([
 // one point of a crown as a flat outline, w = half width, h = height
 const spike = (w, h, x) => [[-1, 0], [1, 0], [0.5, 0.3], [0.2, 0.65], [0, 1], [-0.2, 0.65], [-0.5, 0.3]].map(([u, v]) => [x + u * w, 2.1 + v * h]);
 const ermine = (b) => { post(b, 0, -1.4, 0, 0.45, 1.5, INK, 0.05, 5); for (const s of [-1, 0, 1]) pearl(b, 0.27, [s * 0.6, s ? 0.5 : 0.95, 0], INK); };
+// the same spot, flat and small, for the fur inside
+const spot = (b) => { for (const [x, y, w, h] of [[0, -0.5, 0.3, 0.8], [-0.55, 0.45, 0.24, 0.28], [0, 0.85, 0.24, 0.28], [0.55, 0.45, 0.24, 0.28]]) quad(b, [x - w, y, 0], [x, y - h, 0], [x + w, y, 0], [x, y + h, 0], INK); };
 
 // the crown: middle, half sizes, and a point on it. u = 0..1 around, k = part of the radius
 const CX = 4, RX = 44, RZ = 35.5, on = (u, k, y) => [CX + cos(u * TAU) * RX * k, y, sin(u * TAU) * RZ * k];
@@ -36,22 +38,22 @@ export default {
   // The Seine with its island, stone quays, boats, and the pale houses of Paris with roofs of zinc
   ground({ ground, land, glow, rnd, free }) {
     disc(ground, 0, 0, 720, 720, '#8dbb62');
-    const ring = ringOf(48, { x: 48, z: -64, rx: 150, rz: 150, e: 3 });
+    const ring = ringOf(48, { x: 48, z: -118, rx: 150, rz: 204, e: 3 });
     for (const [m, c] of [[10, STREET], [0, '#3f93c4']]) for (const p of [[[-80, 62], [-420, 190]], [...ring, ...ring.slice(0, 2)]]) road(ground, p, 32 + m, c);
     // the bridge of the fans, and one with arches
     for (const z of [-8.6, 8.6]) { block(land, -124, 0, z - 0.6, -80, 1.4, z + 0.6, STONE); for (let x = -124; x < -79; x += 11) { block(land, x - 0.8, 0, z - 0.8, x + 0.8, 4, z + 0.8, SHADE); pearl(glow, 1, [x, 4.8, z], '#fff0b8'); } }
     arcade(land, [[112, 14], [158, 60]], { n: 4, h: 7, depth: 9, spring: 0.15, color: STONE, edge: SHADE });
     // boats with lamps
-    [9, 12, 15, 18].forEach((i, k) => onWall([land, glow], [ring[i + 1], ring[i]], ([b, l]) => {
+    [7, 10, 13, 16].forEach((i, k) => onWall([land, glow], [ring[i + 1], ring[i]], ([b, l]) => {
       loft(b, [[-0.3, 9, 2.6, k % 2 ? NAVY : RED], [1.6, 11, 3.3, PEARL], [2, 11, 3.3, '#d9a866'], [2, 0, 0]], { seg: 14 }); block(l, -6, 2, -2, 5, 4, 2, SHINE); block(b, -6.6, 4, -2.4, 5.6, 4.5, 2.4, PEARL);
       for (let q = -4; q < 5; q++) pearl(l, 0.45, [q * 2.3, 5.6 + q * q * 0.07, 0], q % 2 ? GOLD : '#ff6a6a'); for (const q of [-9.4, 9.4]) post(b, q, 1.5, 0, 0.18, 5.2, NAVY);
     }));
-    const at = []; for (let i = 0; i < 12; i++) at.push([i * 24 - 130 + (i > 5 ? 110 : 0), -248 - i % 3 * 7, 0]); for (let i = 0; i < 7; i++) at.push([-142 - i * 4, -44 - i * 23, 1.3]);
+    const at = []; for (let i = 0; i < 12; i++) at.push([i * 24 - 130 + (i > 5 ? 110 : 0), -345 - i % 3 * 7, 0]); for (let i = 0; i < 7; i++) at.push([-142 - i * 4, -44 - i * 23, 1.3]);
     copies(land, at.map(([x, z, turn], i) => ({ at: [x, 0, z], turn, scale: [1.15, 1 + i % 3 * 0.15, 1] })), (b) => {
       block(b, -9, 0, -6, 9, 13, 6, '#f2e4c6'); loft(b, [[13, 9.6, 6.6, '#7b8ba0'], [17.5, 7.6, 4.8, '#93a2b4'], [18.2, 0, 0]], { seg: 8, e: 0 });
       windows(b, [[-9, 6], [9, 6]], { n: 5, rows: 4, y: 1, gap: 3.1, w: 1.5, h: 2, color: PANE }); for (const x of [-7, 6]) block(b, x, 15, -1, x + 1.6, 20, 1, '#c96a44');
     });
-    spread(rnd, 26, [-90, -190, 190, 70], (x, z) => abs(x - 48) ** 3 + abs(z + 64) ** 3 < 2e6 && free(x, z, 16) && abs(z) > 14 && (z > -95 || abs(x - 78) > 42), (x, z) => tree(land, x, z, rnd(1.3, 2), TREES));
+    spread(rnd, 26, [-90, -190, 190, 70], (x, z) => abs(x - 48) ** 3 + abs(z * 0.74 + 87) ** 3 < 2e6 && free(x, z, 16) && abs(z) > 14 && (z > -150 || abs(x - 120) > 46), (x, z) => tree(land, x, z, rnd(1.3, 2), TREES));
   },
 
   house({ ground, shell, lamp, sign }) {
@@ -87,7 +89,7 @@ export default {
   },
 
   landmark: {
-    name: { de: 'Notre-Dame', en: 'Notre-Dame Cathedral' }, at: [82, -158], turn: -0.42, scale: 0.96,
+    name: { de: 'Notre-Dame', en: 'Notre-Dame Cathedral' }, at: [120, -229], turn: -0.42, scale: 0.96,
     build({ land: b }) { // the front with the two towers looks to +z
       const look = { h: 20, rise: 7.5, color: STONE, shade: SHADE, roof: LEAD, lit: [b, PANE] }, front = [[-16, 0], [16, 0]], pane = { round: 'point', color: PANE, frame: [b, SHADE], off: 0.2 };
       const rose = (r, y) => { for (const [m, to, color] of [[0.6, 0.3, SHADE], [0, 0.4, BLUE]]) extrude(b, ringOf(20, { z: y, rx: r + m }), { to, color }); for (let i = 0; i < 6; i++) { const c = cos(i * PI / 6) * r, s = sin(i * PI / 6) * r; beam(b, [-c, y - s, 0.4], [c, y + s, 0.4], 0.4 - i * 0.01, PEARL); } };
@@ -117,14 +119,14 @@ export default {
     const sides = ['left', 'right'], paint = (u, row) => { const k = round(u / 0.58) + (row > 2 ? 5 : 0), d = abs(((k % 10) + 10) % 10 - 5) + abs(row % 3 - 1); return d ? (d < 2 ? RED : BLUE) : SHINE; };
     const o = { run: 1, paint, color: ['#c9a04c', '#dbb45e'], edge: SHINE, corner: false }, low = tier({ ...o, rows: 6, rise: 0.58 }), d = low.d + 0.7, y = low.y + 2.8;
     const long = [-15.9, 24.9]; tier({ ...o, at: d, rows: 5, y, rise: 0.72, sides, float: 1 });
-    rail(d - 0.3, y - 0.2, PEARL, { sides, t: 0.4, h: 2, u: { left: long, right: long } }); along(d - 0.52, 1.3, (u, side, [x, v, z], f, i) => solid.box(0.42, 0.75, 0.08, { color: INK, at: [x, v + (i % 2 ? 0.2 : -0.6), z] }), { sides, y });
+    rail(d - 0.3, y - 0.2, PEARL, { sides, t: 0.4, h: 2, u: { left: long, right: long } }); along(d - 0.52, 1.7, (u, side, [x, v, z], f, i) => put(solid, { at: [x, v + (i % 2 ? 0.4 : -0.5), z], turn: f, scale: 0.6 }, spot), { sides, y });
   },
 
   room(r) {
     const { X, Z, H, walls, glow, beams, lamps } = r, p = r.cut(12, { color: '#e9b548' });
     r.band(H - 1.1, 2.2, PEARL); r.band(H - 2.4, 0.38, DEEP); r.mural({ from: 13.5, to: 2 * Z - 13.5, y0: 5, y1: 13.8, frame: SHINE });
     // the long walls: jewels and pearls between golden ribs, the spots of the fur above them
-    for (const s of ['left', 'right']) r.on(s, ([b, g], l) => { for (let k = 0; k < 9; k++) { const x = s === 'left' ? l - 15 - k * 7 : 15 + k * 7; block(b, x - 3.9, 0, -0.1, x - 3.1, H - 2.5, 0.5, SHINE); put([b, g], { at: [x, 13.2, 0.1], scale: 1.5 }, (q) => gem(q, k % 2 ? SAPPHIRE : RUBY, 0)); for (const q of [0, 2.33, 4.66]) b.box(0.6, 1.1, 0.1, { color: INK, at: [x + q, H - 1.1, 0.1] }); } }, [walls, glow]);
+    for (const s of ['left', 'right']) r.on(s, ([b, g], l) => { for (let k = 0; k < 9; k++) { const x = s === 'left' ? l - 15 - k * 7 : 15 + k * 7; block(b, x - 3.9, 0, -0.1, x - 3.1, H - 2.5, 0.5, SHINE); put([b, g], { at: [x, 13.2, 0.1], scale: 1.5 }, (q) => gem(q, k % 2 ? SAPPHIRE : RUBY, 0)); for (const q of [0, 2.33, 4.66]) put(b, { at: [x + q, H - 1.1, 0.25], scale: 0.9 }, spot); } }, [walls, glow]);
     for (const w of [[p[1], p[2]], [p[3], p[4]]]) onWall(walls, w, (b, l) => block(b, 0, 0, -0.1, l, H - 2.45, 0.1, NAVY));
     // a golden point with a pearl between red curtains
     r.niche([walls, glow], ([b, g]) => {

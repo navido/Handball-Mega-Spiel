@@ -12,7 +12,7 @@ const antler = (b, s, lamp) => {
   extrude(b, [[2, -0.7], [6, -0.5], [10, 1.2], [13, 4.4], [14, 8.4], [11.4, 8.8], [7.6, 6.2], [4.6, 2.8], [2, 1]].map(([x, y]) => [x * s, y]), { from: -0.6, to: 0.6, color: HORN, edge: BONE });
   tube(b, [[-0.5 * s, -0.8, 0], [3.4 * s, 0.4, 0]], 1, BONE);
   for (const [x, y, u, v] of [[5, 2.6, 4.4, 7.6], [7.4, 5, 6.9, 10.4], [10, 7, 9.9, 12.6], [12.8, 7.6, 13.6, 13.2], [13, 6, 17, 9.4], [12, 3.6, 16.6, 4.8], [9.6, 1.6, 14.2, 0.6]]) {
-    tube(b, [[x * s, y, 0], [(x + u) / 2 * s, (y + v) / 2 - 0.3, 0.5], [u * s, v, 1.1]], [0.95, 0.72, 0.2], HORN, { seg: 7 }); if (lamp) lamp.ball(0.62, { color: LIT, at: [u * s, v + 0.3, 1.1] }, 7, 5);
+    tube(b, [[x * s, y, 0], [(x + u) / 2 * s, (y + v) / 2 - 0.3, 0.5], [u * s, v, 1.1]], [0.95, 0.72, 0.2], HORN, { seg: 7 }); if (lamp) lamp.ball(0.62, { color: LIT, at: [u * s, v + 0.3, 1.1] }, 6, 4);
   }
 };
 // A cinnamon bun, looks to +z: a coil of dough with dark cinnamon between, and pearls of sugar
@@ -22,16 +22,17 @@ const bun = (b, r, n = 3) => {
   for (let i = 0; i < 26; i++) { const a = i * 2.4, q = r * 0.95 * Math.sqrt((i + 1) / 27); b.box(r * 0.055, r * 0.055, r * 0.055, { color: WHITE, at: [Math.cos(a) * q, Math.sin(a) * q, r * 0.2 + w * 0.8]  }); }
 };
 const ring = (b, x, y, z, r, c, t = 0.3) => extrude(b, ringOf(20, { x, z: y, rx: r }), { from: z, to: z + t, color: c });
-// A carved moose from the chest up, about 10 high, looks to +z
-const moose = (b, lamp) => {
-  const o = { seg: 14, rows: 9 };
-  blob(b, [0, 2.4, -0.8], [2.9, 4.6, 2.4], FUR, { ...o, taper: 0.25, low: 0 }); blob(b, [0, 7, 0.5], [1.75, 1.8, 2.1], FUR, o); blob(b, [0, 5.9, 2.7], [1.6, 1.55, 1.9], SNOUT, { ...o, e: 2.5 });
-  blob(b, [0, 3.7, 1.9], [0.5, 1.1, 0.5], BARK, { seg: 8, rows: 6 });
-  tube(b, [...ringOf(14, { z: -0.1, rx: 2.5, rz: 2.3 }), [2.5, -0.1]].map(([x, z]) => [x, 4.3 - z * 0.15, z]), 0.6, [YELLOW, INK], { seg: 7 }); block(b, 1, 1, 2, 2.1, 4, 2.4, YELLOW);
+// The head of a moose, its middle at a height of 6.6, looks to +z. Then a carved moose from the chest up, about 10 high
+const o = { seg: 12, rows: 8 }, head = (b, lamp) => {
+  blob(b, [0, 7, 0.5], [1.75, 1.8, 2.1], FUR, o); blob(b, [0, 5.9, 2.7], [1.6, 1.55, 1.9], SNOUT, { ...o, e: 2.5 });
   for (const s of both) {
     blob(b, [s * 0.7, 6.3, 4.45], [0.3, 0.42, 0.2], BARK, { seg: 7, rows: 5 }); blob(b, [s * 1.1, 7.7, 2], [0.5, 0.6, 0.35], WHITE, { seg: 9, rows: 6 }); blob(b, [s * 1.1, 7.7, 2.3], [0.28, 0.38, 0.16], INK, { seg: 8, rows: 5 });
-    blob(b, [s * 2.5, 7.6, -0.1], [1.2, 0.55, 0.4], FUR, { seg: 8, rows: 6, rot: [0, 0, s * 0.3] }); put([b, lamp], { at: [s * 0.9, 8.6, -0.2], turn: -s * 0.25, scale: 0.4 }, ([q, l]) => antler(q, s, l));
+    blob(b, [s * 2.5, 7.6, -0.1], [1.2, 0.55, 0.4], FUR, { seg: 8, rows: 6, rot: [0, 0, s * 0.3] }); put(lamp ? [b, lamp] : [b], { at: [s * 0.9, 8.6, -0.2], turn: -s * 0.25, scale: 0.4 }, ([q, l]) => antler(q, s, l));
   }
+};
+const moose = (b, lamp) => {
+  head(b, lamp); blob(b, [0, 2.4, -0.8], [2.9, 4.6, 2.4], FUR, { ...o, taper: 0.25, low: 0 }); blob(b, [0, 3.7, 1.9], [0.5, 1.1, 0.5], BARK, { seg: 8, rows: 6 });
+  tube(b, [...ringOf(14, { z: -0.1, rx: 2.5, rz: 2.3 }), [2.5, -0.1]].map(([x, z]) => [x, 4.3 - z * 0.15, z]), 0.6, [YELLOW, INK], { seg: 7 }); block(b, 1, 1, 2, 2.1, 4, 2.4, YELLOW);
 };
 // The roof: steep above, flat over the side rooms. Height above the line z = 0
 const top = (z) => { const a = Math.abs(z); return a > 20 ? 16.5 - (a - 20) * 0.43 : 36 - a * 0.975; };
@@ -68,17 +69,17 @@ export default {
     // shingles
     sheet(shell, [-39, -36, 49, 36], { y: 0, nx: 44, nz: 36, height: (u, v) => top(v * 72 - 36), color: (i, k) => ['#8c5836', '#7a4a2e', '#96613c', '#845232'][(i * i * 7 + k * k * 5 + i * k * 3) % 11 % 4], edge: 1, rim: WHITE });
     block(shell, -39.3, 35.6, -0.6, 49.3, 36.6, 0.6, BARK);
-    // three gables with a bun in each on the long side
+    // three gables on the long side: a moose between two buns
     for (const s of both) for (const x of [-16, 6, 28]) put([shell, lamp], { at: [x, 0, s * 35], turn: s > 0 ? 0 : PI }, ([b, l]) => {
       block(b, -7, 0, -12, 7, 16, 0, RED); for (let i = 0; i < 10; i++) tube(b, [[-7.6, 0.8 + i * 1.5, 0], [7.6, 0.8 + i * 1.5, 0]], 0.8, i % 2 ? RED : ROSE, { seg: 6 });
       gableRoof(b, [-7, -24, 7, 0.6], { y: 15.6, h: 11, axis: 'z', over: 1, color: '#9a623c', ends: RED }); for (const q of both) block(b, q * 7 - 0.5, 0, -0.5, q * 7 + 0.5, 15.4, 1.1, WHITE);
-      put(b, { at: [0, 14.6, 1.2] }, (c) => bun(c, 5)); windows(l, [[-6, 1], [6, 1]], { n: 2, y: 2, w: 3, h: 5, color: LIT, frame: [b, WHITE] });
+      x === 6 ? put(b, { at: [0, 1.6, 0.6], scale: [2, 2, 1.3] }, head) : put(b, { at: [0, 14.6, 1.2] }, (c) => bun(c, 5)); windows(l, [[-6, 1], [6, 1]], { n: 2, y: 2, w: 3, h: 5, color: LIT, frame: [b, WHITE] });
     });
     // the face: eyes, ears, the muzzle with the bun, and the door in it
     for (const s of both) {
       put([shell, lamp], { at: [-37.4, 22.4, s * 7], turn: -PI / 2 }, ([b, l]) => { ring(b, 0, 0, 0, 3.7, WHITE); ring(b, 0, 0, 0.3, 2.7, INK); ring(l, 0.8, 1, 0.6, 0.9, WHITE, 0.2); });
       blob(shell, [-36, 21.6, s * 17.4], [1.6, 2.5, 5.4], FUR, { rot: [s * 0.35, 0, 0] }); blob(shell, [-37, 21.5, s * 17.8], [1, 1.5, 3.8], SNOUT, { rot: [s * 0.35, 0, 0] });
-      put([shell, lamp], { at: [-36, 26.5, s * 7.5], turn: -PI / 2 - s * 0.2, rot: [-0.1, 0, 0], scale: [2, 1.2, 2] }, ([b, l]) => antler(b, s, l));
+      put(shell, { at: [-36, 25.5, s * 7.5], turn: -PI / 2 - s * 0.2, rot: [-0.1, 0, 0], scale: [1.95, 0.95, 2] }, (b) => antler(b, s));
     }
     extrude(shell, ringOf(28, { z: 9, rx: 14, rz: 9.6, e: 3 }).map(([z, y]) => [z, Math.max(0, y)]), { axis: 'x', from: -40, to: -36, color: SNOUT, edge: FUR });
     put([shell, lamp], { at: [-40.2, 9.2, 0], turn: -PI / 2 }, ([b, l]) => {
@@ -109,9 +110,9 @@ export default {
   // The front rows sit on cinnamon buns, the others on black and yellow stripes. The front edge is a braid of dough
   stands({ tier, rail, along, free, solid, glow, niche }) {
     const sides = ['left', 'right'], o = { run: 1, color: [HONEY, PINE], edge: CREAM, corner: false, paint: (u, row, side) => (Math.floor(((side === 'far' ? u + 1.5 : u) + 60) / 3) % 2 ? YELLOW : INK) };
-    const buns = tier({ ...o, rows: 2, rise: 0.58, seat: ([x, y, z]) => loft(solid, [[0, 0.38, 0.38, DOUGH], [0.34, 0.38, 0.38, CINNAMON], [0.38, 0.24, 0.24, DOUGH], [0.42, 0, 0]], { seg: 7, at: [x, y, z] }) });
+    const buns = tier({ ...o, rows: 2, rise: 0.58, seat: ([x, y, z]) => loft(solid, [[0.06, 0.4, 0.4, DOUGH], [0.36, 0.3, 0.3, CINNAMON], [0.42, 0, 0]], { seg: 7, at: [x, y, z] }) });
     const low = tier({ ...o, at: buns.d, y: buns.y + 0.58, rows: 4, rise: 0.58 }), d = low.d + 0.7, y = low.y + 2.8;
-    along(0.25, 0.62, (u, side, [x, , z], f, i) => free(u, side, 1.2) && solid.ball(0.34, { color: i % 2 ? DOUGH : '#d68f40', at: [x, 0.66, z], scale: [1.3, 0.7, 0.8], rot: [0, f + (i % 2 ? 0.6 : -0.6), 0] }, 6, 4));
+    along(0.25, 0.7, (u, side, [x, , z], f, i) => free(u, side, 1.2) && solid.ball(0.34, { color: i % 2 ? DOUGH : '#d68f40', at: [x, 0.66, z], scale: [1.45, 0.75, 0.85], rot: [0, f + (i % 2 ? 0.6 : -0.6), 0] }, 6, 3));
     tier({ ...o, at: d, rows: 4, y, rise: 0.72, sides, float: 1 }); rail(d - 0.15, y + 0.7, BARK, { sides, t: 0.2 });
     niche([solid, glow], ([b, g], q) => { post(b, 0, 0, 0, 3.8, 0.7, DOUGH, 3.6, 16); post(b, 0, 0.7, 0, 3, 0.3, CINNAMON, 2.8, 16); put([b, g], { at: [0, 0.8, 0], turn: q * 0.12, scale: 0.88 }, ([c, l]) => moose(c, l)); });
   },
@@ -125,8 +126,8 @@ export default {
     // the open frame of the roof
     r.shell((u, v) => up(v), { nx: 12, nz: 12, color: (i, k) => (i + k & 1 ? '#c08850' : '#b67e48'), end: PINE });
     for (let x = -24; x < X; x += 11) {
-      tube(beams, [[x, H - 0.6, -Z], [x, H - 0.6, Z]], 0.65, RED); tube(beams, [[x, H, 0], [x, H + 9.6, 0]], 0.5, RED); for (const s of both) { tube(beams, [[x, H - 0.2, s * Z], [x, H + 9.5, 0]], 0.6, RED); tube(beams, [[x, H, s * 4], [x, H + 5, s * 15]], 0.4, CREAM); }
-      for (const z of [-20, -12, -4, 4, 12, 20]) { lamps.ball(0.85, { color: LIT, at: [x, H - 2.3, z] }, 7, 5); beams.box(0.12, 1.4, 0.12, { color: INK, at: [x, H - 1.5, z] }); }
+      tube(beams, [[x, H - 0.6, -Z], [x, H - 0.6, Z]], 0.65, RED); tube(beams, [[x, H, 0], [x, H + 9.6, 0]], 0.5, RED, { seg: 5 }); for (const s of both) { tube(beams, [[x, H - 0.2, s * Z], [x, H + 9.5, 0]], 0.6, RED, { seg: 6 }); tube(beams, [[x, H, s * 4], [x, H + 5, s * 15]], 0.4, CREAM, { seg: 5 }); }
+      for (const z of [-20, -12, -4, 4, 12, 20]) { lamps.ball(0.85, { color: LIT, at: [x, H - 2.3, z] }, 6, 4); beams.box(0.12, 1.4, 0.12, { color: INK, at: [x, H - 1.5, z] }); }
     }
   },
 
@@ -139,7 +140,7 @@ export default {
     poly(GOLD, [[494, 40], [486, 14], [501, 24], [512, 6], [523, 24], [538, 14], [530, 40]]);
     for (let i = 0; i < 10; i++) { const x = i < 5 ? i * 74 - 10 : 290 + i * 74; box(TOWN[i % 4], x, 92, 75, 120); poly('#a8503a', [[x - 4, 94], [x + 35, 62], [x + 74, 94]]); for (let k = 0; k < 6; k++) box(PANE, x + 9 + k % 3 * 20, k < 3 ? 102 : 130, 12, 18); box('#b0a79a', x, 158, 75, 60); }
     box('#c9bda2', 0, 200, w, 56);
-    [110, 270, 420, 604, 754, 914].forEach((x, i) => {
+    [90, 235, 380, 644, 789, 934].forEach((x, i) => {
       const y = 148 + i % 2 * 8;
       for (const s of both) { const P = (...p) => p.map(([a, e]) => [x + a * s, y + e]); poly(HORN, P([8, -22], [30, -28], [52, -50], [54, -70], [36, -56], [18, -40])); for (const [a, e, u, v] of [[22, -42, 18, -62], [36, -52, 34, -76], [48, -50, 64, -64], [44, -38, 62, -42]]) poly(HORN, P([a, e], [u, v]), 7); disk(FUR, x + s * 30, y - 14, 15, 7); }
       disk(FUR, x, y + 62, 44, 44); disk(FUR, x, y - 6, 24, 27); disk(SNOUT, x, y + 16, 25, 20); poly(i % 2 ? INK : YELLOW, [[x - 24, y + 42], [x + 24, y + 42]], 13);

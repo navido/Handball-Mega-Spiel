@@ -3,7 +3,7 @@
 // Inside one sits in the letter: the folds of the envelope are lines of light, two letter boxes stand beside the goal.
 import { arcade, arcOf, beam, blob, block, boat, brush, clock, dice, disc, dome, extrude, gabled, hill, loft, post, put, ringOf, road, spread, starOf, tower, tree } from '../kit/parts.js';
 
-const BLUE = '#1b5fc4', NAVY = '#123a86', SKY = '#8cc4f2', WHITE = '#ffffff', PAPER = '#fff1d2', RED = '#d8322e', SUN = '#ff9a2e', INK = '#27303f', STONE = '#a3957a', SHADE = '#6f6454', LIGHT = '#d8ccb0', ROOF = '#c9603a', IRON = '#4a5a6c';
+const BLUE = '#1b5fc4', NAVY = '#123a86', SKY = '#8cc4f2', WHITE = '#ffffff', PAPER = '#fff1d2', RED = '#d8322e', SUN = '#ff9a2e', INK = '#27303f', GREY = '#5c6474', STONE = '#a3957a', SHADE = '#6f6454', LIGHT = '#d8ccb0', ROOF = '#c9603a', IRON = '#4a5a6c';
 const HOUSES = ['#f4c64e', '#e8714a', '#5d9fd8', '#fff1d8', '#d8504a', '#8fc2a4'], PI = Math.PI, BOTH = [-1, 1];
 
 // A flat shape from the depth 0 to `to`. Y = the same on the ground or as a level plate
@@ -38,7 +38,7 @@ const stamp = (b, w, h, k, dark, low = 0, p = 2.3) => {
   const m = w * 0.11, a = w / 2 - m, v = (h - low) / 2 - m, y = (low + h) / 2, s = Math.min(a, v) * 0.86, e = w * 0.035; let z = 0.8;
   const put2 = (c, pts) => { flat(b, pts, z + 0.05, c, z - 0.03); z += 0.05; }, F = (c, pts) => put2(c, pts.map(([x, q]) => [x * s, y + q * s]));
   extrude(b, teeth(w, h, p), { to: z, color: WHITE, edge: '#d5dbe6' }); put2(dark ? SUN : BLUE, rect(-a, y - v, a, y + v)); put2(dark ? BLUE : '#dcecff', rect(e - a, y - v + e, a - e, y + v - e));
-  PICS[k](F, (c, x, q, rx, ry = rx) => F(c, ringOf(22, { x, z: q, rx, rz: ry })), (c, q) => put2(c, [[e - a, y - v + e], [a - e, y - v + e], ...Array.from({ length: 13 }, (_, i) => [(a - e) * (1 - i / 6), y + (q + i % 2 * 0.14) * s])]), dark ? SKY : BLUE, WHITE);
+  PICS[k](F, (c, x, q, rx, ry = rx) => F(c, ringOf(18, { x, z: q, rx, rz: ry })), (c, q) => put2(c, [[e - a, y - v + e], [a - e, y - v + e], ...Array.from({ length: 13 }, (_, i) => [(a - e) * (1 - i / 6), y + (q + i % 2 * 0.14) * s])]), dark ? SKY : BLUE, WHITE);
 };
 const letter = (b) => { block(b, -1.6, -1.1, -0.1, 1.6, 1.1, 0.1, WHITE); for (const s of BOTH) beam(b, [s * 1.6, 1.05, 0.1], [0, -0.1, 0.1], 0.16, BLUE); b.ball(0.34, { color: RED, at: [0, -0.1, 0.1], scale: [1, 1, 0.5] }, 8, 4); };
 // A red letter box, 11 m high
@@ -77,20 +77,20 @@ export default {
     const x0 = -36, x1 = 46, Z = 33, low = 22, top = 37, W = 41, L = Math.hypot(Z * 2, top - low);
     // it stands on a stamp too, and the way of the fans is a postmark
     level(ground, teeth(W * 2 + 26, Z * 2 + 26, 5).map(([x, y]) => [x + 5, y - Z - 13]), 0, WHITE, -0.1); for (const [m, c] of [[9, '#3f86dc'], [6, '#dcecff']]) level(ground, rect(x0 - m, -Z - m, x1 + m, Z + m), 0, c, -0.1);
-    for (const [r, c] of [[19, INK], [17.6, PAPER], [13, INK], [12, PAPER]]) disc(ground, -112, 0, r, r, c); level(ground, starOf(5, 9).map(([x, z]) => [z - 112, x]), 0, INK, -0.1);
+    for (const [r, c] of [[19, INK], [17.6, PAPER], [13, INK], [12, PAPER]]) disc(ground, -112, 0, r, r, c); for (const [r, q] of [[12.5, 1.3], [5.4, 4.4]]) level(ground, starOf(5, r, q).map(([x, z]) => [z - 112, x]), 0, INK, -0.1); // the postmark is a ball
     for (let i = -3; i < 4; i++) road(ground, wavy(-92, -50, i * 2.4), 0.8, INK);
     // the envelope: b lies on the slanting roof, y runs up to the rear edge
     extrude(shell, [[-Z, 0], [Z, 0], [Z, low], [-Z, top]], { axis: 'x', from: x0, to: x1, color: BLUE, edge: '#f6e3b8' });
     put(shell, { at: [5, low, Z], rot: [Math.atan2(top - low, Z * 2) - PI / 2, 0, 0] }, (b) => {
       flat(b, [[-W, L], [0, L * 0.17], [W, L]], 0.25, BLUE); for (const s of BOTH) beam(b, [s * W, 0, 0.1], [0, L * 0.5, 0.1], 0.8, '#cdb27c');
       for (let i = 0; i < 20; i++) flat(b, [[i * 4.1 - W, 0], [i * 4.1 - W + 2.6, 0], [i * 4.1 - W + 4, 3.6], [i * 4.1 - W + 1.4, 3.6]], 0.4, i % 2 ? RED : BLUE);
-      put(b, { at: [0, L, 0.4], rot: [-0.03, 0, 0] }, () => { const q = -L * 0.72; flat(b, [[-W * 0.96, 0], [0, q], [W * 0.96, 0]], 0.9, WHITE); blob(b, [0, q + 8, 1.2], [8, 8, 1.6], RED, { e: 2.4, rows: 8 }); flat(b, starOf(5, 5).map(([x, y]) => [x, y + q + 8]), 3, '#ff9a84', 2.5); });
+      put(b, { at: [0, L, 0.4], rot: [-0.03, 0, 0] }, () => { const q = -L * 0.72; flat(b, [[-W * 0.96, 0], [0, q], [W * 0.96, 0]], 0.9, WHITE); blob(b, [0, q + 8, 1.2], [8, 8, 1.6], RED, { e: 2.4, rows: 8 }); });
     });
     // the stamps, and a postmark that runs over them
     [20, 23, 19, 22, 20].forEach((h, i) => { for (const s of BOTH) put(shell, { at: [x0 + 8.2 + i * 16.4, 0, s * (Z + 0.3)], turn: s > 0 ? 0 : PI }, (b) => stamp(b, 15.4, h, [1, 0, 3, 2, 1][i], i % 2)); });
     for (const s of BOTH) { put(shell, { at: [x0 - 0.3, 0, s * 24.6], turn: -PI / 2 }, (b) => stamp(b, 15.4, 21, s > 0 ? 3 : 2, 1)); put(shell, { at: [x1 + 0.3, 0, s * 17], turn: PI / 2 }, (b) => stamp(b, 18, 22, s > 0 ? 0 : 1, s > 0)); }
-    put(shell, { at: [-37, 0, 0], turn: -PI / 2 }, (b) => stamp(b, 31, 41, 4, 1, 15, 3));
-    put(shell, { at: [0, 16.5, Z + 2.2] }, (b) => { for (const r of [5, 3.6]) line(b, [...ringOf(26, { x: -3, rx: r }), [r - 3, 0]], 0.4, INK); for (const y of [-2.6, 0, 2.6]) line(b, wavy(2.5, 27, y), 0.35, INK); });
+    put(shell, { at: [-37, 0, 0], turn: -PI / 2 }, (b) => { stamp(b, 31, 41, 4, 1, 15, 3); for (const m of [1, 2]) flat(b, rect(1.4 * m - 15, 2, 15 - 1.4 * m, 41 - 1.4 * m), m * -0.06, m > 1 ? PAPER : BLUE, 0.2 * m); });
+    put(shell, { at: [0, 16, Z + 1.62] }, (b) => { for (const r of [5, 3.6]) extrude(b, ringOf(26, { x: -3, rx: r }), { to: 0.05, color: GREY, holes: [ringOf(26, { x: -3, rx: r - 0.3 })] }); for (const y of [-2.4, 0, 2.4]) flat(b, [...wavy(2.5, 24, y), ...wavy(2.5, 24, y - 0.3).reverse()], 0.05, GREY); });
     // the gate, letter boxes, paper planes
     arcade(shell, [[-37.5, -9], [-37.5, 9]], { n: 1, h: 11.5, depth: 4.5, pier: 0.34, spring: 0.45, color: BLUE, edge: NAVY, pane: [lamp, '#ffd98a'] });
     sign({ at: [-39.2, 14.2, 0], w: 24, h: 4, back: RED });
@@ -99,7 +99,7 @@ export default {
   },
 
   landmark: {
-    name: { de: 'Clérigos-Turm', en: 'Clérigos Tower' }, at: [56, -178], turn: -0.15,
+    name: { de: 'Clérigos-Turm', en: 'Clérigos Tower' }, at: [70, -190], turn: -0.15,
     build({ land, rnd }) {
       const up = (x, z) => Math.hypot(x / 46, z / 40);
       loft(land, [[-0.5, 46, 40, '#8bb058'], [6, 24, 20, '#c9b88c'], [6, 0, 0]], { seg: 20 });
@@ -137,7 +137,7 @@ export default {
     const { X, Z, H, lamps, beams } = r, m = [(X - 45) / 2, H + 4.1, 0];
     r.plain({ color: '#3f86dc', side: PAPER, band: BLUE, y: 3.4, h: 6.8 }); r.band(H - 0.5, 1, BLUE, { t: 0.1 });
     r.mural({ from: 19, to: 45, y0: 6, y1: 17, out: 1.05 }); r.on('far', (b) => put(b, { at: [32, 4.6, 0] }, () => flat(b, teeth(29.4, 13.8, 1.8), 0.9, WHITE)));
-    for (const s of ['left', 'right']) r.on(s, (b, l) => { for (let i = 0; i < 5; i++) put(b, { at: [s === 'left' ? l - 7 - i * 11 : 7 + i * 11, 11, 0] }, () => stamp(b, 8, 8, [3, 0, 1, 2, 3][i], i % 2, 0, 1.3)); });
+    for (const s of ['left', 'right']) r.on(s, (b, l) => { for (let i = 0; i < 5; i++) put(b, { at: [s === 'left' ? l - 7 - i * 11 : 7 + i * 11, 11, 0] }, () => stamp(b, 8, 8, [3, 0, 1, 2, 3][i], i % 2, 0, 1.6)); });
     // the lining with its pattern, the folds as lines of light, the seal in the middle
     r.shell((u, v) => 10 * Math.min(u, 1 - u, v, 1 - v), { nx: 14, nz: 14, color: (i, k) => ((i + k) % 2 ? BLUE : (i - k) % 4 ? '#2f78da' : SKY) });
     for (const x of [-44, X - 0.4]) for (const z of [-Z, Z]) beam(lamps, [x, H - 0.5, z * 0.99], m, 0.7, '#fff6dc');
@@ -151,7 +151,7 @@ export default {
     const { box, disk, poly, sky } = brush(g), rnd = dice(7), w = 1024; g.scale(1, 512 / 432); // it hangs 26 x 11 m
     sky(w, 432, '#ff8a3c', '#ffe9a8'); disk('#fff3c0', 250, 180, 92); disk(SUN, 250, 180, 74); disk('#7fae62', 60, 420, 420, 210); disk('#8fba66', 900, 420, 420, 190);
     for (let i = 0; i < 88; i++) { const k = i / 24 | 0, x = (i % 24) * 45 - k * 17, y = 222 + k * 26 + rnd(0, 16); if (x > 640 && k < 2) continue; box(HOUSES[(i * 5 + k) % 6], x, y, 40, 140); poly(ROOF, [[x - 4, y], [x + 20, y - 18], [x + 44, y]]); for (const q of [7, 24]) box(NAVY, x + q, y + 9, 9, 13); }
-    let y = 318; for (const [r, t] of [[38, 78], [35, 66], [31, 56], [23, 42], [15, 24]]) { box(STONE, 512 - r, y -= t, r * 2, t); box(LIGHT, 506 - r, y, r * 2 + 12, 7); box(INK, 503, y + 16, 18, t * 0.55); } disk(SHADE, 512, 46, 13, 18); box(INK, 510, 10, 4, 24); box(INK, 504, 16, 16, 4);
+    let y = 318; for (const [r, t] of [[36, 62], [33, 53], [29, 45], [21, 34], [14, 19]]) { box(STONE, 512 - r, y -= t, r * 2, t); box(LIGHT, 506 - r, y, r * 2 + 12, 7); box(INK, 503, y + 16, 18, t * 0.5); } disk(SHADE, 512, 99, 12, 16); box(INK, 510, 66, 4, 20); box(INK, 504, 71, 16, 4);
     box('#2f86cc', 0, 352, w, 80); for (let i = 0; i < 30; i++) box(SKY, rnd(0, w), rnd(360, 426), rnd(20, 60), 4);
     poly(IRON, arcOf([650, 356, 0], [960, 356, 0], -112, 16, true), 12); for (const q of [226, 330]) box(IRON, 620, q, 404, 10); for (let x = 650; x < w; x += 31) box(IRON, x, 232, 4, Math.min(112, 8 + (x - 805) ** 2 / 200));
     for (const x of [170, 390, 800]) { box(INK, x - 2, 288, 5, 92); poly(WHITE, [[x - 34, 366], [x + 34, 366], [x + 42, 300], [x - 42, 300]]); box(SUN, x - 38, 326, 76, 14); poly('#6b4128', [[x - 78, 368], [x - 46, 398], [x + 46, 398], [x + 82, 362], [x + 40, 378], [x - 40, 378]]); }

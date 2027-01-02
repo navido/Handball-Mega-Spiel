@@ -29,7 +29,7 @@ export default {
   id: 'szeged',
   name: { de: 'Paprika-Schiff', en: 'Paprika Ship' }, hello: { de: 'SZIASZTOK!', en: 'SZIASZTOK!' }, colors: [BLUE, WHITE],
   look: { out: '#1f6fb8', wood: '#f2d6a6', area: '#e2553f' },
-  mood: { like: 'dusk', top: '#3a4aa8', low: '#ffbea0', land: '#f0dcd8', sun: [-0.5, 0.45, 0.66], light: '#ffd2a8', power: 1.25, mist: ['#ffc4ac', 0.004, 7, 0.0005] }, light: 'sunny', floor: 'warm',
+  mood: { like: 'dusk', top: '#2c62c8', low: '#8fbcf0', land: '#f0dcd8', sun: [-0.5, 0.45, 0.66], light: '#ffd2a8', power: 1.25, mist: ['#ffc9a8', 0.0025, 7, 0.0004] }, light: 'sunny', floor: 'warm',
   hall: () => ({ x: 43, z: 33, h: 19 }),
 
   // The great plain: flat fields, red ones full of paprika, white farms, poplars, and the wide river
@@ -40,7 +40,7 @@ export default {
     road(ground, [[-170, 0], [-40, 0]], 15, SAND);
     for (const [x, z, t] of [[-70, 66, 1.3], [30, 60, 1], [104, 50, 1]]) boat(land, x, z, t, WOOD, CREAM);
     copies(land, many(16, (i) => ({ at: [(i < 9 ? -190 : -10) + i * 17, 0, -88 - (i % 3) * 4], turn: (i % 3 - 1) * 0.2 })), (b) => gabled(b, { w: 9, h: 5, top: 5, floors: 1, wall: '#fff4e0', roof: '#b8492f' }));
-    spread(rnd, 60, [-200, -210, 280, 170], (x, z) => free(x, z, 14) && Math.hypot(x - 95, z + 126) > 52 && !(z > 0 && z < 110), (x, z) => poplar(land, x, z, rnd(1, 2.2)));
+    spread(rnd, 60, [-200, -210, 280, 170], (x, z) => free(x, z, 14) && Math.hypot(x - 166, z + 222) > 76 && !(z > 0 && z < 110), (x, z) => poplar(land, x, z, rnd(1, 2.2)));
   },
 
   house({ ground, shell, lamp, rnd, sign }) {
@@ -69,25 +69,24 @@ export default {
       const mid = y + (top - y) * 0.56; post(shell, x, y, 0, 1.1, top - y, TAR, 0.5, 8); loft(shell, [[0, 1.4, 1.4, RED], [2.2, 2.4, 2.4, RED], [2.2, 0, 0]], { seg: 10, at: [x, mid, 0] });
       put(shell, { at: [x, 0, 0], turn: -0.64 }, (b) => {
         sail(b, w, y + 4, mid - 0.6, 7, [CREAM]); sail(b, w * 0.72, mid + 3, top - 1.6, 5, [RED, CREAM]);
-        if (!i) { put(b, { at: [3, 15.6, 6.4], scale: [16, 13, 5] }, (c) => pap(c, 12)); b.ball(3.2, { color: BLUE, at: [-7, 23.5, 6], scale: [1, 1, 0.5] }, 12, 8); }
+        if (!i) { put(b, { at: [3, 15.6, 6.4], scale: [16, 13, 5] }, (c) => pap(c, 12)); }
       });
       for (const q of [-1, 1]) { const on = (k, t) => [x + k * 3 * (1 - t), y + 1 + (mid - y) * t, q * 32 * (1 - t)]; for (const k of [-1, 0, 1]) beam(shell, on(k, 0), on(k, 1), 0.3, ROPE); for (let t = 0.1; t < 0.9; t += 0.11) beam(shell, on(-1, t), on(1, t), 0.24, ROPE); }
     });
-    for (const [x, y, e, h] of [[-49, 35, -14, 41], [-14, 41, 12, 46], [12, 46, 34, 43]]) string(shell, [x, y, 0], [e, h, 0], 6, 12, 3);
+    for (const [x, y, e, h] of [[-14, 41, 12, 46], [12, 46, 34, 43]]) string(shell, [x, y, 0], [e, h, 0], 6, 12, 3);
     // a heap of paprika on the deck
     for (const [x, z] of [[-2, 20], [-24, 12]]) { blob(shell, [x, 12.5, z], [8, 5, 6], DEEP, { seg: 12, rows: 6 }); copies(shell, many(22, () => { const a = rnd(0, 6.3), r = rnd(0, 1); return { at: [x + Math.cos(a) * r * 7, 17.5 - r * 4, z + Math.sin(a) * r * 5], turn: a, rot: [rnd(1, 2), 0, 0], scale: 4 }; }), (b) => pap(b)); }
     // the gate under the bow, and the figurehead with an eye patch
     arcade(shell, [[-35, -9], [-35, 9]], { n: 1, h: 11, depth: 7, pier: 0.34, spring: 0.3, color: WOOD, edge: BARK, pane: [lamp, LIT] }); block(shell, -42.5, 11, -10, -33, 15, 10, BARK); block(shell, -43, 15, -10.5, -33, 15.8, 10.5, GOLD);
     sign({ at: [-42.7, 13, 0], w: 19, h: 3.4, back: RED });
-    beam(shell, [-36, 27, 0], [-49.5, 35, 0], 1.3, TAR);
     put(shell, { at: [-43.5, 15.5, 0], turn: 0.3 - PI / 2, scale: [17, 14, 15] }, (b) => {
-      pap(b, 18, 1); blob(b, [-0.12, 0.72, 0.27], [0.11, 0.11, 0.07], INK);
+      pap(b, 18, 1); blob(b, [-0.12, 0.72, 0.27], [0.12, 0.12, 0.03], INK, { rot: [-0.1, -0.35, 0] });
       path(b, ringOf(16, { rx: 0.3 }).map(([x, z]) => [x, 0.79 + x * 0.25, z]), 0.03, INK, true); path(b, arcOf([-0.13, 0.56, 0.29], [0.15, 0.57, 0.29], -0.08, 8, true), 0.03, INK);
     });
   },
 
   landmark: {
-    name: { de: 'Votivkirche', en: 'Votive Church' }, at: [95, -126], turn: -0.3, scale: 0.97,
+    name: { de: 'Votivkirche', en: 'Votive Church' }, at: [180, -250], turn: -0.3, scale: 0.95,
     build({ land }) { // it looks to +z
       block(land, -38, 0, -44, 38, 0.3, 30, '#d8bd98');
       const o = { round: true, color: INK, frame: [land, PALE] }, brick = { color: BRICK, edge: PALE }, roof = { color: SLATE, ends: BRICK, rim: PALE }, band = (x0, z0, x1, z1, ...ys) => { for (const y of ys) block(land, x0 - 0.25, y, z0 - 0.25, x1 + 0.25, y + 0.7, z1 + 0.25, PALE); };

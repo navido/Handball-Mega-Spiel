@@ -10,10 +10,11 @@ const STONE = '#a4b0a4', SHADE = '#76857c', DEEP = '#3c4a4c', GREEN = '#2f8a6c',
 const edge = (m, up = 0) => [[22, 0], [22, 23], [19, 27], [11, 28.5], [7, 32.5], [0, 35], [-7, 32.5], [-11, 28.5], [-19, 27], [-22, 23], [-22, 0]].map(([x, y]) => [x * (1 - m / 22), 16 + up + (y - 16) * (1 - m / 17)]);
 const star = (b, x, y, r, z, n = 5, q = r * 0.45) => extrude(b, starOf(n, r, q).map(([u, v]) => [u + x, v + y]), { from: z - 1, to: z, color: GOLD });
 const rest = (b, snow) => {
-  if (snow) extrude(b, edge(0.2, 1.2), { from: -4.6, to: -0.6, color: WHITE });
-  for (const [m, z, c] of [[0, 0, WOOD], [1.8, 0.5, GOLD], [2.6, 0.9, RED]]) extrude(b, edge(m), { from: -5, to: z, color: c });
-  for (const [r, z, c] of [[10, 1.3, GOLD], [9.2, 1.6, BLUE]]) extrude(b, ringOf(24, { z: 18, rx: r }), { from: 0, to: z, color: c });
-  star(b, 0, 18, 8, 2.4, 12, 5); b.ball(4, { color: YOLK, at: [0, 18, 2.2], scale: [1, 1, 0.4] }, 14, 8);
+  if (snow) extrude(b, edge(0.2, 1.2), { from: -8.6, to: -0.6, color: WHITE });
+  for (const [m, z, c] of [[0, 0, WOOD], [1.8, 0.5, GOLD], [2.6, 0.9, RED]]) extrude(b, edge(m), { from: m ? 0 : -9, to: z, color: c, edge: GOLD });
+  for (const [r, z, c] of [[10, 1.3, GOLD], [9.2, 1.6, GREEN]]) extrude(b, ringOf(24, { z: 18, rx: r }), { from: 0, to: z, color: c });
+  extrude(b, [[-5, 13.5], [5, 13.5], [6.6, 21.5], [3.2, 18.6], [0, 24], [-3.2, 18.6], [-6.6, 21.5]], { from: 1, to: 2.4, color: YOLK, edge: GOLD }); block(b, -5.4, 12, 1, 5.4, 14.4, 2.8, GOLD);
+  for (const [x, y, c] of [[-6.6, 21.8, RED], [0, 24.4, RED], [6.6, 21.8, RED], [-3, 13.2, BLUE], [0, 13.2, RED], [3, 13.2, BLUE]]) b.ball(1, { color: c, at: [x, y, 2.4] }, 6, 4);
   for (const s of [-1, 1]) {
     for (const y of [6, 23]) star(b, s * 14, y, 2.4, 1.6);
     tower(b, { at: [s * 23.5, -2.5], seg: 10, parts: [[13, 2.6, WOOD], [1.4, 3.2, GOLD], [13, 2.2, DARK, 2.6], [1.4, 3.2, GOLD]] }); b.ball(2.9, { color: GOLD, at: [s * 23.5, 31, -2.5] }, 12, 8);
@@ -32,7 +33,7 @@ const fringe = (b, l, y, h, w) => { const n = Math.round(l / w), r = l / n * 0.4
 
 export default {
   id: 'trondheim',
-  name: { de: 'Thronsaal', en: 'The Throne Hall' }, hello: { de: 'HEI, DU!', en: 'HEI, DU!' }, colors: [RED, BLUE],
+  name: { de: 'Thronsaal', en: 'The Throne Hall' }, hello: { de: 'HEI PÅ DEG!', en: 'HEI PÅ DEG!' }, colors: [RED, BLUE],
   look: { out: '#2460b0', wood: '#efc88e', area: '#e2553f' },
   mood: { like: 'winter', top: '#2c54a8', low: '#ffc9a0', mist: ['#e4d8ea', 0.004, 7, 0.0008] }, light: 'warm', floor: 'gold',
   hall: () => ({ x: 42, z: 31, h: 20 }),
@@ -41,13 +42,11 @@ export default {
   ground({ ground, land, rnd, free }) {
     disc(ground, 0, 0, 720, 720, '#e6edf8'); for (let i = 0; i < 24; i++) disc(ground, rnd(-400, 460), rnd(-420, 330), rnd(24, 80), 14, i % 2 ? SNOW : ICE);
     field(ground, -720, -520, 720, -262, RIVER);
-    for (const [m, c] of [[5, WHITE], [0, RIVER]]) road(ground, [[-420, -60], [-190, -96], [-60, -88], [30, -66], [110, -62], [160, -96], [160, -170], [60, -270]], 20 + m, c);
+    for (const [m, c] of [[5, WHITE], [0, RIVER]]) road(ground, [[-420, -60], [-190, -96], [-60, -88], [30, -96], [90, -140], [160, -150], [260, -270]], 20 + m, c);
     for (const [w, c] of [[16, ICE], [9, GOLD], [7.8, RED]]) road(ground, [[-145, 0], [-34, 0]], w, c);
     for (const x of [-230, -60, 110, 300]) hill(land, x, -380, { rx: 130, rz: 60, h: 26 + x / 15, color: HILL, cap: WHITE });
     TOWN.forEach((wall, k) => copies(land, [0, 1, 2, 3, 4].map((i) => ({ at: [-196 + (i * 5 + (k * 2 + i) % 5) * 9.4, 0, k % 2 - 117 + i * i] })), (b) => { gabled(b, { h: 12, top: 5, wall, roof: SNOW, floors: 3, panes: LIT }); block(b, -4.6, 0, -5.2, 4.6, 2.6, 5.2, DARK); }));
-    // the footstool
-    put(land, { at: [-64, 0, 44], turn: -0.9 }, (b) => { for (const x of [-6, 6]) for (const z of [-4, 4]) post(b, x, 0, z, 1, 4, GOLD); block(b, -7.4, 3.6, -5.4, 7.4, 5, 5.4, GOLD); blob(b, [0, 5.4, 0], [7.2, 2, 5.2], RED, { e: 4 }); });
-    spread(rnd, 80, [-190, -210, 280, 170], (x, z) => free(x, z, 20) && Math.hypot(x - 96, z + 130) > 52 && !(z < -40 && x < 190 && z > -128) && !(x < -40 && Math.abs(z) < 56), (x, z, i) => fir(land, x, z, rnd(1.4, 2.4), i % 3 ? FIR : '#dfeaf4'));
+    spread(rnd, 80, [-190, -210, 280, 170], (x, z) => free(x, z, 20) && !(z < 24 && x < 200 && z > -164) && !(x < -40 && Math.abs(z) < 56), (x, z, i) => fir(land, x, z, rnd(1.4, 2.4), i % 3 ? FIR : '#dfeaf4'));
   },
 
   house({ ground, shell, lamp, sign }) {
@@ -61,11 +60,9 @@ export default {
       for (const x of [-32, 19]) tower(shell, { at: [x, s * 27], seg: 12, parts: [[1.6, 4.4, GOLD], [5.4, 2.6, WOOD, 3.6], [2, 4.2, GOLD]] });
       blob(shell, [-36, 1.8, s * 27], [6.4, 3.4, 5.4], WOOD, { e: 2.6, low: -0.5 }); for (const q of [-3.2, 0, 3.2]) blob(shell, [-41, 1.3, s * 27 + q], [2.6, 2.1, 1.6], PINE, { low: -0.5 });
       // the arms: turned bars, a soft pad, and the bear
-      for (let x = -32; x < 20; x += 8) tower(shell, { at: [x, s * 28], y: 13, seg: 8, parts: [[3, 1, PINE, 1.6], [1, 2, GOLD], [4, 1.5, PINE]] });
-      block(shell, -36, 20, s * 28 - 3.4, 20, 22.4, s * 28 + 3.4, WOOD); blob(shell, [-7, 22.6, s * 28], [25, 1.7, 3], RED, { e: 4 });
-      put(shell, { at: [-35, 24, s * 28], turn: -PI / 2 - s * 0.12, scale: 5.8 }, bear);
-      // torches beside the gate
-      post(shell, -39, 0, s * 13, 0.4, 6.4, DARK, 1.1); cone(lamp, -39, 6.4, s * 13, 1.3, 4, LIT);
+      for (let x = -32; x < 20; x += 8) tower(shell, { at: [x, s * 28], y: 13, seg: 8, parts: [[3, 1, PINE, 1.6], [1, 2, GOLD], [6, 1.5, PINE]] });
+      block(shell, -36, 22, s * 28 - 3.4, 20, 24.4, s * 28 + 3.4, WOOD); blob(shell, [-7, 24.6, s * 28], [25, 1.7, 3], RED, { e: 4 });
+      put(shell, { at: [-35, 26, s * 28], turn: -PI / 2 - s * 0.12, scale: 5.8 }, bear);
     }
     // the seat, its golden tassels and the cushion
     block(shell, -37, 8.5, -31, 24, 13.5, 31, WOOD); for (const k of ['front', 'side']) onWall(shell, walls[k], (b, l) => { for (let u = 4; u < l; u += 6) if (k !== 'front' || Math.abs(u - l / 2) > 15) star(b, u, 10.5, 1.1, 0.3, 4); fringe(b, l, 14.3, 2.2, 1.3); });
@@ -73,12 +70,12 @@ export default {
     for (const x of [-24, -10, 4]) for (const z of [-13, 0, 13]) shell.ball(1.3, { color: GOLD, at: [x, 20.4, z], scale: [1, 0.5, 1] }, 9, 5);
     put(shell, { at: [15, 12, 0], turn: -PI / 2, rot: [-0.12, 0, 0], scale: [1, 0.96, 1] }, (b) => rest(b, 1));
     // the cloak of the king hangs over the back rest and lies in the snow
-    sheet(shell, [21, -39.7, 56, 39.7], { y: 0.5, nx: 16, nz: 40, height: (u, v) => { const z = Math.abs(v * 80 - 40) / (22 + 13 * u); return Math.max(0, 1 - z ** 5) * (2 + 34 * (1 - u) ** 1.6) + (Math.sin(v * 50 + u * 3) + 1) * Math.min(0.5, u); }, color: (i, k) => i > 14 || k < 2 || k > 37 ? ((i + k) % 4 ? WHITE : INK) : (i + k * 3) % 11 ? BLUE : GOLD });
+    sheet(shell, [24, -38, 48, 38], { y: 0.5, nx: 12, nz: 40, height: (u, v) => { const z = Math.abs(v * 80 - 40) / (22 + 13 * u); return Math.max(0, 1 - z ** 5) * (2 + 34 * (1 - u) ** 1.9) + (Math.sin(v * 50 + u * 3) + 1) * Math.min(0.5, u); }, color: (i, k) => i > 10 || k < 2 || k > 37 ? ((i + k) % 4 ? WHITE : INK) : (i + k * 3) % 11 ? BLUE : GOLD });
     sign({ at: [-37.9, 11, 0], w: 27, h: 4.2, back: WINE, ink: SUN });
   },
 
   landmark: {
-    name: { de: 'Nidarosdom', en: 'Nidaros Cathedral' }, at: [96, -130], turn: -0.35,
+    name: { de: 'Nidarosdom', en: 'Nidaros Cathedral' }, at: [97, -56], turn: -0.75, scale: 0.8,
     build({ land, glow }) { // it looks to +z, like everything in a landmark
       const o = { w: 15, l: 62, h: 17, rise: 10, n: 8, color: STONE, shade: SHADE, roof: GREEN, lit: [glow, LIT] }, arches = { depth: 1.5, pier: 0.3, color: PALE, edge: SHADE, point: true }; nave(land, o);
       put(land, { at: [-20, 0, -36], turn: -PI / 2 }, (b) => nave(b, { ...o, w: 12, l: 40, n: 5 }));
@@ -127,7 +124,7 @@ export default {
     const { X, Z, H, walls, lamps, beams } = r;
     r.plain({ color: WINE });
     for (const s of ['far', 'left', 'right']) r.on(s, (b, l) => {
-      const w = 4, h = 4; for (let y = 0; 4 + y * h < H; y++) for (let i = 0; i * w < Math.min(l - 1, 72); i++) { const x = s === 'left' ? l - i * w - w / 2 : i * w + w / 2, v = 4 + y * h, m = [x, v + h / 2, 0.45], c = [[x - w / 2, v, 0.02], [x + w / 2, v, 0.02], [x + w / 2, v + h, 0.02], [x - w / 2, v + h, 0.02]]; c.forEach((p, k) => quad(b, p, c[(k + 1) % 4], m, m, [WINE, '#d8354a', '#e8505c', RED][k])); b.box(0.36, 0.36, 0.2, { color: GOLD, at: [x + w / 2, v, 0.1], rot: [0, 0, PI / 4] }); }
+      const w = 4, h = 4; for (let y = 0; 4 + y * h < H; y++) for (let i = 0; i * w < Math.min(l - 1, 72); i++) { const x = s === 'left' ? l - i * w - w / 2 : i * w + w / 2, v = 4 + y * h, m = [x, v + h / 2, 0.45], c = [[x - w / 2, v, 0.02], [x + w / 2, v, 0.02], [x + w / 2, v + h, 0.02], [x - w / 2, v + h, 0.02]]; c.forEach((p, k) => quad(b, p, c[(k + 1) % 4], m, m, ['#d2ae80', '#f0d6a8', '#fff0d2', '#e4c694'][k])); b.box(0.36, 0.36, 0.2, { color: GOLD, at: [x + w / 2, v, 0.1], rot: [0, 0, PI / 4] }); }
       block(b, 0, 0, 0, l, 4, 0.5, PINE);
     });
     r.mural({ from: 13, to: 2 * Z - 13, y0: 5.2, y1: 14.2, frame: GOLD, out: 0.8 }); r.band(H - 0.6, 1.2, GOLD, { t: 0.9 });
@@ -149,7 +146,7 @@ export default {
     }
     // the cathedral
     box(STONE, 490, 84, 44, 90); poly(GREEN, [[486, 86], [512, 4], [538, 86]]); box(STONE, 430, 130, 164, 82); for (const x of [426, 560]) { box(STONE, x, 90, 38, 122); poly(GREEN, [[x - 3, 92], [x + 19, 60], [x + 41, 92]]); for (const q of [8, 22]) box(DEEP, x + q, 98, 8, 26); }
-    poly(PALE, [[480, 140], [512, 90], [544, 140]]); disk(FIGURE, 512, 134, 21); disk(BLUE, 512, 134, 17); disk(GOLD, 512, 134, 12); disk(RED, 512, 134, 6);
+    poly(PALE, [[480, 140], [512, 90], [544, 140]]); disk(FIGURE, 512, 134, 21); disk(BLUE, 512, 134, 17); for (let i = 0; i < 6; i++) { const a = i * PI / 6, u = Math.sin(a) * 17, v = Math.cos(a) * 17; poly(FIGURE, [[512 - u, 134 - v], [512 + u, 134 + v]], 3); }
     for (let i = 0; i < 15; i++) { const x = 432 + i * 11.2; box(DEEP, x, 162, 7, 20); box(FIGURE, x + 1.5, 166, 4, 14); } for (const x of [460, 512, 564]) { disk(DARK, x, 198, 10); box(DARK, x - 10, 198, 20, 14); }
     // the king
     poly(BLUE, [[196, 118], [110, 200], [150, 226], [232, 190], [240, 118]]);
