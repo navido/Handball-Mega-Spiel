@@ -26,18 +26,20 @@ export function streetFan(i, t, roof, out = {}) {
 export const FAN_WIDE = 0.36; // half the width of a walking fan with arms, at size 1
 const LANE = 0.38, FOOT = 15.45, CLIMB = 5.85; // half the distance of the two lanes, z of the lowest place, way to the top
 const UP = 10, TURN = 4, ROUNDTRIP = 2 * (UP + TURN), ON_STAIRS = 5, IN_GANG = 7; // most fans on one stair and on one side
-export function standFan(i, t, heightAt, out = {}) {
+// climb(side) = metres the fans walk up on the left (-1) or right (1) side, for lower stands
+export function standFan(i, t, heightAt, out = {}, climb = null) {
   out.size = 1;
   if (i % 3) { // stairs: up on one lane, a look around while changing the lane, down on the other
     const j = i - Math.floor(i / 3) - 1, stair = j % 6, side = stair % 2 ? 1 : -1;
     const u = mod(Math.floor(j / 6) * ROUNDTRIP / ON_STAIRS + part(stair, 2) * ROUNDTRIP + t * 0.85, ROUNDTRIP);
     const top = u >= UP && u < UP + TURN, low = u >= ROUNDTRIP - TURN, down = u >= UP + TURN;
     const f = down ? Math.max(0, 1 - (u - UP - TURN) / UP) : Math.min(1, u / UP);
-    const cross = top ? (u - UP) / TURN : low ? 1 - (u - ROUNDTRIP + TURN) / TURN : down ? 1 : 0;
-    out.x = AISLES[stair >> 1] + LANE * (1 - 2 * cross * cross * (3 - 2 * cross)); out.z = side * (FOOT + f * CLIMB);
-    out.y = heightAt(FOOT + f * CLIMB - 15.18);
+    const way = climb ? climb(side) : CLIMB, cross = top ? (u - UP) / TURN : low ? 1 - (u - ROUNDTRIP + TURN) / TURN : down ? 1 : 0;
+    out.x = AISLES[stair >> 1] + LANE * (1 - 2 * cross * cross * (3 - 2 * cross)); out.z = side * (FOOT + f * way);
+    out.y = heightAt(FOOT + f * way - 15.18, side);
     out.face = (side > 0) === (top || (down && !low)) ? Math.PI : 0; // at the top they look at the court
     out.walk = !top && !low;
+    if (way < 4 && Math.floor(j / 6) % 2) out.size = 0.001; // short stairs have room for fewer fans
     return out;
   }
   // The gang is only 0.58 m wide: smaller fans, one behind the other.

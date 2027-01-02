@@ -503,6 +503,8 @@ Pure JavaScript. The match waits during a replay and goes on where it was.
     view.setMode('menu' | 'team' | 'intro' | 'match' | 'replay' | 'map' | 'podium') // intro = TV flight from outside into the stadium, menu = slow camera flight through the hall, team = preview for the editor
     view.showPlayer(index | null)        // team mode: one player of HOME close up, or three players
     view.setHall(countryId)              // builds the stadium of another country
+    view.setStadium(clubId, { size, fill }) // builds the stadium of a club, see Stadiums of the clubs
+    view.stadium                         // the stadium of a club that stands now, or null
     view.setTeams(teams)                 // new clothes, looks, boards and crowd without a restart
     view.intro() -> { t, open, done }    // seconds of the flight, open air or not, flight is over
     view.startToss(toss)                 // mode 'toss', see Coin toss. Every other mode ends it
@@ -516,10 +518,12 @@ Pure JavaScript. The match waits during a replay and goes on where it was.
     view.setPodium([first, second, third], level) // for the mode 'podium'. Every other mode removes it
     view.podiumT                         // seconds since the ceremony began, -1 = none
     view.setQuality('low' | 'medium' | 'high') // medium: no reflections on the floor. low: also no finished picture (post.js)
-    view.stats() -> { calls, triangles, polished, joke }  // joke = the boards show the "six seven" joke now
+    view.stats() -> { calls, triangles, shapes, pictures, shaders, polished, joke }  // joke = the boards show the "six seven" joke now
                                          // polished = number of players with gloss, 0 in 'low'
 
 ### Stadiums
+
+This is about the 12 stadiums of the world trip. Those of the clubs have their own section below. `stadium.js` makes a plan from both, and `hall.js`, `outside.js` and `index.js` only read this plan.
 
 | File in `src/view` | What it holds |
 |---|---|
@@ -552,6 +556,190 @@ The other files: `index.js` is the view itself, `figure.js` and `anim.js` build 
 - Objects on the layer `MIRROR` are reflected by the floor.
 - `main.js` lowers the quality in two steps when the device is too slow.
 - Budget for one frame in a match: at most 110 draw calls and 250,000 triangles in 'high'. A test checks it.
+
+### Stadiums of the clubs: `src/view/cities/`
+
+Every club of the league career has its own stadium: 54 German and 14 European ones. **One club, one file:** `src/view/cities/<id>.js`. Whoever builds a stadium replaces this one file and touches nothing else.
+Read this section, `src/view/kit/standard.js` (the stadium of a club without its own one) and `dev/view/example.js` (a finished example, a round circus). Then start.
+
+| File | What it holds |
+|---|---|
+| `cities/<id>.js` | one stadium. A file that calls `standard()` is a stub, `stub: true` |
+| `cities/index.js` | `CITIES` = all files by id and `own` for the child's team, `EUROPE` = the 14 European ids. It never changes for a stadium |
+| `kit/parts.js` | building parts for outside and inside. **The only import that a stadium file may have** |
+| `kit/stands.js`, `kit/room.js` | the tools `s` and `r` below |
+| `kit/moods.js` | light and weather to choose from |
+| `kit/rules.js` | all limits as numbers |
+| `kit/stadium.js`, `stadium.js` | turn a file, or a country of the world trip, into the plan that `hall.js` builds |
+
+The ids: the German ones are those of `src/shared/clubs.js`. The European ones are the German names of the cities in small letters, like `koeln`:
+`barcelona veszprem paris aalborg lissabon szeged nantes kielce trondheim bukarest zagreb athen porto goeteborg`. The order is that of `career-europe.md`.
+
+#### How to work
+
+    STADIUM=kassel node --test tests/unit/cities.test.js                  // the test for one stadium, about 1 second. Several: STADIUM=kassel,aue
+    node scripts/stadium-preview.mjs kassel --out <folder>                // four sheets of pictures and the numbers, about 1 minute
+    node scripts/stadium-preview.mjs kassel --size 0 --out <folder>       // only the studies: landmark, plan from above, three fronts, wall picture. 2 seconds
+    node scripts/stadium-preview.mjs kassel --size 3 --out <folder>       // only one size, 20 seconds
+    node scripts/stadium-preview.mjs league1 --sheet --out <folder>       // compares clubs: a list of ids, league1, league2, league3, europe or all
+
+Look at the pictures after every change. The test finds what breaks the game, but it does not see whether a stadium is beautiful. A stadium is finished when:
+
+- somebody who knows the city names the landmark without help,
+- nobody can confuse it with another stadium: a shape, a roof and a front of its own. A box with another colour is not enough,
+- all three sizes are clearly the same stadium, and each one is grander than the one before,
+- the test is green.
+
+#### The file
+
+    import { block, dome, tower } from '../kit/parts.js';
+    export default {
+      id: 'kassel',                                     // name of the file
+      name: { de, en },                                 // name of the stadium, at most 22 letters, no second one may have it. Not the name of a real hall, sponsor or club
+      hello: { de, en },                                // greeting on the boards, at most 14 letters, like 'MOIN!'
+      colors: ['#e0313d', '#ffffff'],                   // colours of the club, every function gets them
+      look: { out, wood, area },                        // floor: beside the court, the court, the goal area of the opponent. `area` stays warm: the own one is blue, so a child knows the direction
+      mood: { like: 'gold', weather: 'leaves' },        // light outside. Every value of moods.js can be changed
+      light: 'warm', floor: 'warm',                     // light inside, and light on the floor. Also as { like: 'warm', ... }
+      hall: ({ pick }) => ({ x: pick(30, 34, 41), z: pick(20.5, 24, 31), h: pick(13, 14, 18) }), // inner size. These are the values without `hall`
+      ground(o) {},                                     // land around the stadium. The same in all sizes
+      house(o) {},                                      // the building
+      landmark: { name: { de, en }, at: [112, -92], turn: 0, scale: 1, build(l) {} },
+      stands(s) {},                                     // steps and seats
+      room(r) {},                                       // walls, roof, lamps
+      mural(g, w, h) {},                                // the picture of the city, painted on a canvas of 1024 x 256 points. Another size: art: [1024, 512]
+      glass: true,                                      // optional: a roof of glass, so that the land stays visible in the match. Needs look.steps: [colour, colour]
+    };
+
+`open: true` (no roof, no `room`, no `mural`) exists for European clubs only. German clubs always have a closed hall.
+
+Every function gets one object. These fields are in all of them:
+
+- `size` = 1 small sports hall (league 3), 2 hall (league 2), 3 big arena (league 1). European clubs are only built with 3.
+- `pick(a, b, c)` = the value for the size. `grow` = 0, 0.5, 1.
+- `rnd()` = 0..1 and `rnd(a, b)`: the same numbers every time. `dice(seed)` makes more of them. Never `Math.random`.
+- `colors` = those of the file. `X`, `Z`, `H` = inner size of the hall.
+
+The functions keep nothing between two calls. Texts stand in the file in both languages, so that 68 builders never edit one text file. This is the only exception from `i18n.js`.
+
+#### Space
+
+The axes are those of the court, see Space. Metres, y up. The fans come from -x. The TV flight comes from the right front, (78, 62, 176), goes around to (-108, 33, 64) and ends in front of the door at (-46, 8.5, 3). So it shows **the front (-x) and the long side (+z)**, and behind the stadium the land at -z and +x.
+
+| What | Limits |
+|---|---|
+| Building (`shell`, `lamp`, `glass`) | x from -50 to 41 / 49 / 57, z up to ±31 / ±37 / ±43, height up to 30 / 38 / 50 for size 1 / 2 / 3. The front stands at about x = -37 in all sizes, a porch may reach -43. So a stadium grows to the back, to the sides and up |
+| Landmark and land | stay out of the plot of size 3, in all sizes. `o.free(x, z, metres)` says where there is room |
+| Way of the fans | x from -138 to -44, z ±5, free up to 5 m. Paint it on the ground. Flags of both teams stand at z = ±20, x from -88 to -50 |
+| TV flight | 2.5 m around the camera are free |
+| Landmark | visible for at least 1.8 seconds in the flight. Good: x 60 to 190, z -70 to -170, 35 to 70 m high, larger than in reality. Low and wide ones, like a bridge, may be longer |
+| Hall inside | far wall x 27–33 / 31–39 / 36–45, side walls z 17–24 / 20–29 / 25–35, height 13–16 / 13–19 / 14–26 |
+| Free air | \|z\| < 15.1, x < 25.1, up to 11.5 m: court, boards, benches, referees, spotlights and all cameras of match, replay, coin toss and menus. Only the roof may hang over it |
+| Seats | 120–420 / 330–800 / 700–1350, at least 40 on the left and 40 on the right side, because there the fans of the two teams sit |
+
+Boards, benches, goals, court, walking fans, crowd, flags of the teams and the light show come from the system and are the same everywhere. The ceremony has a scene of its own.
+
+#### `ground(o)` and `house(o)`
+
+`o` has one Builder for every material. A shape in a Builder costs triangles, but never a draw call.
+
+| Builder | For |
+|---|---|
+| `ground` | flat areas at y = 0, painted in the order of the calls: first `disc(ground, 0, 0, 720, 720, colour)` for everything. A clear blue moves like water |
+| `land`, `glow` | scenery: lit, and shining by itself. `air` = half see-through, for smoke and steam |
+| `shell`, `lamp`, `glass` | the building: lit, shining (windows), see-through panes |
+
+- `o.sign({ text, at, w, h, turn, back, ink })` writes on the building, at most 4 signs. Without `text` it is the name of the stadium. `turn` = -PI / 2 over the entrance, 0 on the long side.
+- The same things in different sizes: give `pick()` to lengths and numbers, and add parts with `if (size > 1)`: towers, a second roof, masts, more windows.
+
+#### `landmark.build(l)`
+
+`l` has `land` and `glow`. Build at the origin, standing on y = 0, with the front to +z. The system puts it at `at` = [x, z] or [x, z, y], turns it by `turn` (radians: -0.5 looks a little to the entrance) and scales it. `at` can be a function `(k) => k.pick([..], [..], [..])` when a size needs another place.
+A landmark needs its two or three typical features, exaggerated, and strong contrast. Small details are lost in the flight.
+
+#### `stands(s)`
+
+Sides: `'left'` (z < 0), `'far'` (behind the goal), `'right'`. u = metres along a side: x from -16 to 25, or z from -15.1 to 15.1. d = metres behind the front edge. The match camera mostly shows the first three to five rows, so the character belongs there: seats, edges, colours.
+
+    s.tier({ at: 0, rows: 6, run: 0.95, y: 0.6, rise: 0.6, color, seat, paint, space: 0.98, gap, sides: 'all', corner: 'round', u, edge, float: 0, stairs, walk }) -> { d, y }
+
+- The usual way to build. It makes steps, seats, places and stairs, and returns its end, where the next tier can begin. The first tier starts at `at: 0` with `y` below 1.2.
+- `seat`: `'chair'`, `'bench'`, `'cushion'`, `'log'`, `'none'`, or a function `([x, y, z], face, { u, side, row })` that builds one.
+- `paint` = colour of the seats: a colour, a list for blocks, or `(u, row, side) => colour` for stripes, waves and pictures. In corners u = 99 and side = `'corner'`. `color` = colour of the steps, also as a list for the rows. `edge` = a thin line in front of every row.
+- `corner`: `'round'`, `'cut'`, `'square'` or `false`. `u: { left: [-10, 20] }` makes a side shorter. `gap(u, row, side)` leaves places out. `float` = thickness of an upper tier that hangs in the air.
+- Low-level: `s.step(d, w, h, color, { y0, sides, corner, len, u, b })`, `s.box(side, u0, u1, y0, y1, d0, d1, color, builder)`, `s.seat(side, u, y, d)`, `s.at(side, u, y, d)` -> [x, y, z], `s.along(d, space, (u, side, [x, y, z], face, i) => {}, { sides, y, u })`, `s.free(u, side)` = not on the stairs.
+- Decoration: `s.rail(d, y, color, { sides, t, h })`, `s.front(d, y0, y1, color, { sides, corner, w, len })`, `s.ribbon(d, y, h, color, { sides, len })` = a bar of light, `s.drape(side, u0, u1, y, h, d, colors)`, `s.flag(x, y, z, color, size)`, `s.corners((x, z, side) => {})`.
+- `s.screens()` = two video walls in the corners with a live picture. They need free corners and cost 4 draw calls.
+- Builders: `s.solid` and `s.glow`. `s.shirts` = shirt colours of the two teams.
+
+**Fans:** build all places. The system fills them: `fill` 0 takes 12 % of the places, 1 takes 97 %. The same fans always come first, friends sit together and the front fills first. So empty places must look good too.
+
+#### `room(r)`
+
+The far wall is at x = `r.X`, the side walls at z = ±`r.Z`, the height is `r.H`. There is no wall behind the camera. Builders: `r.walls` and `r.glow` always stay, `r.beams` and `r.lamps` are the roof, which is hidden when the camera is above it.
+
+- **Walls:** `r.plain({ color, side, band, y, h })`, `r.band(y, h, color)`, `r.round([[x, z], ...], { color, h, y })` for a wall with corners or curves, `r.pillars({ color, w, step, h, sides, from, seg })`, `r.on('far' | 'left' | 'right', (b, length) => {}, builder)` = coordinates of a wall: x from its left end, y up, z into the hall.
+- **The picture of the city:** `r.mural({ on: 'far', from, to, y0, y1, part, frame })`, from and to in metres from the left end of the wall. `r.picture([12 numbers], [u0, u1])` takes any four corners, for a bent wall. It may hang several times. **It must hang low,** right above the last row behind the goal: 1.5 to 5.5 m above the floor. In the small hall leave out the stand behind the goal, and the picture is seen in every attack. An upper tier belongs on the left and right side, not in front of the picture.
+- **Roof:** `r.ceiling(color, y)`, `r.trusses({ color, shade, step, h, y })`, `r.arches({ color, step, foot, w, flat })`, `r.purlins([[z, y], ...], color, w)`, `r.shell((u, v) => metres, { y, nx, nz, color })` for tents, waves and vaults.
+- **Lamps:** `r.strips({ rows, step, l, w, y, color })`, `r.pendants({ shape: 'ball' | 'box' | 'cone' | 'drum', rows, step, r, y, color })`, `r.ring({ x, z, rx, rz, y, w, color, e })`. A larger size has more light.
+
+`mural(g, w, h)` paints with the usual functions of a canvas context, without pictures and without `g.canvas`. Large shapes, clear colours, no text, the landmark in the middle. Paint the whole area, also the sky.
+
+#### Parts
+
+All take a Builder first. A colour is `'#rrggbb'`. A `wall` is `[[x0, z0], [x1, z1]]` from its left to its right end for somebody in front of it. `wallsOf(x0, z0, x1, z1)` gives `{ front, side, rear, far }` of a block. A `box` is `[x0, z0, x1, z1]`.
+
+| Kind | Parts |
+|---|---|
+| Tools | `put(b, { at, turn, scale }, (b) => {})` moves what fn builds, `copies(b, [{ at, turn, scale, light }], (b) => {})` = the same thing many times and fast, `onWall(b, wall, (b, length) => {}, y)`, `ringOf(n, { x, z, rx, rz, e })` = points of a round plan, `spread(rnd, n, box, ok, fn)`, `dice(seed)`, `arcOf(p, q, rise, n, flat)` |
+| Solids | `block(b, x0, y0, z0, x1, y1, z1, color)`, `extrude(b, [[u, v], ...], { axis, from, to, color, edge, holes })` = any outline becomes a solid, `loft(b, [[y, rx, rz, color], ...], { seg, e, at, from, to, skip })` = any round or angular body, `post`, `cone`, `beam(b, p, q, width, color)`, `path`, `arch(b, p, q, rise, width, color, n, flat)`, `quad`, `face`. Methods: `b.box(w, h, d, { color, at, rot })`, `b.ball(r, { color, at, scale }, w, h)` |
+| Fronts | `arcade`, `windows`, `colonnade`, `battlement`, `steps`, `timber`, `clock` |
+| Roofs | `gableRoof`, `vaultRoof`, `hipRoof`, `sawRoof`, `dome`, `tent`, `onion`, `sheet(b, box, { y, nx, nz, height: (u, v) => metres, color })` = every other form |
+| Towers, figures | `tower({ at, y, seg, parts, roof })`, `lattice`, `statue`, `beast`, `eiffel`, `flagpole` |
+| Land | `hill`, `road`, `disc`, `field`, `gabled`, `house`, `tree`, `poplar`, `fir`, `palm`, `acacia`, `hedge`, `lamppost`, `boat` |
+
+The options with their defaults stand above each part in `kit/parts.js` and `shapes.js`.
+
+`mood`: morning, day, gold, dusk, night, grey (rain), winter (snow), autumn (leaves), spring (petals), south. `weather`: null, rain, snow, petals, leaves, confetti, sand, dust. `sun` = direction [x, y, z] with z ≥ 0.3, otherwise the side in the picture is dark.
+`light`: warm, cool, sunny, soft, gold, show. `floor`: these and violet, rose, ice. The names of the countries work everywhere too.
+
+#### Budgets
+
+| | Size 1 | Size 2 | Size 3 | Why |
+|---|---|---|---|---|
+| Triangles inside | 60,000 | 85,000 | 105,000 | stands + 2 × room, because the floor mirrors it, + full crowd. Players, shadows, goals and effects need about 122,000 more in a match and 140,000 behind the menus. The limit is 250,000 |
+| Triangles outside | 50,000 | 50,000 | 50,000 | land, building and landmark. The flight needs about 75,000 more |
+| of them the landmark | 15,000 | 15,000 | 15,000 | |
+| Draw calls | – | – | – | nothing to count: at most 93 in a match, 98 with video walls and a glass roof. The limit is 110 |
+| Size of the file | 9,000 bytes | | | after minifying, so comments and line breaks are free |
+
+68 files at the limit make the game 1.97 MB instead of 1.38 MB, or 600 KB instead of 470 KB compressed. The start takes the same time (measured with a processor four times slower).
+Where triangles go: a fan has 92, from the sixth row on 65. A chair has 4, a tree 180, `b.ball()` 120 (give it fewer segments: `b.ball(r, o, 6, 4)`), a beam 12.
+With `glass` or `open` the land counts twice inside, so keep it below 15,000.
+
+Flicker: two faces of different colours must not lie in the same place. Move one of them by 2 cm.
+
+#### In the view
+
+    view.setStadium(id, { size: 1..3, fill: 0..1 })  // builds the stadium of a club. 'own' = of the child's team, in its shirt colours. An unknown id gets the same
+    view.stadium -> { id, size, fill, name, landmark } | null  // name and landmark in the language of the game. null in a country of the world trip
+    view.setHall(countryId)                           // back to a hall of the world trip
+
+- The old stadium is removed completely before the new one is built. `tests/e2e/stadiums.spec.js` checks this over 50 changes. The same id, size and fill again do nothing.
+- When a stadium file fails, the match goes on in the stadium `own`, with a warning in the console.
+- Call `setTeams()` before `setStadium('own')`, because the stadium takes the colours of HOME.
+- In the TV flight of a closed hall stands and crowd are not drawn.
+
+#### What the career still has to connect
+
+Nothing of this is built yet. `main.js` still calls `view.setHall(hallOf(...))`.
+
+1. **Stadium:** `hallOf()` goes. The line `view.setHall(hallOf(pairing(career).home))` becomes `view.setStadium(pairing(career).home, { size, fill })`: the id of a club or `'own'`. The teams are set before it, as today. `leaveCareer()` already goes back with `setHall(country)`.
+2. **Size:** `sizeOf(league)` in `kit/rules.js`: league 3 -> 1, 2 -> 2, 1 -> 3. In the Eurotops always 3.
+3. **Fans:** a number 0..1 in the save, for the child's team. Proposal: start 0.35, a win +0.06, a draw +0.01, a defeat -0.03, limits 0.15 and 1, half of it stays after a promotion into the larger stadium. Other clubs need no number in the save: 0.45 to 0.95 from their place in the table. An old save without the number gets the start value.
+4. **Intro:** `ui.showIntro()` shows `view.stadium.name` instead of "Arena <city>", and the city below it. Stubs are called "Arena <city>" anyway.
+5. **European ids:** the cup must use the ids above. Otherwise the club gets the stadium `own`.
+6. **Tests:** `career.spec.js` reads `__game.view.hallId`. It will be the id of the club.
 
 ### World map: `src/view/atlas.js`
 
