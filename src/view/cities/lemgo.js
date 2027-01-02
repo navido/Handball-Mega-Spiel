@@ -5,7 +5,7 @@
 import { arcOf, arcade, block, brush, copies, disc, extrude, gableRoof, gabled, hill, path, post, put, quad, road, sidesOf, spread, tree, tube, windows } from '../kit/parts.js';
 
 const PI = Math.PI, BLUE = '#35a3ea', WHITE = '#ffffff', NAVY = '#20407c', RED = '#e8432f', DEEP = '#b92c26', GOLD = '#ffcf3a', LIT = '#ffe9a0';
-const STONE = '#f6e3c0', BRICK = '#b4472f', ROOF = '#a8402e', GLASS = '#2c4a78', LAWN = '#79b957', SAND = '#ecdcb4';
+const STONE = '#fdfaf2', BRICK = '#7d6252', SHELL = '#cfa65c', SHUT = '#2f6044', ROOF = '#a8402e', GLASS = '#2c4a78', LAWN = '#79b957', SAND = '#ecdcb4';
 
 // A smooth horn around the z axis, its mouth looks to +z. rows = [z, radius, colour, height of the middle], low = nothing of it lies deeper
 const horn = (b, rows, seg = 40, low = -99) => {
@@ -18,8 +18,8 @@ const horn = (b, rows, seg = 40, low = -99) => {
 };
 // The loudspeaker of the corners and of the masts, radius 1
 const speaker = (b) => horn(b, [[-1.15, 0, NAVY], [-1.15, 0.42, NAVY], [-0.8, 0.42, WHITE], [-0.8, 0.32, BLUE], [-0.35, 0.55, BLUE], [-0.05, 0.9, WHITE], [0, 1, WHITE], [0.16, 1, WHITE], [0.16, 0.86, RED], [-0.3, 0.45, DEEP], [-0.5, 0.3, GOLD], [-0.1, 0, GOLD]], 24);
-// The gable of the landmark: four steps with curved edges, half of its width is 13, it is 27 high
-const STEPS = [13, 9.8, 6.6, 3.5, 1.6], GABLE = STEPS.slice(0, 4).flatMap((w, k) => [[w, k * 6], [w, k * 6 + 2.4], ...[0.3, 0.6, 0.85, 1].map((t) => [w - (w - STEPS[k + 1]) * Math.sin(t * PI / 2), k * 6 + 5.8 - 3.2 * Math.cos(t * PI / 2)])]).concat([[1.6, 25.4], [0, 27]]);
+// The gable of the landmark: four steps with round shoulders, half of its width is 13, it is 27 high
+const STEPS = [13, 9.8, 6.6, 3.5, 1.6], GABLE = STEPS.slice(0, 4).flatMap((w, k) => [[w, k * 6], ...[0, 0.25, 0.5, 0.75, 1].map((t) => [STEPS[k + 1] + (w - STEPS[k + 1]) * Math.cos(t * PI / 2), k * 6 + 1 + 3.8 * Math.sin(t * PI / 2)])]).concat([[1.6, 25.4], [0, 27]]);
 const FRONT = [...GABLE, ...GABLE.slice(0, -1).reverse().map(([x, y]) => [-x, y])];
 // Waves of sound: the seats in rings around the far goal
 const wave = (u, row, side) => (Math.hypot(...(side === 'far' ? [row + 9, u] : [34 - u, row + 15])) % 6 < 3 ? BLUE : WHITE);
@@ -44,10 +44,10 @@ export default {
   house({ ground, shell, lamp, pick, size, sign }) {
     const R = pick(14.5, 18.5, 23), cy = pick(10.5, 12.5, 15), x1 = pick(38, 46, 56), k = R / 23, x0 = pick(-26, -24, -22), foot = pick(4.6, 5.4, 6.4), W = pick(20, 24, 29), end = pick(26, 27, 30), low = pick(5, 5.6, 6.4), r = pick(7.4, 8.4, 9.6);
     for (const [m, c] of [[14, '#a3d37c'], [7, SAND]]) disc(ground, x1 / 2 - 18, 0, x1 / 2 + 22 + m, W + 4 + m, c);
-    // the house below the megaphone, with a lawn on top. It is open where the funnel ends
+    // the house below the megaphone, white and blue like its foot. It is open where the funnel ends
     const plan = (q) => [[end + q, -W * 0.68], [end + q, W * 0.68], [end - 5, W * 0.8 + q], [-22, W + q], [-25 - q, W - 5], [-25 - q, r + 3 - q * 0.1], [x0 + 1 - q * 0.1, r + 3 - q * 0.1], [x0 + 1 - q * 0.1, q * 0.1 - r - 3], [-25 - q, q * 0.1 - r - 3], [-25 - q, 5 - W], [-22, -W - q], [end - 5, -W * 0.8 - q]];
-    extrude(shell, plan(0), { axis: 'y', from: 0, to: foot, edge: '#dce9f6' }); extrude(shell, plan(0.7), { axis: 'y', from: foot - 0.8, to: foot + 0.3, color: LAWN, edge: NAVY });
-    windows(lamp, sidesOf(plan(0))[2], { n: pick(6, 8, 10), y: 1, w: 2.6, h: foot - 2.6, round: true, color: '#2c6ca8', frame: [shell, BLUE] });
+    extrude(shell, plan(0), { axis: 'y', from: 0, to: foot, edge: BLUE }); extrude(shell, plan(0.7), { axis: 'y', from: foot - 0.8, to: foot + 0.3, color: '#e4f1fa', edge: WHITE });
+    windows(lamp, sidesOf(plan(0))[2], { n: pick(6, 8, 10), y: 1, w: 2.6, h: foot - 2.6, round: true, color: NAVY, frame: [shell, WHITE] });
     // the megaphone: z runs to the fans
     put(shell, { turn: -PI / 2 }, (b) => {
       const m = 6.6 * k, back = -x1, y = cy - 1.5 * k, mid = cy - 0.7;
@@ -66,7 +66,7 @@ export default {
     if (size > 1) sign({ at: [0, foot + 1.7, W * 0.9 + 1], w: pick(0, 16, 20), h: pick(0, 2.6, 3.2), turn: -0.09, back: NAVY });
     // waves of sound left and right of the rim
     for (const s of [-1, 1]) for (let j = 0; j < size; j++) { const q = R * 1.08 + 3.4 + j * 4, a = -Math.asin(cy / q); tube(lamp, Array.from({ length: 9 }, (_, i) => { const e = a + (0.7 - a) * i / 8; return [-39.4 - j * 4, cy + Math.sin(e) * q, s * Math.cos(e) * q]; }), pick(0.6, 0.7, 0.8), GOLD); }
-    if (size > 2) for (const s of [-1, 1]) { post(shell, 25, 0, s * 38, 0.6, 12, WHITE, 0.5); put(shell, { at: [24, 12, s * 38], turn: -PI / 2, scale: 3.8 }, speaker); }
+    if (size > 2) for (const s of [-1, 1]) { post(shell, 25, 0, s * 35.4, 0.6, 12, WHITE, 0.5); put(shell, { at: [24, 12, s * 35.4], turn: -2.2, scale: [3.8, 3.8, 9] }, speaker); }
   },
 
   // Built of stone in 1571, the finest front of the old town
@@ -75,13 +75,17 @@ export default {
     build({ land }) { // it looks to +z
       block(land, -13, 0, -30, 13, 19, 0, STONE); gableRoof(land, [-13, -30, 13, -0.6], { y: 19, h: 21, axis: 'z', over: 0.2, color: ROOF, ends: STONE });
       put(land, { at: [0, 19, 0] }, (b) => extrude(b, FRONT, { from: -1, to: 0.3, color: STONE, edge: BRICK }));
-      const wall = (w, z = 0.3) => [[-w, z], [w, z]], row = (w, n, y, h = 3.4) => { windows(land, wall(w), { n, y, w: 1.9, h, color: GLASS, frame: [land, WHITE] }); for (let i = 0; i <= n; i++) { const x = (i / n * 2 - 1) * (w - 0.5); block(land, x - 0.4, y - 1, 0, x + 0.4, y + h + 0.9, 0.9, BRICK); } };
+      const wall = (w, z = 0.3) => [[-w, z], [w, z]], row = (w, n, y, h, c) => { windows(land, wall(w), { n: n * 3, y, w: 1.2, h, color: GLASS, frame: [land, BRICK] }); if (c) windows(land, wall(w), { n, y: y - 0.3, w: w * 1.5 / n, h: h * 0.55, off: 0.3, color: SHUT }); for (let i = 0; i <= n; i++) { const x = (i / n * 2 - 1) * (w - 0.5); block(land, x - 0.4, y - 1, 0, x + 0.4, y + h + 0.9, 0.9, BRICK); } };
       for (const y of [9.4, 18.6, 25, 31, 37]) { const w = y < 19 ? 13.5 : STEPS[(y - 19) / 6] + 0.6; block(land, -w, y, -1.2, w, y + 0.9, 1.2, BRICK); }
-      row(13, 6, 11.4, 5.4); STEPS.slice(0, 3).forEach((w, k) => { row(w, 4 - k, 20.6 + k * 6, 3); for (const s of [-1, 1]) { post(land, s * (w - 0.7), 21 + k * 6, -0.3, 0.3, 2, BRICK); land.ball(0.95, { color: BRICK, at: [s * (w - 0.7), 23.4 + k * 6, -0.3] }, 9, 6); } });
+      row(13, 3, 11.4, 5.4); STEPS.slice(0, 4).forEach((w, k) => {
+        const a = STEPS[k + 1]; if (k < 3) row(a, 3 - k, 20.6 + k * 6, 3.4, 1);
+        // a shell of gold in every round shoulder, and a small pointed stone beside it
+        for (const s of [-1, 1]) { post(land, s * (w + 0.1), 19.5 + k * 6, -0.3, 0.75, 4.4, BRICK, 0.05, 6); for (const t of [0.1, 0.45, 0.8, 1.15, 1.5]) path(land, [[s * (a + 0.3), 20.2 + k * 6, 0.4], [s * (a + 0.3 + (w - a - 0.8) * Math.cos(t)), 20.2 + k * 6 + 3 * Math.sin(t), 0.4]], 0.5, SHELL); }
+      });
       land.ball(1.3, { color: BRICK, at: [0, 47, -0.3] }, 9, 6);
       // the two bay windows and the door between them
-      for (const s of [-1, 1]) put(land, { at: [s * 8.3, 0, 2] }, (b) => { block(b, -3.7, 0, -2, 3.7, 16.5, 2, '#fff0d2'); for (const y of [0, 7.8, 15.8]) block(b, -4.1, y, -2, 4.1, y + 1, 2.4, BRICK); windows(b, [[-3.7, 2], [3.7, 2]], { n: 3, rows: 2, y: 2, gap: 7.8, w: 1.6, h: 4.8, color: GLASS }); extrude(b, [[-4, 16.8], [4, 16.8], [2.2, 18.6], [0, 21], [-2.2, 18.6]], { from: -1, to: 2, color: STONE, edge: BRICK }); });
-      for (const [x, y, z, l] of [[-8.3, 17, 4.1, 2.6], [8.3, 17, 4.1, 2.6], [0, 38.4, 0.5, 2.6]]) for (let i = 0; i < 5; i++) path(land, [[x, y, z], [x + Math.cos((i + 0.5) / 5 * PI) * l, y + Math.sin((i + 0.5) / 5 * PI) * l, z]], 0.5, BRICK);
+      for (const s of [-1, 1]) put(land, { at: [s * 8.3, 0, 2] }, (b) => { block(b, -3.7, 0, -2, 3.7, 16.5, 2, '#a58a76'); for (const y of [0, 7.8, 15.8]) block(b, -4.1, y, -2, 4.1, y + 1, 2.4, BRICK); windows(b, [[-3.7, 2], [3.7, 2]], { n: 3, rows: 2, y: 2, gap: 7.8, w: 1.6, h: 4.8, color: GLASS }); extrude(b, [[-4, 16.8], [4, 16.8], [2.2, 18.6], [0, 21], [-2.2, 18.6]], { from: -1, to: 2, color: STONE, edge: BRICK }); });
+      for (const [x, y, z, l] of [[-8.3, 17, 4.1, 2.6], [8.3, 17, 4.1, 2.6], [0, 38.4, 0.5, 2.6]]) for (let i = 0; i < 5; i++) path(land, [[x, y, z], [x + Math.cos((i + 0.5) / 5 * PI) * l, y + Math.sin((i + 0.5) / 5 * PI) * l, z]], 0.5, SHELL);
       arcade(land, wall(3.4, 0), { n: 1, h: 8.6, depth: 1.6, pier: 0.34, color: BRICK, pane: [land, '#6a3a24'] });
     },
   },
@@ -117,8 +121,8 @@ export default {
     for (let i = 0; i < 34; i++) { const x = 20 + i * 30 + (i * 7) % 11, y = 222 + (i * 5) % 17; box([RED, BLUE, GOLD, '#4f9450'][i % 4], x - 6, y, 12, 18); disk(['#f6c9a0', '#8a5a3c', '#e0a878'][i % 3], x, y - 5, 7); }
     const S = 4.4, X = (x) => 512 + x * S, Y = (y) => 214 - y * S; // the house, drawn from the same outline as the landmark
     box(STONE, X(-13), Y(19), 26 * S, 19 * S); poly(BRICK, FRONT.map(([x, y]) => [X(x * 1.06), Y(y * 1.03 + 19)])); poly(STONE, FRONT.map(([x, y]) => [X(x * 0.95), Y(y * 0.97 + 19)]));
-    for (const [y, a, n] of [[9.4, 13.5, 6], [18.6, 13.5, 4], [25, 10.4, 3], [31, 7.2, 2], [37, 4, 0]]) { box(BRICK, X(-a), Y(y + 1), a * 2 * S, S); for (let i = 0; i < n; i++) box(GLASS, X((i + 0.5) / n * 2 * (a - 1) - a + 1) - 5, Y(y + 5.4), 10, 15); }
-    for (const q of [-8.3, 8.3]) { box('#fff0d2', X(q - 3.9), Y(17), 7.8 * S, 17 * S); for (const y of [1, 8.8, 17]) box(BRICK, X(q - 4.2), Y(y), 8.4 * S, S); for (let i = 0; i < 6; i++) box(GLASS, X(q - 3 + (i % 3) * 2.3), Y(i > 2 ? 15 : 7), 7, 22); }
+    for (const [y, a, n] of [[9.4, 13.5, 6], [18.6, 13.5, 4], [25, 10.4, 3], [31, 7.2, 2], [37, 4, 0]]) { box(BRICK, X(-a), Y(y + 1), a * 2 * S, S); for (let i = 0; i < n; i++) { const x = X((i + 0.5) / n * 2 * (a - 1) - a + 1) - 5; box(GLASS, x, Y(y + 5.4), 10, 15); if (n < 4) box(SHUT, x, Y(y + 3.6), 10, 8); } }
+    for (const q of [-8.3, 8.3]) { box('#a58a76', X(q - 3.9), Y(17), 7.8 * S, 17 * S); for (const y of [1, 8.8, 17]) box(BRICK, X(q - 4.2), Y(y), 8.4 * S, S); for (let i = 0; i < 6; i++) box(GLASS, X(q - 3 + (i % 3) * 2.3), Y(i > 2 ? 15 : 7), 7, 22); }
     box(BRICK, X(-3), Y(8), 6 * S, 8 * S); disk('#6a3a24', 512, 196, 9, 14); box('#6a3a24', 503, 196, 18, 18);
     // notes and speech bubbles without words
     for (const [x, y, c] of [[372, 52, RED], [668, 40, NAVY], [250, 44, GOLD], [800, 50, RED]]) { disk(c, x, y, 9, 7); disk(c, x + 26, y - 5, 9, 7); poly(c, [[x + 7, y], [x + 7, y - 32], [x + 33, y - 37], [x + 33, y - 5]], 5); }

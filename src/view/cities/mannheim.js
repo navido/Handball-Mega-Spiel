@@ -1,9 +1,10 @@
 // Mannheim: the Kratzbaum-Arena. The centre of Mannheim is a grid of squares instead of streets with names, and here the squares are
 // the plush boxes of the largest cat tree in the world: each one has another height, with round cat doors, thick posts of sisal rope, a hammock and balls on strings.
-// Four boxes, then nine, then twelve with a basket on top, where a cat sleeps. Inside two cats sit on drums of rope in the corners beside the goal.
+// In front of the long side stand two thick posts that carry a box and a large cat each; the walls of the house stay calm, so that these are seen first.
+// Four squares, then nine, then twelve with a basket on top, where a cat sleeps. Inside two cats sit on drums of rope in the corners beside the goal.
 import { arcOf, beam, blob, block, brush, cone, copies, disc, extrude, face, field, fountain, hipRoof, loft, path, post, put, ringOf, road, sheet, spread, statue, tree, tube, windows } from '../kit/parts.js';
 
-const PI = Math.PI, YELLOW = '#ffc928', BLUE = '#1f4fc4', NAVY = '#17307c', CREAM = '#fff0cf', ROPE = '#dcb273', CORD = '#b98848', WHITE = '#ffffff', PINK = '#ff7f8e', INK = '#2a2433', LIT = '#ffe694', ORANGE = '#f2913a', RUST = '#c9622a', GREY = '#8d97ac', SLATE = '#5d667e';
+const PI = Math.PI, YELLOW = '#ffc928', BLUE = '#1f4fc4', NAVY = '#17307c', CREAM = '#fff0cf', ROPE = '#dcb273', CORD = '#b98848', WHITE = '#ffffff', PINK = '#ff7f8e', INK = '#2a2433', LIT = '#ffe694', ORANGE = '#f2913a', RUST = '#c9622a', GREY = '#6d768c', SLATE = '#3f465c';
 const STONE = '#e2b878', SHADE = '#a87c48', ROOF = '#3d5560', DARK = '#3b3550', PATINA = '#2f9a7c', LAWN = '#7db85a', SAND = '#ecd9ae', POOL = '#3c9ad6', WALL = '#f3dcae', TILE = '#c05a40';
 
 // a thick post with rope around it, or with q a whole box
@@ -55,13 +56,13 @@ export default {
   },
 
   house({ ground, shell, lamp, pick, size, sign }) {
-    const xs = pick([-37, 0, 37], [-37, -11, 16, 44], [-37, -15, 8, 31, 53]), zs = pick([-26, 0, 26], [-33, -11, 11, 33], [-39, -13, 13, 39]), both = [shell, lamp], last = zs.length - 2;
-    const tall = pick([[12, 18], [13, 9]], [[12, 14, 18], [15, 19, 27], [13, 9, 15]], [[14, 13, 20, 30], [17, 27, 22, 34], [12, 20, 10, 16]]), X1 = xs[size + 1], Z = zs[last + 1], mx = (X1 - 37) / 2, mid = (a, i) => (a[i] + a[i + 1]) / 2;
-    for (const [m, c] of [[11, YELLOW], [8, SAND]]) extrude(ground, ringOf(44, { x: mx, rx: mx + 37 + m, rz: Z + m, e: 7 }), { axis: 'y', from: -0.1, to: 0, color: c });
+    const xs = pick([-37, 0, 37], [-37, -11, 16, 44], [-37, -15, 8, 31, 53]), zs = pick([-26, -3, 18], [-33, -11, 11, 25], [-39, -13, 13, 31]), both = [shell, lamp], last = zs.length - 2;
+    const tall = pick([[10, 15], [8.4, 9]], [[12, 14, 18], [15, 19, 27], [12, 9, 14]], [[14, 13, 20, 30], [17, 27, 22, 34], [12, 20, 10, 16]]), X1 = xs[size + 1], Z = zs[last + 1], mx = (X1 - 37) / 2, mid = (a, i) => (a[i] + a[i + 1]) / 2;
+    for (const [m, c] of [[11, YELLOW], [8, SAND]]) extrude(ground, ringOf(44, { x: mx, rx: mx + 37 + m, rz: 7 - zs[0] + m, e: 7 }), { axis: 'y', from: -0.1, to: 0, color: c });
     block(shell, -32, 0, 5 - Z, X1 - 5, 7, Z - 5, NAVY);
     tall.forEach((row, k) => row.forEach((h, i) => {
       const x = mid(xs, i), z = mid(zs, k), p = (xs[i + 1] - xs[i]) / 2 - 0.9, q = (zs[k + 1] - zs[k]) / 2 - 0.9, c = (i + k * 2) % 3, trim = c === 1 ? YELLOW : BLUE;
-      if (c > 1) rope(shell, x, 0, z, p, h - 1, 1.5, 24, q, 7); else soft(shell, x, 0, z, p, q, h - 1, c ? BLUE : YELLOW); soft(shell, x, h - 1.3, z, p + 0.8, q + 0.8, 1.3, trim, 0.4);
+      if (c > 1) rope(shell, x, 0, z, p, h - 1, 1.5, 24, q, 7); else soft(shell, x, 0, z, p, q, h - 1, c ? BLUE : CREAM); soft(shell, x, h - 1.3, z, p + 0.8, q + 0.8, 1.3, trim, 0.4);
       // cat doors where the box is higher than its neighbour
       for (const [low, at, turn] of [[tall[k + 1]?.[i] ?? 0, [x, 0, z + q], 0], [i ? row[i - 1] : 0, [x - p, 0, z], -PI / 2]]) {
         const r = Math.min(3.9, (h - low) / 2 - 1.6); if (r > 1.9 && (!turn || i || size > 1)) put(both, { at: [at[0], (low + h - 1) / 2, at[2]], turn }, (b) => hatch(b, r, trim, (i + k) % 2));
@@ -70,7 +71,7 @@ export default {
     // what stands on the boxes: the foot [x, y, z], height of the post, 0 = a plate, 1 = a box, 2 = a basket, and the cat on top
     const sit = (x, y, z, who, scale, nap) => put(shell, { at: [x, y, z], turn: -0.75, scale }, (b) => cat(b, ...who, nap));
     const stand = (x, y, z, h, kind, who, s) => {
-      const t = y + h; rope(shell, x, y, z, 2, h);
+      const t = y + h; rope(shell, x, y, z, 2.7, h);
       if (kind === 1) {
         soft(shell, x, t, z, 7, 7, 8.4, YELLOW); soft(shell, x, t + 7.6, z, 7.8, 7.8, 1.2, BLUE, 0.4); for (const k of [0, 1]) put(both, { at: [x - 7 * k, t + 3.9, z + 7 - 7 * k], turn: -k * PI / 2 }, (b) => hatch(b, 2.5, BLUE, !k));
         for (const [q, l] of [[-7, 9], [7, 11]]) { beam(shell, [x + q, t + 8, z + 7.5], [x + q, t + 8 - l, z + 7.5], 0.2, WHITE); shell.ball(1.4, { color: PINK, at: [x + q, t + 7 - l, z + 7.5] }, 10, 7); }
@@ -78,13 +79,13 @@ export default {
       if (who) sit(x, t + [1.2, 8.7, 3.1][kind], z, who, s, kind > 1);
     };
     const swing = (x0, x1, y, z, h) => { for (const x of [x0, x1]) rope(shell, x, y, z, 1.6, h); sheet(shell, [x0 + 1, z - 4, x1 - 1, z + 4], { y: y + h - 1, nx: 10, nz: 4, height: (u) => -18 * u * (1 - u), color: (i) => (i % 2 ? WHITE : PINK) }); };
-    if (size < 2) { stand(19, 8.9, 13, 9, 1); sit(-19, 12.9, 13, TOM, 9); }
-    if (size === 2) { stand(2.5, 8.9, 21, 12, 1); stand(-31, 11.9, -28, 10, 0, MIEZE, 8); swing(21, 40, 14.9, 24, 10); sit(-24, 12.9, 22, TOM, 9); }
+    if (size < 2) { stand(-21, 0, 22.2, 11, 1, TOM, 9); stand(17, 0, 22.2, 17, 0, MIEZE, 10); }
+    if (size === 2) { stand(-25, 0, 28.2, 16, 1, TOM, 10); stand(2.5, 0, 28.2, 18, 1); stand(-31, 11.9, -28, 10, 0, MIEZE, 8); swing(21, 40, 13.9, 21, 10); }
     if (size > 2) {
-      stand(-27, 11.9, 26, 10, 1, TOM, 7); stand(19.5, 9.9, 26, 12, 1); stand(-30, 13.9, -31, 12, 0, TOM, 8); stand(42, 33.9, 0, 5, 2, MIEZE, 9.5); swing(33, 50, 15.9, 28, 11);
+      stand(-26, 0, 34.2, 17, 1, TOM, 9.5); stand(19.5, 0, 34.2, 19, 1); stand(-30, 13.9, -31, 12, 0, MIEZE, 8); stand(42, 33.9, 0, 5, 2, TOM, 9.5); swing(33, 50, 15.9, 28, 11);
       // the bridge of rope
-      for (const z of [23.5, 28.5]) path(shell, arcOf([-19, 32, z], [11.5, 32, z], -3.5, 12, true), 0.5, ROPE);
-      for (const [x, y] of arcOf([-19, 30.3], [11.5, 30.3], -3.5, 24, true)) block(shell, x - 0.5, y, 23.5, x + 0.5, y + 0.3, 28.5, YELLOW);
+      for (const z of [32, 37]) path(shell, arcOf([-19, 27, z], [12, 29, z], -3.5, 12, true), 0.5, ROPE);
+      for (const [x, y] of arcOf([-19, 25.3], [12, 27.3], -3.5, 24, true)) block(shell, x - 0.5, y, 32, x + 0.5, y + 0.3, 37, YELLOW);
     }
     // the gate: the largest cat door, in a box with ears
     const w = pick(8.5, 9.5, 11), h = pick(11.6, 13.5, 15.5), r = pick(4.3, 4.8, 5.4);

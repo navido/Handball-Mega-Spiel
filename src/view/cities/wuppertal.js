@@ -59,7 +59,7 @@ export default {
 
   house({ ground, shell, lamp, pick, size, sign }) {
     // half width, half height and middle of the body, its end, the lower edge of the rail, size of the wheels and of the head
-    const W = pick(23, 27, 32), h = pick(7.6, 9.4, 11.6), y = pick(10.4, 12.6, 15), x1 = pick(24, 37, 37), rail = pick(20, 24.6, 30), r = pick(1.8, 2.1, 2.5), S = pick(5.6, 7, 8.8), g = pick(1, 1.2, 1.5), foot = pick(28.6, 34.4, 40.6), end = pick(28, 44, 56), mid = (x1 - 35) / 2;
+    const W = pick(23, 27, 32), h = pick(7.6, 9.4, 11.6), y = pick(12, 14.8, 17.6), x1 = pick(24, 37, 37), rail = pick(20, 24.6, 30), r = pick(1.8, 2.1, 2.5), S = pick(5.6, 7, 8.8), g = pick(1, 1.2, 1.5), foot = pick(28.6, 34.4, 40.6), end = pick(28, 44, 56), mid = (x1 - 35) / 2;
     // the river below the sheep, and a dark quay that carries the court
     extrude(ground, cutOf(-35, x1 + 4, W + 3, 9), { axis: 'y', to: 0, color: STONE }); extrude(ground, cutOf(-32, x1 + 1, W, 8), { axis: 'y', to: 0, color: '#2f86b4' });
     extrude(shell, cutOf(-27, x1 - 7, W - pick(7, 8, 10), 8), { axis: 'y', from: 0, to: y - h + 3.5, color: '#14384a' });
@@ -69,13 +69,15 @@ export default {
       put(shell, { at: [0, y - 0.5, 0] }, (b) => extrude(b, cutOf(-21, x1 - 8, pick(2.7, 3.1, 3.7), 1.5), { from: q * (W - 4), to: q * (W + 1.8), color: BLUE, edge: WHITE }));
       const wall = [-20, x1 - 9].map((x) => [x, q * (W + 1.8)]); if (q < 0) wall.reverse();
       windows(lamp, wall, { n: pick(7, 10, 10), y: y - pick(1.7, 2, 2.3), w: pick(3.4, 3.2, 3.4), h: pick(2.6, 3.1, 3.8), color: LIT, frame: [shell, WHITE] });
-      for (const x of [-30, x1 - 9]) leg(shell, [x, y - h * 0.5, q * (x < 0 ? pick(13, 15.5, 19) : W - 4)], pick(1.5, 1.8, 2.2), h * 0.5 + 0.3);
+      // thick wool over the windows, and short legs that dangle high above the water
+      for (let i = 0, n = pick(7, 10, 9); i < n; i++) shell.ball(pick(3, 3.5, 4.2) * (1 + i * 3 % 4 * 0.06), { color: WOOL[i % 3], at: [-19 + i * (x1 + 9) / (n - 1), y + pick(4.7, 5.6, 6.8) + i % 2 * 0.5, q * (W - 0.4)] }, 9, 7);
+      const k = pick(1.5, 1.8, 2.2); for (const x of [-30, x1 - 9]) leg(shell, [x, y - h * 0.5, q * (x < 0 ? pick(13, 15.5, 19) : W - 4)], k, h * 0.5 + 1.6 - k * 1.1);
     }
     // the legs of green steel, the rail on top of them and the wheels
-    for (let i = 0, n = pick(2, 3, 5); i < n; i++) { const x = -19 + i * (end + 15) / (n - 1); for (const q of [-1, 1]) truss(shell, [[x, 0, q * foot], [x, rail * 0.78, q * (foot - 3)], [x, rail + g, q * 1.6]], [g, 0, 0], g * 0.72, 5); }
+    for (let i = 0, n = pick(2, 3, 3); i < n; i++) { const x = -19 + i * (end + 15) / (n - 1); for (const q of [-1, 1]) truss(shell, [[x, 0, q * foot], [x, rail * 0.78, q * (foot - 3)], [x, rail + g, q * 1.6]], [g, 0, 0], g * 0.72, 5); }
     truss(shell, [[-36, rail + g, 0], [end, rail + g, 0]], [0, g, 0], g * 1.1, 8 * size); const top = rail + g * 2.5;
     for (let i = 0; i < 4; i++) yoke(shell, mid + (i - 1.5) * pick(11, 15, 15), top, y + h - 1.5, r, pick(3, 3.5, 4.2));
-    put(shell, { at: [-36.5, y + h * pick(0.5, 0.52, 0.62), 0], turn: 0.45 - PI / 2, scale: S }, (b) => head(b, 20));
+    put(shell, { at: [-36.5, y + h * pick(0.44, 0.44, 0.46), 0], turn: 0.45 - PI / 2, scale: S }, (b) => head(b, 20));
     if (size > 2) { put(shell, { at: [48.5, 18.5, 1], scale: 5 }, lamb); yoke(shell, 48.5, top, 21, r, 3); }
     // the station: a stair along the long side and a platform with a roof
     if (size > 1) {
