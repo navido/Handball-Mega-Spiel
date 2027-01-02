@@ -3,6 +3,7 @@
 import { AISLES } from '../fans.js';
 import { Builder } from '../geo.js';
 import { beam, loft, post, quad } from '../shapes.js';
+import { nicheOf } from './niche.js';
 import { EDGE } from './rules.js';
 
 const { FX, FZ, X0, X1, HALF } = EDGE, PI = Math.PI;
@@ -17,6 +18,8 @@ export function makeStands(tools) {
   const free = (u, side, m = 0.95) => side === 'far' || AISLES.every((a) => Math.abs(u - a) > m);
   const pick = (c, ...a) => (typeof c === 'function' ? c(...a) : Array.isArray(c) ? c[((a[0] % c.length) + c.length) % c.length] : c);
   const ARC = { round: 7, cut: 1 };
+  // gaps = leave the stairs free: the pieces of a side between them
+  const spans = (side, p, q, gaps) => { const cuts = gaps && side !== 'far' ? AISLES.filter((a) => a > p && a < q) : [], ends = [p, ...cuts.flatMap((a) => [a - 0.8, a + 0.8]), q]; return ends.filter((_, i) => i % 2 === 0).map((v, i) => [v, ends[i * 2 + 1]]).filter(([v, w]) => w > v); };
 
   const s = {
     ...tools, solid, glow, seats, at, free, faceOf, endsOf,
@@ -25,11 +28,12 @@ export function makeStands(tools) {
       const p = at(side, (u0 + u1) / 2, (y0 + y1) / 2, (d0 + d1) / 2), l = u1 - u0, w = d1 - d0; b.box(side === 'far' ? w : l, y1 - y0, side === 'far' ? l : w, { color, at: p });
     },
     // One step from d to d + w with its top at h. y0 = lower edge: 0 = solid to the floor, otherwise it floats.
+    // gaps: true = not across the stairs.
     // color: '#..' or (number of the block) => colour, blocks are `len` metres long. corner: 'round' | 'cut' | 'square' | false. u: [from, to] = a shorter step
-    step(d, w, h, color, { y0 = 0, sides = 'all', corner = 'round', len = 0, u = null, b = solid } = {}) {
+    step(d, w, h, color, { y0 = 0, sides = 'all', corner = 'round', len = 0, u = null, b = solid, gaps = false } = {}) {
       const all = list(sides), over = w < 0.3 && !len ? w * 0.2 : 0; // a narrow edge is a little longer than its step. If both ended in the same place, they would flicker
-      for (const side of all) {
-        const [p, q] = u && u[side] ? u[side] : endsOf(side), n = len ? Math.max(1, Math.round((q - p) / len)) : 1, l = (q - p) / n;
+      for (const side of all) for (const [p, q] of spans(side, ...(u && u[side] ? u[side] : endsOf(side)), gaps)) {
+        const n = len ? Math.max(1, Math.round((q - p) / len)) : 1, l = (q - p) / n;
         for (let i = 0; i < n; i++) s.box(side, p + i * l - over / 2, p + (i + 1) * l + over / 2, y0, h, d, d + w, pick(color, i + (side === 'far' ? 13 : 0)), b);
       }
       if (corner && !u) for (const z of [-1, 1]) if (all.includes('far') && all.includes(z < 0 ? 'left' : 'right')) {
@@ -41,8 +45,15 @@ export function makeStands(tools) {
     along(d, space, fn, { sides = 'all', y = 0, u = null } = {}) {
       for (const side of list(sides)) { const [p, q] = u && u[side] ? u[side] : endsOf(side), n = Math.max(1, Math.round((q - p) / space)); for (let i = 0; i < n; i++) { const v = p + (i + 0.5) * (q - p) / n; fn(v, side, at(side, v, y, d), faceOf[side], i); } }
     },
-    // A straight bar along the sides at the height y
-    rail(d, y, color, { sides = 'all', t = 0.1, h = t, b = solid, u = null } = {}) { for (const side of list(sides)) { const [p, q] = u && u[side] ? u[side] : endsOf(side); s.box(side, p, q, y - h / 2, y + h / 2, d - t / 2, d + t / 2, color, b); } },
+    // A straight bar along the sides at the height y. In front of the first tier it needs gaps: true, otherwise it blocks the stairs
+    rail(d, y, color, { sides = 'all', t = 0.1, h = t, b = solid, u = null, gaps = false } = {}) { for (const side of list(sides)) for (const [p, q] of spans(side, ...(u && u[side] ? u[side] : endsOf(side)), gaps)) { s.box(side, p, q, y - h / 2, y + h / 2, d - t / 2, d + t / 2, color, b); } },
+    // The chair of tier(): 4 triangles, a chair of two b.box() has 24. For a `seat` function that adds something to it: seat: (p, face, o) => { s.chair(p, face, RED); ... }
+    chair([x, h, z], face, color) {
+      const sx = Math.sin(face), cz = Math.cos(face), P = (a, b, up) => [x + cz * a + sx * b, h + up, z - sx * a + cz * b]; // a to the side, b to the court
+      quad(solid, P(-0.34, -0.2, 0.3), P(0.34, -0.2, 0.3), P(0.34, -0.27, 0.78), P(-0.34, -0.27, 0.78), color); quad(solid, P(-0.34, 0.2, 0.33), P(0.34, 0.2, 0.33), P(0.34, -0.2, 0.3), P(-0.34, -0.2, 0.3), color);
+    },
+    // Something in both corners beside the goal, see niche.js: a figure, or a hut with fans inside. fn(builder, q, sit), sit(x, y, z) = a place for a fan
+    niche: nicheOf(tools, ([x, y, z], face) => seats.push([x, y, z, face, rnd()])),
     // One place for a fan. The feet stand at y.
     seat(side, u, y, d, face = faceOf[side]) { const [x, , z] = at(side, u, 0, d); seats.push([x, y, z, face, rnd()]); },
 
@@ -62,9 +73,9 @@ export function makeStands(tools) {
         s.step(d, run, h, pick(color, i), { ...o, y0 }); if (edge) s.step(d - 0.04, 0.1, h + 0.02, edge, { ...o, y0: h - 0.14 });
         const colorAt = (v, side) => (typeof paint === 'function' ? paint(v, i, side) : pick(paint, Math.floor((v + 40) / 8.2)));
         const sit = (p, face, v, side) => {
-          const [x, , z] = p, sx = Math.sin(face), cz = Math.cos(face), P = (a, b, up) => [x + cz * a + sx * b, h + up, z - sx * a + cz * b]; // a to the side, b to the court
+          const [x, , z] = p, sx = Math.sin(face), cz = Math.cos(face);
           if (typeof seat === 'function') seat([x, h, z], face, { u: v, side, row: i });
-          else if (seat === 'chair') { const c = colorAt(v, side); quad(solid, P(-0.34, -0.2, 0.3), P(0.34, -0.2, 0.3), P(0.34, -0.27, 0.78), P(-0.34, -0.27, 0.78), c); quad(solid, P(-0.34, 0.2, 0.33), P(0.34, 0.2, 0.33), P(0.34, -0.2, 0.3), P(-0.34, -0.2, 0.3), c); }
+          else if (seat === 'chair') s.chair([x, h, z], face, colorAt(v, side));
           else if (seat === 'cushion') solid.box(0.7, 0.14, 0.6, { color: colorAt(v, side), at: [x, h + 0.07, z], rot: [0, face, 0] });
           seats.push([x + cz * (rnd() - 0.5) * 0.14, h, z - sx * (rnd() - 0.5) * 0.14, face, rnd()]);
         };
@@ -91,7 +102,7 @@ export function makeStands(tools) {
     // A bar of light along the sides, for example on the front of an upper tier. color: '#..' or (number of the piece) => colour, pieces are `len` metres long
     ribbon(d, y, h, color, { sides = 'all', len = 0, corner = false } = {}) { s.step(d, 0.08, y + h, color, { y0: y, sides, corner, len, b: glow }); },
     // A wall, a front or a railing that follows the stands
-    front(d, y0, y1, color, { sides = 'all', corner = false, w = 0.16, len = 0 } = {}) { s.step(d, w, y1, color, { y0, sides, corner, len }); },
+    front(d, y0, y1, color, { sides = 'all', corner = false, w = 0.16, len = 0, gaps = false } = {}) { s.step(d, w, y1, color, { y0, sides, corner, len, gaps }); },
     // A cloth with n stripes that hangs over a railing
     drape(side, u0, u1, y, h, d, colors) { const c = [].concat(colors), l = (u1 - u0) / c.length; c.forEach((k, i) => { const e = side === 'left' ? 1 : -1, a = u0 + i * l, z = d - 0.03; const P = (u, v) => at(side, u, v, z); if (e > 0) quad(solid, P(a, y - h), P(a + l, y - h), P(a + l, y), P(a, y), k); else quad(solid, P(a + l, y - h), P(a, y - h), P(a, y), P(a + l, y), k); }); },
     flag(x, y, z, color, size = 1) { post(solid, x, y, z, 0.07, 3.4 * size, '#f4f1e8', 0.05, 4); quad(solid, [x, y + 1.9 * size, z], [x - 0.5, y + 1.7 * size, z + 2.4 * size], [x - 0.5, y + 3.2 * size, z + 2.4 * size], [x, y + 3.4 * size, z], color); },

@@ -17,12 +17,21 @@ const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
 
 // Builds with fn at the origin and then moves, turns (radians about y) and scales it. b: a Builder or a list of them, fn gets the same.
 // turn: 0 = the front (+z) looks to +z, -PI / 2 = to -x, where the fans come from.
-export function put(b, { at = [0, 0, 0], turn = 0, scale = 1 }, fn) {
-  const list = [].concat(b), start = list.map((q) => q.size), c = Math.cos(turn), s = Math.sin(turn), [sx, sy, sz] = Array.isArray(scale) ? scale : [scale, scale, scale];
+//   turn      local +z (the front) points to    local +x points to
+//   0         +z                                +x
+//   PI / 2    +x                                -z
+//   PI        -z                                -x
+//   -PI / 2   -x, to the fans                   +z
+// rot: [x, y, z] in radians, tilts it before it is turned, in the same way as `rot` of b.box() and b.ball(). [0.3, 0, 0] = nods to the front, [0, 0, 0.3] = leans to its -x
+export function put(b, { at = [0, 0, 0], turn = 0, scale = 1, rot = null }, fn) {
+  const tip = rot && new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot)), list = [].concat(b), start = list.map((q) => q.size), c = Math.cos(turn), s = Math.sin(turn), [sx, sy, sz] = Array.isArray(scale) ? scale : [scale, scale, scale];
   fn(b);
   list.forEach((q, k) => {
     const { p, n } = q;
-    for (let i = start[k] * 3; i < p.length; i += 3) {
+    if (tip) for (let i = start[k] * 3; i < p.length; i += 3) { // scale and tilt first, then the loop below only turns and moves
+      A.set(p[i] * sx, p[i + 1] * sy, p[i + 2] * sz).applyMatrix4(tip).toArray(p, i); A.set(n[i] / sx, n[i + 1] / sy, n[i + 2] / sz).normalize().applyMatrix4(tip).toArray(n, i);
+      const x = p[i], z = p[i + 2], u = n[i], w = n[i + 2]; p[i] = c * x + s * z + at[0]; p[i + 1] += at[1] || 0; p[i + 2] = c * z - s * x + at[2]; n[i] = c * u + s * w; n[i + 2] = c * w - s * u;
+    } else for (let i = start[k] * 3; i < p.length; i += 3) {
       const x = p[i] * sx, z = p[i + 2] * sz; p[i] = c * x + s * z + at[0]; p[i + 1] = p[i + 1] * sy + (at[1] || 0); p[i + 2] = c * z - s * x + at[2];
       const u = n[i] / sx, v = n[i + 1] / sy, w = n[i + 2] / sz, l = Math.hypot(u, v, w) || 1; n[i] = (c * u + s * w) / l; n[i + 1] = v / l; n[i + 2] = (c * w - s * u) / l;
     }
@@ -102,6 +111,42 @@ export function path(b, pts, width, color, closed = false) { for (let i = 0; i <
 // Points of an arch from p to q, rise = metres above the line between them. flat = a parabola, otherwise half of an ellipse
 export const arcOf = (p, q, rise, n = 10, flat = false) => Array.from({ length: n + 1 }, (_, i) => { const a = i / n * PI, t = flat ? i / n : (1 - Math.cos(a)) / 2; return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t + rise * (flat ? 4 * t * (1 - t) : Math.sin(a)), p[2] + (q[2] - p[2]) * t]; });
 export const arch = (b, p, q, rise, width, color, n = 10, flat = false) => path(b, arcOf(p, q, rise, n, flat), width, color);
+
+// A smooth round body for animals, food, cushions and everything soft. at = its middle, half = [x, y, z] half sizes, or one number for a ball.
+// e: 2 = egg, 3 to 4 = fuller and boxier, like a cushion or a loaf, 1.3 = almost a diamond. taper: 0.4 = narrow at the top like a pear, -0.4 = narrow at the bottom.
+// rot = tilt [x, y, z] in radians. low = nothing of it goes below this height: -0.5 for a body that lies on the ground. It costs about 2 * seg * rows triangles
+export function blob(b, at, half, color, { e = 2, seg = 18, rows = 12, taper = 0, rot = [0, 0, 0], low = -Infinity } = {}) {
+  const k = b.size * 3, { p, n } = b, H = Array.isArray(half) ? half : [half, half, half], tilt = new THREE.Euler(...rot);
+  b.ball(1, { color }, seg, rows);
+  for (let i = k; i < p.length; i += 3) {
+    const v = [p[i], p[i + 1], p[i + 2]], m = v.reduce((s, q) => s + Math.abs(q) ** e, 0) ** (-1 / e), [x, y, z] = v.map((q) => q * m), [gx, gy, gz] = [x, y, z].map((q) => Math.sign(q) * Math.abs(q) ** (e - 1)), w = 1 - taper * y;
+    A.set(x * w * H[0], y * H[1], z * w * H[2]).applyEuler(tilt); p[i] = A.x + at[0]; p[i + 1] = Math.max(low, A.y + at[1]); p[i + 2] = A.z + at[2];
+    A.set(gx / w / H[0], (gy + taper / w * (x * gx + z * gz)) / H[1], gz / w / H[2]).normalize().applyEuler(tilt).toArray(n, i);
+  }
+}
+// A round bar through points [x, y, z], like path(), which is square: pencils, horns, tusks, tails, spouts, handles, pipes, necks, legs. arcOf() gives the points of a curve.
+// r = radius, top = radius at the last point, or r = a list with a radius for every point. color: '#..' or a list for the pieces.
+// seg = corners around it: from 7 on it is smooth, 3 to 6 have edges, like a pencil. tip = length of a point at the end, point = its colour
+export function tube(b, pts, r, color, { top = r, seg = 8, tip = 0, point } = {}) {
+  const V = (q) => new THREE.Vector3(...q), all = pts.map(V), last = all.length - 1, ways = all.slice(1).map((q, i) => q.clone().sub(all[i]).normalize()), colors = [].concat(color), smooth = seg > 6;
+  const radius = all.map((_, i) => (Array.isArray(r) ? r[i] : r + (top - r) * i / last)), list = [...all.keys()].map((i) => [all[i], radius[i], ways[i - 1] || ways[0], ways[i] || ways[last - 1]]);
+  if (tip) list.push([all[last].clone().addScaledVector(ways[last - 1], tip), 0, ways[last - 1], ways[last - 1]]);
+  // every ring is the one before, turned into the new direction, so the bar never twists
+  const side = Math.abs(ways[0].y) > 0.99 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0).cross(ways[0]).normalize(), turn = new THREE.Quaternion(); let before = ways[0];
+  const rings = list.map(([at, R, a, e]) => {
+    const along = a.clone().add(e).normalize(); side.applyQuaternion(turn.setFromUnitVectors(before, along)); before = along; const up = along.clone().cross(side);
+    return Array.from({ length: seg }, (_, i) => { const q = i / seg * PI * 2, out = side.clone().multiplyScalar(Math.cos(q)).addScaledVector(up, Math.sin(q)); return { at: at.clone().addScaledVector(out, R).toArray(), out }; });
+  });
+  for (let k = 0; k + 1 < rings.length; k++) {
+    const c = k === last ? point || colors[(last - 1) % colors.length] : colors[k % colors.length], col = linear(c), [low, high] = [list[k], list[k + 1]], way = high[0].clone().sub(low[0]), slope = (low[1] - high[1]) / way.length(); way.normalize();
+    for (let i = 0; i < seg; i++) {
+      const j = (i + 1) % seg, four = [rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]];
+      if (!smooth) { const N = four[0].out.clone().add(four[1].out).normalize().addScaledVector(way, slope).normalize(); face(b, four.map((q) => q.at), N.toArray(), c); continue; }
+      const n = b.size; for (const q of four) { const N = q.out.clone().addScaledVector(way, slope).normalize(); b._vertex(...q.at, N.x, N.y, N.z, col); } b.i.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    }
+  }
+  for (const [k, s] of [[0, -1], [rings.length - 1, 1]]) if (list[k][1] > 0) face(b, rings[k].map((q) => q.at), list[k][s < 0 ? 3 : 2].clone().multiplyScalar(s).toArray(), colors[(s < 0 ? 0 : last - 1) % colors.length]);
+}
 
 // ---- walls and fronts
 
@@ -361,7 +406,7 @@ export function fountain(b, x, y, z, h = 8, r = h * 0.4, color = WATER) {
   post(b, x, y, z, h * 0.06, h, '#ffffff', h * 0.03);
   for (let i = 0; i < 8; i++) path(b, [[0, 0.94], [0.25, 1.04], [0.55, 0.9], [0.8, 0.55], [1, 0]].map(([q, v]) => [x + Math.cos(i * PI / 4) * r * q, y + h * v, z + Math.sin(i * PI / 4) * r * q]), h * 0.032, i % 2 ? color : '#bdeaff');
 }
-// Smoke or steam from a chimney, in the Builder `air`. h = height of the cloud, r = size at its end, drift = metres it moves along x
+// Smoke or steam from a chimney. In `air` it is half see-through, in `shell` or `land` it is a solid white cloud that is seen better. h = height of the cloud, r = size at its end, drift = metres it moves along x
 export function smoke(air, x, y, z, { h = 12, r = 3, drift = 7, n = 6, color = '#ffffff' } = {}) { for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; air.ball(r * (0.3 + t * 0.7), { color, at: [x + drift * t * t, y + h * t, z + (i % 2 ? 0.25 : -0.25) * r * t] }, 8, 6); } }
 
 // ---- land

@@ -1,9 +1,12 @@
 // Samples of the larger parts in src/view/kit/parts.js: [name, (builder, air) => build it, side of the camera?].
 //   node scripts/stadium-preview.mjs --parts     prints a sheet with all of them
 // The test builds every sample too, so a new part needs a line here.
-import { arcade, bridge, cutOf, dome, extrude, fall, fountain, gabled, lattice, nave, onWall, put, rampart, ringOf, sails, ship, sidesOf, smoke, starOf, temple, tower, wheel, windows } from '../../src/view/kit/parts.js';
+import { arcade, arcOf, blob, bridge, cutOf, dome, extrude, fall, fountain, gabled, lattice, nave, onWall, put, rampart, ringOf, sails, ship, sidesOf, smoke, starOf, temple, tower, tube, wheel, windows } from '../../src/view/kit/parts.js';
 
 export const PARTS = [
+  ['blob: soft bodies', (b) => { blob(b, [0, 5, 0], [6, 5, 8], '#e3b778', { e: 2.4 }); blob(b, [0, 9, 9], 4, '#e3b778'); blob(b, [0, 8, 12.5], [2.2, 1.6, 2], '#fff0d2'); for (const s of [-1, 1]) blob(b, [s * 3.6, 10, 8], [1, 3.4, 2], '#6e412a', { rot: [0, 0, s * 0.3], seg: 10, rows: 8 }); blob(b, [18, 2, 0], [6, 2, 6], '#c8402f', { e: 3.5, seg: 14, rows: 8 }); blob(b, [34, 6, 0], [5, 6, 5], '#8fbf4a', { taper: 0.4 }); }],
+  ['tube: horn, tail, pencil', (b) => { tube(b, arcOf([0, 0, 0], [12, 6, 0], 8, 10), 1.8, '#fff0d2', { top: 0.3 }); tube(b, [[18, 0, 0], [18, 8, 0], [22, 12, 0], [27, 12, 0]], 1, '#3a8c6e', { seg: 12 }); tube(b, [[34, 16, 0], [31, 3, 0]], 1.4, '#e02f3c', { seg: 6, tip: 3, point: '#f0cf98' }); }],
+  ['put with rot', (b) => { for (const k of [0, 1, 2]) put(b, { at: [k * 9, 4, 0], turn: 0.5, rot: [0, 0, -0.4 * k] }, (q) => { q.box(3, 8, 3, { color: '#e0313d' }); blob(q, [0, 5, 0], 2, '#ffffff', { seg: 10, rows: 6 }); }); }],
   ['cutOf, sidesOf', (b) => { const plan = cutOf(-20, 20, 14, 8); extrude(b, plan, { axis: 'y', from: 0, to: 10, color: '#6fae54', edge: '#b09c78' }); for (const wall of sidesOf(plan)) arcade(b, wall, { n: 4, h: 9 }); }],
   ['starOf', (b) => { extrude(b, starOf(5, 5), { color: '#ffc23a' }); extrude(b, starOf(8, 16, 11), { axis: 'y', from: -12, to: -8, color: '#8fbf68', edge: '#b4553c' }); }],
   ['fall, fountain', (b) => { onWall(b, [[-6, 0], [6, 0]], (q) => fall(q, 0, 12, 0, 9, 0.1, 0.6)); fountain(b, 14, 0, 0, 10, 4); }],

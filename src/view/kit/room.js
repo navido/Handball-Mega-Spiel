@@ -2,6 +2,7 @@
 // far wall at x = r.X, side walls at z = +-r.Z, height r.H. The side behind the camera stays open.
 import { Builder } from '../geo.js';
 import { beam, loft, post, quad } from '../shapes.js';
+import { nicheOf } from './niche.js';
 import { arcOf, onWall, path } from './parts.js';
 
 const PI = Math.PI, BACK = -45; // the side walls end behind the camera
@@ -11,7 +12,8 @@ export function makeRoom(tools, { x: X, z: Z, h: H }) {
   // as seen from the court, from the left to the right end
   const wallOf = { far: [[X, -Z], [X, Z]], left: [[BACK, -Z], [X, -Z]], right: [[X, Z], [BACK, Z]] };
   const r = {
-    ...tools, X, Z, H, wallOf,
+    ...tools, X, Z, H, wallOf, // wallOf.far, .left, .right = the two ends [x, z] of a wall, for onWall()
+    niche: nicheOf(tools), // something in both corners beside the goal: niche(r.walls, (b, q) => {}, { m, y, scale }), see niche.js
     walls, glow, // what always stays: lit parts, and lamps or windows on the walls
     beams, lamps, // the roof. It is hidden when the camera is above it: lit parts and lamps
     // Plain walls with a band. Two strips lie on each other, so the band is 5 cm thicker. side = colour of the side walls
@@ -20,12 +22,15 @@ export function makeRoom(tools, { x: X, z: Z, h: H }) {
       if (band) r.band(y, h, band);
     },
     band(y, h, color, { b = walls, t = 0.06 } = {}) { b.box(t, h, Z * 2 - 0.1, { color, at: [X - t / 2, y, 0] }); for (const s of [-1, 1]) b.box(X - BACK - 0.1, h, t, { color, at: [(X + BACK) / 2, y, s * (Z - t / 2)] }); },
+    // b = a Builder or a list of them: r.on('left', ([b, g], length) => {}, [r.walls, r.glow]) for a candle with its flame.
     // Draws in the coordinates of a wall: x along it from the left end, y up, z = metres into the hall. side: 'far' | 'left' | 'right'. fn(builder, length)
     on(side, fn, b = walls) { onWall(b, wallOf[side], fn); },
     // A wall that is not straight: pts = [x, z] around the hall, seen from above, starting at the left behind the camera
     round(pts, { color = '#5f7fae', h = H, y = 0 } = {}) { for (let i = 0; i < pts.length - 1; i++) { const [a, e] = [pts[i], pts[i + 1]]; quad(walls, [a[0], y, a[1]], [e[0], y, e[1]], [e[0], y + h, e[1]], [a[0], y + h, a[1]], Array.isArray(color) ? color[i % color.length] : color); } },
+    // Walls with slanting corners beside the goal, `cut` metres are missing there. Returns the six points from the left behind the camera to the right: [p[1], p[2]] and [p[3], p[4]] are the two slanting walls
+    cut(cut, o) { const p = [[BACK, -Z], [X - cut, -Z], [X, cut - Z], [X, Z - cut], [X - cut, Z], [BACK, Z]]; r.round(p, o); return p; },
     // The picture of the city, mural(g, w, h) of the stadium file. from, to = metres along the wall, from its left end. It must be easy to see: low, and not behind columns.
-    // part = piece of the picture from left to right, 0..1. frame = colour of a border
+    // part = piece of the picture from left to right, 0..1. frame = colour of a border. out = metres in front of the wall: more than everything that is painted or built on the wall behind it
     mural({ on = 'far', from = 4, to = (on === 'far' ? Z * 2 : X - BACK) - 4, y0 = 5, y1 = 11, part = [0, 1], frame = '', out = 0.12 } = {}) {
       const box = new Builder(), k = pictures.p.length / 3;
       onWall(box, wallOf[on], (b) => { for (const [x, y] of [[from, y0], [to, y0], [to, y1], [from, y1]]) b._vertex(x, y, out, 0, 0, 1, { r: 1, g: 1, b: 1 }); });
@@ -51,7 +56,13 @@ export function makeRoom(tools, { x: X, z: Z, h: H }) {
     // Beams along the hall at [z, y]
     purlins(list, color, w = 0.45) { for (const [z, y] of list) beams.box(X - BACK, w, w, { color, at: [(X + BACK) / 2, y, z] }); },
     // A roof in the form of a height over the hall: height(u, v) >= 0 above y. u = along the hall, v = across, 0..1
-    shell(height, { y = H, nx = 8, nz = 10, color = '#dfe6ee' } = {}) { const at = (i, k) => [BACK + (X - BACK) * i / nx, y + height(i / nx, k / nz), -Z + 2 * Z * k / nz]; for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) quad(beams, at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k + 1), typeof color === 'function' ? color(i, k) : color); },
+    // end = colour of the wall between the far wall and the roof, and above the side walls. Without it a dark gap stays open where the roof is higher than the walls
+    shell(height, { y = H, nx = 8, nz = 10, color = '#dfe6ee', end = '' } = {}) {
+      const at = (i, k) => [BACK + (X - BACK) * i / nx, y + height(i / nx, k / nz), -Z + 2 * Z * k / nz]; for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) quad(beams, at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k + 1), typeof color === 'function' ? color(i, k) : color);
+      if (!end) return; const near = ([a, b, c]) => [Math.min(a, X - 0.02), b, Math.max(0.02 - Z, Math.min(Z - 0.02, c))]; // 2 cm in front of the walls, so nothing flickers
+      const wall = (a, e) => { const p = near(a), q = near(e); if (p[1] > y + 0.01 || q[1] > y + 0.01) quad(beams, [p[0], y - 0.1, p[2]], [q[0], y - 0.1, q[2]], q, p, end); };
+      for (let k = 0; k < nz; k++) wall(at(nx, k), at(nx, k + 1)); for (let i = 0; i < nx; i++) { wall(at(i, 0), at(i + 1, 0)); wall(at(i + 1, nz), at(i, nz)); }
+    },
 
     // ---- lamps
     // Rows of long lamps. rows = places across the hall

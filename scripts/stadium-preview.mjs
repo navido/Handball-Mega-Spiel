@@ -15,6 +15,7 @@ import { checkStadium, readStadium, tableOf } from '../dev/view/check.js';
 import { CITIES, EUROPE } from '../src/view/cities/index.js';
 import { CLUBS } from '../src/shared/clubs.js';
 
+for (const pipe of [process.stdout, process.stderr]) pipe.on('error', () => {}); // `| head` closes the pipe early. The sheets must still be finished
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), { chromium } = createRequire(import.meta.url)('playwright');
 const args = process.argv.slice(2), take = (name) => { const i = args.indexOf(name); return i < 0 ? null : args.splice(i, 2)[1]; };
 const out = resolve(take('--out') || join(root, 'stadium-preview')), only = take('--size'), sheet = args.includes('--sheet'), parts = args.includes('--parts');

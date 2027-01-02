@@ -8,10 +8,11 @@ import { COUNTRIES } from '../../src/shared/world.js';
 import { setLanguage } from '../../src/shared/i18n.js';
 import { AISLES, standFan } from '../../src/view/fans.js';
 import { Builder } from '../../src/view/geo.js';
-import { Builder as Same, copies, extrude, face, onWall, put, ringOf, tower, wallsOf } from '../../src/view/kit/parts.js';
+import { Builder as Same, arcOf, blob, copies, extrude, face, onWall, put, ringOf, smoke, tower, tube, wallsOf } from '../../src/view/kit/parts.js';
+import { makeRoom } from '../../src/view/kit/room.js';
 import { sizeOf } from '../../src/view/kit/rules.js';
 import { shapesOf } from '../../src/view/kit/stadium.js';
-import { seated } from '../../src/view/kit/stands.js';
+import { makeStands, seated } from '../../src/view/kit/stands.js';
 import { clubPlan, countryPlan } from '../../src/view/stadium.js';
 
 const middle = (b) => [0, 1, 2].map((a) => { let s = 0; for (let i = a; i < b.p.length; i += 3) s += b.p[i]; return s / b.size; });
@@ -47,6 +48,51 @@ test('the checker finds a stadium that breaks the game', () => {
   const text = (code) => readStadium(code).errors.join('\n');
   assert.match(text("import * as T from 'three';"), /only import/); assert.match(text('export default Math.random()'), /Math\.random/); assert.match(text("const a = 'https://x.de/a.png';"), /address/); assert.match(text(`export default '${'x'.repeat(10100)}';`), /bytes/);
   assert.equal(text("// Math.random and https://x.de in a comment are fine\nimport { block } from '../kit/parts.js';\nexport default block;"), '');
+});
+
+test('the checker finds what lies below the ground and a rail across the stairs, and lets smoke rise from the building', () => {
+  const look = (change, size = 2) => { const r = checkStadium({ ...example, ...change }, { sizes: [size] }); return { errors: r.errors.join('\n'), hints: r.hints.join('\n') }; };
+  const also = (key, fn) => ({ [key]: (k) => { example[key](k); fn(k); } });
+  assert.match(look(also('house', (o) => o.shell.box(2, 4, 2, { at: [0, 0, 20] }))).errors, /the building goes down to y -2\.0/); assert.match(look(also('ground', (o) => o.land.box(2, 4, 2, { at: [100, 0, 90] }))).errors, /land goes down/);
+  assert.equal(look(also('house', (o) => o.shell.box(2, 2, 2, { at: [0, 0, 20] }))).errors, ''); // 1 m is fine
+  assert.match(look(also('room', (r) => r.walls.box(1, 2, 1, { at: [34, 0.5, 20] }))).errors, /walls: y -0\.5/);
+  const { landmark } = example; assert.match(look({ landmark: { ...landmark, build(l) { landmark.build(l); l.land.box(2, 8, 2, { at: [0, 0, 0] }); } } }).hints, /landmark goes down/);
+  const rail = (o) => look(also('stands', (s) => s.rail(0, 1.5, '#ffffff', o))).errors; assert.match(rail({ sides: ['left', 'right'] }), /on the stairs[\s\S]*gaps: true/); assert.equal(rail({ gaps: true }), '');
+  assert.equal(look(also('stands', (s) => s.front(0, 0.6, 1.2, '#ffffff', { gaps: true }))).errors, '');
+  assert.equal(look(also('house', (o) => smoke(o.air, 0, 30, 0, { h: 5, r: 2 }))).errors, ''); assert.match(look(also('house', (o) => smoke(o.air, 0, 50, 0))).errors, /smoke over the building rises/);
+  assert.match(look(also('ground', (o) => smoke(o.land, 0, 20, 0))).errors, /place of the big stadium/); // only `air` may float there
+});
+
+test('the checker points at a wall picture that flickers, a hole in the roof and a sign that is cut off', () => {
+  const hints = (change, size = 2) => checkStadium({ ...example, ...change }, { sizes: [size] }).hints.join('\n');
+  const flat = (o, more = () => {}) => ({ room(r) { r.plain(); r.ceiling(); more(r); r.mural({ y0: 5.2, y1: 11.5, ...o }); } }), column = (r) => r.on('far', (b, l) => b.box(1, 9, 0.6, { color: '#ffffff', at: [l / 2, 5, 0.1] }));
+  assert.equal(hints(flat({})), ''); assert.match(hints(flat({}, column)), /goes through the wall picture/); assert.equal(hints(flat({ out: 0.7 }, column)), '');
+  const gable = (o) => ({ room(r) { r.plain(); r.shell((u, v) => 5 * (1 - Math.abs(v * 2 - 1)), { nx: 1, nz: 2, ...o }); r.mural({ y0: 5.2, y1: 11.5 }); } });
+  assert.match(hints(gable({})), /hole between walls and roof/); assert.equal(hints(gable({ end: '#ffffff' })), '');
+  const sign = (y) => ({ house(o) { example.house(o); o.sign({ text: '?', at: [-41, y, 0], h: 2 }); } }); assert.match(hints(sign(40), 3), /sign "\?" .* cut off/); assert.doesNotMatch(hints(sign(30), 3), /cut off/);
+});
+
+test('blob and tube: round bodies with normals that look to the outside, and put() with a tilt', () => {
+  const outside = (b, mid, name) => { for (let i = 0; i < b.p.length; i += 3) { const m = mid(b.p.slice(i, i + 3)), d = [0, 1, 2].reduce((s, a) => s + (b.p[i + a] - m[a]) * b.n[i + a], 0); assert.ok(d > -1e-6 && Math.abs(Math.hypot(...b.n.slice(i, i + 3)) - 1) < 1e-6, `${name}: normal at ${b.p.slice(i, i + 3)}`); } };
+  const size = (b, a) => { const v = b.p.filter((_, i) => i % 3 === a); return [Math.min(...v), Math.max(...v)]; };
+  const volume = (b) => { let v = 0; for (let i = 0; i < b.i.length; i += 3) { const [p, q, r] = [0, 1, 2].map((k) => b.p.slice(b.i[i + k] * 3, b.i[i + k] * 3 + 3)); v += (p[0] * (q[1] * r[2] - q[2] * r[1]) + p[1] * (q[2] * r[0] - q[0] * r[2]) + p[2] * (q[0] * r[1] - q[1] * r[0])) / 6; } return v; };
+  for (const o of [{}, { e: 3.5 }, { e: 1.5, taper: 0.4 }, { rot: [0.4, 0, 0.7] }]) { const b = new Builder(); blob(b, [5, 6, 7], [3, 2, 4], '#ffffff', o); outside(b, () => [5, 6, 7], JSON.stringify(o)); assert.ok(volume(b) > 20); }
+  const egg = new Builder(); blob(egg, [5, 6, 7], [3, 2, 4], '#ffffff', { low: 5.5 }); close([...size(egg, 1), ...size(egg, 2)], [5.5, 8, 3, 11], 0.1);
+  for (const seg of [6, 8]) { const b = new Builder(); tube(b, [[0, 0, 0], [0, 10, 0]], 1, '#ffffff', { seg, tip: 2, top: 0.5 }); close(size(b, 1), [0, 12]); assert.ok(volume(b) > 12); for (let i = 0; i < b.n.length; i += 3) assert.ok(b.p[i] * b.n[i] + b.p[i + 2] * b.n[i + 2] > -1e-6); }
+  for (const way of [[3, 0, 0], [0, -3, 0], [1, 2, -2]]) { const b = new Builder(); tube(b, [[0, 0, 0], way], 0.5, '#ffffff', { seg: 24 }); assert.ok(Math.abs(volume(b) - Math.PI / 4 * 3) < 0.06, `volume ${volume(b)}`); }
+  const horn = new Builder(); tube(horn, arcOf([0, 0, 0], [10, 0, 0], 6), [1, ...Array(9).fill(0.8), 0.2], ['#ffffff', '#ff0000']); assert.ok([...horn.p, ...horn.n, ...horn.c].every(Number.isFinite) && volume(horn) > 10);
+  const rot = [0.3, 0.2, -0.5], one = new Builder(), two = new Builder(); put(one, { at: [1, 2, 3], rot }, (b) => b.box(1, 2, 3)); two.box(1, 2, 3, { at: [1, 2, 3], rot }); close(one.p, two.p); close(one.n, two.n);
+  const turned = new Builder(); put(turned, { turn: Math.PI / 2, rot: [0.5, 0, 0] }, (b) => b._vertex(0, 1, 0, 0, 1, 0, { r: 1, g: 1, b: 1 })); close(turned.p, [Math.sin(0.5), Math.cos(0.5), 0]); // nods to its own front, and that looks to +x now
+  for (const [turn, x] of [[0, [1, 0, 0]], [Math.PI / 2, [0, 0, -1]], [Math.PI, [-1, 0, 0]], [-Math.PI / 2, [0, 0, 1]]]) { const b = new Builder(); put(b, { turn }, (q) => q._vertex(1, 0, 0, 1, 0, 0, { r: 1, g: 1, b: 1 })); close(b.p, x); } // the table above put()
+});
+
+test('the corners beside the goal: niche() looks to the court, and its seats stand where its floor is', () => {
+  const tools = { size: 2, pick: (a, b) => b, rnd: () => 0.5 }, s = makeStands(tools), seen = [];
+  s.niche([s.solid, s.glow], ([b, g], q, sit) => { seen.push(q); assert.ok(b instanceof Builder && g instanceof Builder); b._vertex(1, 2, 3, 0, 0, 1, { r: 1, g: 1, b: 1 }); sit(1, 2, 3); }, { m: 4, y: 0.5, scale: 2 });
+  assert.deepEqual(seen, [-1, 1]); s.seats.forEach(([x, y, z, face], i) => { close([x, y, z], s.solid.p.slice(i * 3, i * 3 + 3)); close([Math.sin(face), Math.cos(face)], [-Math.SQRT1_2, -seen[i] * Math.SQRT1_2]); close(s.solid.n.slice(i * 3, i * 3 + 3), [-Math.SQRT1_2, 0, -seen[i] * Math.SQRT1_2]); });
+  const { r, parts } = makeRoom(tools, { x: 35, z: 25, h: 15 }); r.niche(r.walls, (b, q, sit) => { assert.equal(sit, null); b.box(1, 1, 1); }); assert.equal(parts.walls.size, 48);
+  assert.deepEqual(r.cut(8, { color: '#ffffff' }), [[-45, -25], [27, -25], [35, -17], [35, 17], [27, 25], [-45, 25]]); assert.equal(parts.walls.size, 48 + 5 * 4);
+  const chair = makeStands(tools); chair.chair([1, 0, 2], 0.3, '#ffffff'); assert.equal(chair.solid.i.length / 3, 4);
 });
 
 test('more fans fill free places, and nobody changes the place', () => {
