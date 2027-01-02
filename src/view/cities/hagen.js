@@ -19,12 +19,12 @@ const rose = (b, o) => put(b, o, (q) => {
 });
 // The crown of five dry leaves on top of a hip, r = size
 const crown = (b, y, r) => put(b, { at: [0, y, 0], scale: r }, (q) => {
-  for (let i = 0; i < 5; i++) put(q, { turn: i * PI * 0.4 + 0.3 }, (k) => tube(k, [[0, 0, 0], [0.2, 0.1, 0], [0.5, 0.21, 0], [0.8, 0.23, 0]], [0.1, 0.16, 0.13, 0.07], [THORN, '#a8713a'], { seg: 7, tip: 0.3 }));
+  for (let i = 0; i < 5; i++) put(q, { turn: i * PI * 0.4 + 0.3 }, (k) => tube(k, [[0, 0, 0], [0.25, 0.08, 0], [0.7, 0.2, 0], [1.15, 0.36, 0]], [0.1, 0.17, 0.14, 0.06], ['#4a2c22', '#6b3f2a'], { seg: 7, tip: 0.3 }));
   blob(q, [0, 0.1, 0], [0.17, 0.14, 0.17], '#6b3a22', { seg: 10, rows: 6 });
 });
 // A rose hip: y = height of its middle, r = half width, h = half height, with the shine of a ripe fruit
 const hip = (b, l, low, [x, y, z], r, h, rot) => put([b, l], { at: [x, y, z], rot }, ([q, g]) => {
-  blob(q, [0, 0, 0], [r, h, r], RED, { taper: 0.16, seg: 30, rows: 18, low: 2 - y }); crown(q, h * 0.97, r * 0.66);
+  blob(q, [0, 0, 0], [r, h, r], RED, { taper: 0.16, seg: 30, rows: 18, low: 2 - y }); crown(q, h * 0.97, r * 0.75);
   for (let i = 0; i < 9; i++) leaf(q, LEAVES[i % 4], { at: [Math.sin(i * 0.7) * r * 0.8, low - y - 1, Math.cos(i * 0.7) * r * 0.8], turn: i * 0.7, scale: r * 0.8, rot: [0.62 + i % 2 * 0.25, 0, 0] }); // leaves around its foot
   const on = (t, a, m = 1) => { const w = Math.sqrt(1 - t * t) * (1 - 0.16 * t) * r * m; return [Math.cos(a) * w, t * h, Math.sin(a) * w]; };
   tube(g, [0.44, 0.52, 0.62, 0.72, 0.8].map((t) => on(t, 2.25, 0.985)), [0.25, 0.55, 0.65, 0.5, 0.2].map((w) => w * r * 0.1), '#ffd9c8', { seg: 8 }); g.ball(r * 0.055, { color: '#ffd9c8', at: on(0.3, 2.25) }, 8, 6);
@@ -38,7 +38,7 @@ const twig = (b, pts, r, top, color = TWIG) => {
 
 export default {
   id: 'hagen',
-  name: { de: 'Hagebutten-Hecke', en: 'Rose Hip Hedge' }, hello: { de: 'JUCKT\'S SCHON?', en: 'ITCHY? GOOD!' }, colors: [GREEN, YELLOW],
+  name: { de: 'Hagebutten-Hecke', en: 'Rose Hip Hedge' }, hello: { de: 'JUCKT\'S SCHON?', en: 'FEELING ITCHY?' }, colors: [GREEN, YELLOW],
   look: { out: '#0f7a58', wood: '#f0cf96', area: '#e8603a' },
   mood: { like: 'autumn', top: '#3f86cc', low: '#a8d4f8', sun: [-0.55, 0.48, 0.6], mist: ['#dcebf6', 0.003, 6, 0.0005] }, light: 'sunny', floor: 'warm',
   hall: ({ pick }) => ({ x: pick(31, 35, 43), z: pick(21, 25, 33), h: pick(13.5, 15, 19) }),
@@ -63,12 +63,11 @@ export default {
       if (i % 2 !== q || x < -28 && Math.abs(z) < w + (y ? -1 : 1.5)) return; const turn = Math.atan2((x - cx) / rx ** 2, z / Z ** 2);
       leaf(shell, LEAVES[(i * 3 + q) % 4], { at: [x, y - 0.3, z], turn, scale: [h * s * 1.25, h * s * rnd(0.92, 1.08), h], rot: [y ? -0.35 : q * 0.18, 0, rnd(-0.16, 0.16)] });
       if (size > 1 && !y && q && i % 8 === 1) rose(shell, { at: [x + (x - cx) * 0.06, h * 0.85, z * 1.06], turn, scale: pick(0, 2.6, 3.2), rot: [-0.2, 0, i] });
-      if (size > 2 && q && i % 4 === 3) lamp.ball(0.7, { color: '#dff6ff', at: [x + (x - cx) * 0.03, h * 0.5, z * 1.03], scale: [1, 1.25, 1] }, 8, 6);
     });
     // the hips
-    for (const [at, r, up, rot] of pick([[[-1, 13, 1], 13.5, 14, [0, 0, 0.06]]], [[[15, 17.5, 6], 15, 16, [0.05, 0, -0.06]], [[-14, 15, -11], 11.5, 13, [-0.1, 0, 0.12]]], [[[21, 20.5, -2], 18, 20.5, [0, 0, -0.06]], [[-9, 17.5, 17], 13.5, 16, [0.14, 0, 0.08]], [[-13, 16, -15], 12, 14, [-0.14, 0, 0.12]]])) hip(shell, lamp, h + 1.5, at, r, up, rot);
+    for (const [at, r, up, rot] of pick([[[-1, 13, 1], 10.5, 13, [0, 0, 0.06]]], [[[15, 17.5, 6], 13.5, 15, [0.05, 0, -0.06]], [[-14, 15, -11], 10, 13, [-0.1, 0, 0.12]]], [[[21, 20, -2], 16.5, 19.5, [0, 0, -0.06]], [[-9, 17.5, 17], 12.5, 16, [0.14, 0, 0.08]], [[-13, 16, -15], 11, 14, [-0.14, 0, 0.12]]])) hip(shell, lamp, h + 1.5, at, r, up, rot);
     // the twig comes out of the ground behind them and bends over them
-    const T = pick([[32, -0.5, -15], [42, 30, -20], [14, 32, -19], [-24, 21, -12]], [[41, -0.5, -17], [48, 39, -24], [10, 39, -20], [-27, 33, -6]], [[49, -0.5, -20], [58, 52, -30], [12, 53, -20], [-28, 35, -6]]), pts = bend(T), r = pick(1.3, 1.7, 2.3);
+    const T = pick([[32, -0.5, -15], [42, 29, -20], [16, 31, -12], [-1, 26.5, 1]], [[41, -0.5, -17], [48, 39, -24], [10, 39, -20], [-27, 33, -6]], [[49, -0.5, -20], [58, 52, -30], [12, 53, -20], [-28, 35, -6]]), pts = bend(T), r = pick(1.3, 1.7, 2.3);
     twig(shell, pts, r, r * 0.45);
     for (const i of [5, 8, 11]) for (const s of [-1, 1]) leaf(shell, LEAVES[(i + s + 4) % 4], { at: pts[i], turn: s > 0 ? PI : 0, scale: pick(7, 9.5, 12), rot: [-2.2, 0, s * 0.35] });
     leaf(shell, LEAVES[3], { at: pts[14], turn: PI / 2, scale: pick(6.5, 8.5, 11), rot: [-2, 0, 0] });
@@ -108,7 +107,7 @@ export default {
 
   // In the hedge: leaves on the walls, a big leaf as the roof, green light between its veins
   room(r) {
-    const { pick, X, Z, H, walls, glow, beams, lamps } = r, C = pick(3.5, 8, 13), low = pick(1.2, 4.9, 5), c = pick(7.2, 8.8, 13.8);
+    const { pick, X, Z, H, walls, glow, lamps } = r, C = pick(3.5, 8, 13), low = pick(1.2, 4.9, 5), c = pick(7.2, 8.8, 13.8);
     r.cut(C, { color: '#5cbf7c' }); r.band(H - 0.5, 1, TWIG);
     for (const s of ['left', 'right']) r.on(s, (b, l) => { for (let k = 0; k < 9; k++) { const t = C + 2 + k * 6.6; leaf(b, LEAVES[k % 4], { at: [s === 'left' ? l - t : t, pick(1, 1, 3), 0.5 + k % 2 * 0.2], scale: [10, H - pick(1.5, 1.5, 4), 4], rot: [0, 0, (k % 3 - 1) * 0.08] }); } });
     r.mural({ from: c, to: 2 * Z - c, y0: low, y1: low + pick(6.6, 7.4, 9), frame: TWIG, out: 0.7 });
@@ -123,9 +122,9 @@ export default {
       });
     }, { scale: pick(0.9, 1.15, 1.4) });
     // the leaf
-    r.shell((u, v) => Math.sin(v * PI) * pick(3, 4, 5), { nx: 12, nz: 12, color: (i, k) => (i + k & 1 ? '#3cc07a' : '#4ccc86'), end: GREEN });
-    const y = (z) => H + Math.cos(z / Z * PI / 2) * pick(3, 4, 5) - 0.5; tube(beams, [[-45, y(0), 0], [X, y(0), 0]], 0.6, TWIG);
-    for (let x = -30; x < X; x += pick(9, 8, 7)) for (const s of [-1, 1]) { const p = [0, 0.33, 0.66, 1].map((t) => [x + t * Z * 0.5, y(t * Z * 0.97) - 0.1, s * t * Z * 0.97]); tube(lamps, p, 0.32, '#f6ffb0', { top: 0.15, seg: 5 }); }
+    r.shell((u, v) => Math.sin(v * PI) * pick(3, 4, 5), { nx: 12, nz: 12, color: (i, k) => (k < 6 ? '#3cc07a' : '#55d48e'), end: GREEN });
+    const y = (z) => H + Math.cos(z / Z * PI / 2) * pick(3, 4, 5) - 0.5; tube(lamps, [[-45, y(0), 0], [X, y(0), 0]], 0.9, '#f6ffb0', { top: 0.3 });
+    for (let x = -44; x < X; x += pick(9, 8, 7)) for (const s of [-1, 1]) { const p = [0, 0.33, 0.66, 1].map((t) => { t *= Math.min(0.97, (X - x) / Z); return [x + t * Z, y(t * Z) - 0.1, s * t * Z]; }); tube(lamps, p, 0.32, '#f6ffb0', { top: 0.15, seg: 5 }); }
   },
 
   // A hedge of wild roses, and behind it the castle above the valley

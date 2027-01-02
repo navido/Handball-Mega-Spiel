@@ -1,7 +1,7 @@
 // Nordhorn: the Nashorn-Halle. A friendly rhino has lain down in the meadow by the Vechte, and the door is under its chin.
 // Its body is made of armour plates, one more for every size, and its horn grows. Inside, the roof is made of the same plates with light in the folds,
 // and a young rhino looks over the boards in both corners beside the goal.
-import { arcade, beam, beast, blob, block, brush, cone, copies, disc, extrude, field, gabled, onWall, poplar, put, quad, ringOf, road, sheet, spread, tower, tree, tube, windows } from '../kit/parts.js';
+import { arcade, beam, blob, block, brush, cone, copies, disc, extrude, field, gabled, onWall, poplar, put, quad, ringOf, road, sheet, spread, tower, tree, tube, windows } from '../kit/parts.js';
 
 const PI = Math.PI, RED = '#ee4a36', WHITE = '#ffffff', HIDE = '#8492a4', LIGHT = '#a3b0c0', DARK = '#56627a', IVORY = '#fff0cc', INK = '#22283a', PINK = '#f09a9a', LIT = '#ffe08a';
 const BRICK = '#b8452f', BAND = '#f0dcb4', DEEP = '#2b4468', POOL = '#3c9ad6', SAND = '#e8d8b0', LAWN = '#7cba5a';
@@ -18,6 +18,14 @@ const head = (b, horn, seg = 18) => {
     part(DARK, [s * 0.66, 1.46, 0.62], [0.22, 0.05, 0.2]); part(INK, [s * 0.34, 0.68, 1.57], [0.1, 0.07, 0.07]); part(PINK, [s * 0.72, 0.72, 0.98], [0.1, 0.13, 0.2]);
     part(HIDE, [s * 0.72, 1.85, -0.3], [0.24, 0.4, 0.13], { rot: [0, 0, s * -0.4] }); part(PINK, [s * 0.74, 1.85, -0.19], [0.14, 0.28, 0.08], { rot: [0, 0, s * -0.4] });
   }
+};
+// A white cow with black patches, looks to +x
+const cow = (b) => {
+  const part = (c, x, y, z, w, h, d) => blob(b, [x, y, z], [w, h, d], c, { seg: 8, rows: 5, e: 2.4 });
+  for (const x of [-1, 1]) for (const z of [-0.4, 0.4]) block(b, x - 0.17, 0, z - 0.17, x + 0.17, 1.4, z + 0.17, WHITE);
+  part(WHITE, 0, 1.8, 0, 1.6, 0.75, 0.75); part(INK, -0.8, 2, 0, 0.5, 0.6, 0.8); part(INK, 0.5, 2.1, 0, 0.45, 0.5, 0.79);
+  part(WHITE, 1.8, 2.5, 0, 0.55, 0.45, 0.4); part(PINK, 2.25, 2.3, 0, 0.26, 0.28, 0.36); for (const s of [-1, 1]) { part(INK, 1.6, 2.75, s * 0.5, 0.15, 0.13, 0.35); part(INK, 1.9, 2.6, s * 0.35, 0.22, 0.2, 0.1); }
+  beam(b, [-1.5, 2.2, 0], [-1.8, 1, 0], 0.15, INK);
 };
 // Red blanket with white stripes, also the pattern of the seats
 const cloth = (i) => ((i + 60) % 6 < 2 ? WHITE : RED);
@@ -36,7 +44,7 @@ export default {
     road(ground, [[-170, 0], [-40, 0]], 15, SAND); road(ground, [[50, -40], [86, -104]], 9, SAND);
     copies(land, Array.from({ length: 17 }, (_, i) => ({ at: [i < 10 ? -170 + i * 14 : 30 + i * 14, 0, i < 10 ? -112 - (i % 3) * 5 : -158 + (i % 3) * 4], turn: (i % 3 - 1) * 0.15, light: 0.9 + (i * 3 % 4) * 0.06 })), (b) => gabled(b, { w: 11, h: 7, d: 12, top: 7, wall: '#c25a40', roof: '#8c3a30', panes: WHITE }));
     for (let i = 0; i < 9; i++) poplar(land, 76 + i * 15, 56 - i * 2.6, 1.9);
-    spread(rnd, 6, [-26, 47, 58, 57], (x, z) => free(x, z, 3), (x, z, i) => put(land, { at: [x, 0, z], turn: i * 2, scale: 2.1 }, (b) => beast(b, { color: i % 2 ? WHITE : '#3a3236', dark: i % 2 ? '#3a3236' : WHITE, len: 2.4, leg: 0.7, fat: 0.68, head: 0.36, neck: [0.6, 0.1] })));
+    copies(land, [[-12, 53, 0.4], [18, 50, 2.8], [46, 51, 0.1]].map(([x, z, turn]) => ({ at: [x, 0, z], turn, scale: 2 })), cow);
     spread(rnd, 34, [-190, -140, 280, 170], (x, z) => free(x, z, 18) && !(z > 24 && z < 130) && z > -96 && Math.hypot(x - 92, z + 120) > 54 && !(x < -40 && Math.abs(z) < 28), (x, z) => tree(land, x, z, rnd(1.5, 2.3), ['#4f9a48', '#63ad52']));
   },
 
@@ -63,8 +71,9 @@ export default {
     if (size > 2) for (const s of [-1, 1]) for (let x = a + 0.5; x < e; x += 1.5) beam(shell, [x, y(1), s * W], [x, y(1) - 3, s * (W + 1)], 0.6, IVORY);
     put(shell, { at: [cx - 2, h + 0.4, 3], turn: -0.5, scale: pick(1.6, 2, 2.5) }, (b) => { blob(b, [0, 1, 0], [0.8, 0.9, 1.1], '#7a5638'); blob(b, [0, 1.1, 0.4], [0.68, 0.85, 0.8], '#ff7a2e'); blob(b, [0, 2, 0.5], 0.62, '#7a5638'); blob(b, [0, 1.9, 0.68], 0.5, '#ff7a2e'); for (const s of [-1, 1]) b.ball(0.12, { color: INK, at: [s * 0.3, 2.1, 1.08] }, 6, 5); tube(b, [[0, 1.95, 1.1], [0, 1.9, 1.5]], 0.14, IVORY, { top: 0.02 }); b.box(0.5, 0.15, 1.3, { color: '#5c3e28', at: [0, 1.1, -1.4], rot: [0.5, 0, 0] }); });
     // neck and head
-    const R = pick(6.9, 8.6, 10.3), d = pick(7.4, 9.4, 11.4); blob(shell, [-22, d * 0.9, 0], [10, R * 1.45, R * 1.12], HIDE, { e: 2.6, low: -0.5 });
-    put(shell, { at: [-25, d, 0], turn: 0.3 - PI / 2, scale: R }, (b) => head(b, pick(0.75, 1.2, 1.6), 24));
+    const R = pick(7.8, 8.8, 10.3), d = pick(8.2, 9.6, 11.4); blob(shell, [-22, d * 0.9, 0], [10, R * 1.45, R * 1.12], HIDE, { e: 2.6, low: -0.5 });
+    // turned to the long side, where the flight begins, and tilted, so that the horn stands beside the eyes
+    put(shell, { at: [-25, d, 3], turn: pick(1, 0.9, 0.7) - PI / 2, scale: R, rot: [0, 0, 0.25] }, (b) => head(b, pick(0.75, 1.05, 1.3), 24));
     // the door under the chin
     const w = pick(6, 6.8, 7.8), t = d - pick(2.7, 3, 3.4); arcade(shell, [[-36, -w], [-36, w]], { n: 1, h: t, depth: 4, pier: 0.24, color: DARK, edge: LIGHT, pane: [lamp, LIT] }); sign({ at: [-41, t + 1.1, 0], w: w * 2, h: pick(2.2, 2.5, 2.9), back: RED });
     // a little rhino sells the tickets

@@ -2,20 +2,20 @@
 // First the hammer lies flat, then it stands on its head, then it is lifted over the glowing iron and sparks fly. Inside, two forges burn in the corners beside the goal.
 import { arcade, block, brush, copies, cutOf, disc, extrude, face, gabled, hipRoof, loft, onWall, path, poplar, put, quad, road, smoke, spread, tower, tree, tube, windows } from '../kit/parts.js';
 
-const PI = Math.PI, RED = '#e0313d', WHITE = '#ffffff', IRON = '#454a5e', DARK = '#2b2e3d', STEEL = '#a3acc2', SHINE = '#626a86', ASH = '#d9ab72', HOT = '#ff8a24', LIT = '#ffd05c';
+const PI = Math.PI, RED = '#e0313d', WHITE = '#ffffff', IRON = '#525871', DARK = '#2b2e3d', STEEL = '#b9c2d6', SHINE = '#7d86a6', ASH = '#d9ab72', HOT = '#ff8a24', LIT = '#ffd05c';
 const BRICK = '#c04a34', DEEP = '#8c3030', STONE = '#f4dfb8', ROOF = '#5c3340', SLATE = '#3f4c66', LAWN = '#6fa35a', POOL = '#4f8fd0', ORANGE = '#f2682c';
 
 // An anvil with its horn to -x: x1 = its heel, z = half of the width of its foot, h = its height
 const anvil = (b, x1, z, h, seg = 16) => {
-  const rows = [[0, -35, 5, 1], [0.15, -35, 5, 1, IRON], [0.21, -32, 8, 0.9, SHINE], [0.29, -22, 14, 0.62, IRON], [0.38, -14, 18, 0.48, IRON], [0.58, -13, 18, 0.46, IRON], [0.68, -15, 11, 0.52, DARK], [0.75, -19, 0, 0.64, DARK], [0.96, -19, 0, 0.64, IRON], [1, -18, 1, 0.62, STEEL]].map(([y, a, e, q, c]) => [y * h, c, cutOf(a, x1 - e, z * q, z * 0.1)]);
+  const rows = [[0, -29, 6, 0.9], [0.12, -29, 6, 0.9, IRON], [0.16, -27, 8, 0.82, SHINE], [0.25, -18, 17, 0.56, IRON], [0.34, -9, 23, 0.4, IRON], [0.58, -8, 23, 0.38, IRON], [0.68, -12, 14, 0.48, DARK], [0.74, -19, 0, 0.64, DARK], [0.96, -19, 0, 0.64, SHINE], [1, -18, 1, 0.62, STEEL]].map(([y, a, e, q, c]) => [y * h, c, cutOf(a, x1 - e, z * q, z * 0.1)]);
   rows.slice(1).forEach(([y, c, p], k) => { const [v, , q] = rows[k]; p.forEach((a, i) => { const j = (i + 1) % 8; quad(b, [q[j][0], v, q[j][1]], [q[i][0], v, q[i][1]], [a[0], y, a[1]], [p[j][0], y, p[j][1]], c); }); });
   face(b, rows[9][2].map(([x, w]) => [x, h, w]), [0, 1, 0], STEEL);
-  const R = [1, 1, 0.84, 0.63, 0.38, 0.06].map((t) => t * z * 0.33); put(b, { at: [0, h * 0.95, 0], scale: [1, 0.62, 1] }, (q) => tube(q, R.map((r, i) => [-15 - i * 6.8, i * i * 0.14 - r, 0]), R, [IRON, IRON, SHINE, SHINE, STEEL], { seg }));
+  const R = [1, 1, 0.84, 0.63, 0.38, 0.06].map((t) => t * z * 0.33); put(b, { at: [0, h * 0.95, 0], scale: [1, 0.62, 1] }, (q) => tube(q, R.map((r, i) => [-15 - i * 6.8, i * i * 0.14 - r, 0]), R, [SHINE, SHINE, SHINE, STEEL, STEEL], { seg }));
 };
 // A hammer: its head is 2 high with the middle at the origin, the handle goes l metres to +x
 const hammer = (b, l, seg = 8) => {
-  loft(b, [[-1, 0, 0, STEEL], [-1, 0.5, 0.5, STEEL], [-0.9, 0.58, 0.58, STEEL], [-0.66, 0.58, 0.58, DARK], [-0.5, 0.44, 0.44, DARK], [0.5, 0.44, 0.44, STEEL], [0.62, 0.52, 0.52, STEEL], [1, 0.46, 0.14, STEEL], [1, 0, 0]], { seg });
-  tube(b, Array.from({ length: 8 }, (_, i) => [i * l / 7 - 0.1, 0, 0]), [0.17, 0.17, 0.18, 0.18, 0.19, 0.2, 0.22, 0.2], [ASH, RED, WHITE, RED, WHITE, RED, ASH], { seg });
+  loft(b, [[-1, 0, 0, STEEL], [-1, 0.6, 0.6, STEEL], [-0.9, 0.7, 0.7, STEEL], [-0.5, 0.7, 0.7, SHINE], [-0.4, 0.56, 0.56, SHINE], [0.4, 0.56, 0.56, STEEL], [0.5, 0.66, 0.66, STEEL], [1, 0.6, 0.16, STEEL], [1, 0, 0]], { seg });
+  tube(b, Array.from({ length: 8 }, (_, i) => [i * l / 7 - 0.1, 0, 0]), [0.2, 0.2, 0.2, 0.21, 0.22, 0.24, 0.27, 0.25], [ASH, RED, WHITE, RED, WHITE, RED, ASH], { seg });
 };
 const shoe = (b, r, w) => path(b, Array.from({ length: 11 }, (_, i) => { const a = i * 0.5 + 0.65; return [Math.sin(a) * r, 0, Math.cos(a) * r]; }), w, HOT);
 
@@ -37,20 +37,20 @@ export default {
   },
 
   house({ ground, shell, lamp, pick, size, sign, rnd }) {
-    const x1 = pick(41, 48, 56), Z = pick(30, 35.5, 41), h = pick(17, 21, 25), both = [shell, lamp];
-    for (const [m, c] of [[17, '#8f7f86'], [14, '#5d5a6c'], [6, HOT], [5, '#3d3b4c']]) extrude(ground, cutOf(-35 - m, x1 - 5 + m, Z + m, Z * 0.1 + m * 0.6), { axis: 'y', to: 0, color: c });
+    const x1 = pick(41, 48, 56), Z = pick(30, 35.5, 41), h = pick(18, 22, 25), both = [shell, lamp];
+    for (const [m, c] of [[13, '#c9a58a'], [5, HOT], [4, '#3d3b4c']]) extrude(ground, cutOf(-29 - m, x1 - 6 + m, Z * 0.9 + m, Z * 0.1 + m * 0.6), { axis: 'y', to: 0, color: c });
     anvil(shell, x1, Z, h);
     // windows like embers in the waist, glowing seams and rivets
     for (const s of [-1, 1]) {
       const w = (x0, x2, z) => (s > 0 ? [[x0, z], [x2, z]] : [[x2, -z], [x0, -z]]), n = pick(6, 8, 10);
-      windows(lamp, w(-10, x1 - 20, Z * 0.47), { n, y: h * 0.44, w: h * 0.1, h: h * 0.1, off: 0.3, color: (i) => (i % 3 ? HOT : LIT), frame: [shell, DARK] });
-      windows(lamp, w(-28, x1 - 12, Z), { n: n + 2, y: h * 0.05, w: 2.6, h: h * 0.08, off: 0.2, color: (i) => (i % 3 ? HOT : LIT) });
+      windows(lamp, w(-6, x1 - 25, Z * 0.39), { n, y: h * 0.44, w: h * 0.1, h: h * 0.1, off: 0.3, color: (i) => (i % 3 ? HOT : LIT), frame: [shell, DARK] });
+      windows(lamp, w(-24, x1 - 12, Z * 0.9), { n: n + 2, y: h * 0.03, w: 2.6, h: h * 0.07, off: 0.2, color: (i) => (i % 3 ? HOT : LIT) });
       onWall(both, w(-14, x1 - 4, Z * 0.64), ([b, l], len) => { block(l, 0, h * 0.76, 0, len, h * 0.775, 0.25, HOT); for (let i = 0; i <= n * 2; i++) for (const y of [0.8, 0.92]) b.ball(0.55, { color: STEEL, at: [len * i / n / 2, h * y, 0] }, 6, 4); });
     }
     sign({ at: [x1 / 2 - 9, h * 0.86, Z * 0.64 + 0.4], turn: 0, w: pick(24, 30, 36), h: h * 0.16, back: RED });
     // the hammer, the glowing iron under it, and sparks
-    const s = pick(7, 7.4, 7.9), at = pick([-8, h + 4, -3], [4, h + 7.4, 0], [6, h + 11.8, 0]), X = pick(8, -9, 4), Q = pick(11, 0, 0);
-    put(shell, { at, scale: s, rot: pick([PI / 2, 0, 0], [0, 0, 0], [0, 0, -0.25]) }, (b) => hammer(b, 4.8, 12));
+    const s = pick(8.4, 7.9, 8.8), at = pick([-6, h + 5.9, -4], [-1, h + 7.9, 0], [2, h + 11, 0]), X = pick(10, -14, 1), Q = pick(11, 0, 0);
+    put(shell, { at, scale: pick([s, 11, s], [10, s, 10], [11.5, s, 11.5]), rot: pick([PI / 2, 0, 0], [0, 0, 0], [0, 0, -0.25]) }, (b) => hammer(b, pick(5, 4.7, 4.3), 12));
     put(lamp, { at: [X, h + 0.7, Q], turn: 0.6 }, (b) => shoe(b, pick(4, 5, 8), pick(1.4, 1.7, 2.4)));
     for (let i = 0; i < pick(8, 14, 30); i++) { const a = i * 2.4, r = pick(5, 7, 13) * rnd(0.6, 1.2), y = rnd(0.2, 0.8) * r, p = (t) => [X + Math.cos(a) * r * t, h + 1 + y * t, Q + Math.sin(a) * r * t]; tube(lamp, [p(0.5), p(1)], 0.1, i % 2 ? LIT : HOT, { top: 0.4, seg: 4 }); lamp.ball(0.6, { color: LIT, at: p(1.15) }, 4, 3); }
     // the mouth of the forge
@@ -66,7 +66,7 @@ export default {
   },
 
   landmark: {
-    name: { de: 'Schloss Oberwerries', en: 'Oberwerries Castle' }, at: [93, -128], turn: -0.3, scale: 1.08,
+    name: { de: 'Schloss Oberwerries', en: 'Oberwerries Castle' }, at: [104, -136], turn: -0.3, scale: 1.08,
     build({ land, glow }) { // it looks to +z
       const pool = (rx, rz, y, c) => loft(land, [[0, rx, rz, c], [y, rx, rz, c], [y, 0, 0]], { seg: 32, e: 3, at: [0, 0, 8] }); pool(62, 46, 0.1, '#a5c47c'); pool(58, 42, 0.3, POOL);
       // what the water mirrors
@@ -117,7 +117,7 @@ export default {
     }
   },
 
-  // Hammers dance around the castle in its water
+  // Hammers jump around the castle in its water: steel and wood, without faces
   mural(g, w, h) {
     const { box, disk, poly, sky } = brush(g);
     sky(w, 190, '#3c4fae', '#ffb36c'); disk('#ffe9a0', 740, 120, 30); for (const x of [110, 330, 900]) for (const q of [-26, 0, 26]) disk('#ffd2c0', x + q, 44, 30, 9 + q % 4);
@@ -130,9 +130,8 @@ export default {
     for (const x of [386, 405, 424, 458, 476, 522, 540, 570, 594]) for (const y of x > 560 ? [100, 134, 166] : [140, 168]) box(LIT, x, y, 11, 17); box(DARK, 494, 160, 20, 38); box(STONE, 490, 196, 28, 60);
     const dance = (x, s, a) => {
       g.save(); g.translate(x, 150); g.rotate(a); g.scale(s, s);
-      for (const q of [-1, 1]) { poly(DARK, [[0, 62], [q * 16, 74], [q * 14, 90], [q * 24, 90]], 6); poly(DARK, [[0, 10], [q * 26, 6], [q * 36, -18]], 6); disk(WHITE, q * 36, -20, 7); }
       for (let i = 0; i < 6; i++) box(i % 2 ? WHITE : RED, -8, i * 12 - 8, 16, 12);
-      box(DARK, -30, -46, 60, 38); box(STEEL, -46, -52, 20, 50); poly(STEEL, [[28, -48], [50, -32], [50, -22], [28, -6]]); for (const q of [-9, 11]) { disk(WHITE, q, -32, 8, 9); disk(DARK, q + 2, -31, 4, 5); } poly(WHITE, [[-9, -18], [1, -13], [12, -18]], 4); g.restore();
+      box(ASH, -8, 64, 16, 14); box(SHINE, -30, -46, 60, 38); box(STEEL, -50, -52, 24, 50); poly(STEEL, [[28, -48], [54, -32], [54, -22], [28, -6]]); box(ASH, -8, -54, 16, 8); g.restore();
     };
     dance(70, 0.9, -0.2); dance(190, 1.05, 0.16); dance(304, 0.8, -0.1); dance(700, 0.85, 0.18); dance(830, 1.05, -0.16); dance(956, 0.9, 0.2);
     for (let i = 0; i < 30; i++) { const x = (i * 97) % w; if (Math.abs(x - 500) > 150) disk(i % 2 ? LIT : HOT, x, 20 + (i * 53) % 90, 4); }

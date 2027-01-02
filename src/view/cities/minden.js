@@ -18,7 +18,7 @@ function satin(b, n, at, back = '#0b8541') {
 function bow(b, scale, at, turn = 0, pairs = 2, n = 20) {
   put(b, { at, scale, turn }, () => {
     for (let k = 0; k < pairs * 2; k++) put(b, { turn: k * PI + (k > 1 ? PI / 2 : 0), scale: k > 1 ? 0.72 : 1 }, () => satin(b, n, (t, s) => {
-      const a = t * PI * 2, x = (1 - Math.cos(a)) / 2, w = Math.sin(a / 2); return [x, 0.06 + x * 0.4 + Math.sin(a) * w * 0.38, s * (0.07 + 0.25 * w)];
+      const a = t * PI * 2, x = (1 - Math.cos(a)) / 2, w = Math.sin(a / 2); return [x, 0.06 + x * 0.4 + Math.sin(a) * w * 0.38, s * (0.08 + 0.36 * w)];
     }));
     blob(b, [0, 0.12, 0], [0.15, 0.15, 0.17], LIGHT, { e: 3, seg: 10, rows: 7 });
   });
@@ -57,9 +57,9 @@ export default {
       });
     });
     // the town
-    const homes = []; spread(rnd, 20, [-190, -190, 10, -95], (x, z) => homes.every((h) => Math.hypot(h.at[0] - x, h.at[2] - z) > 15), (x, z) => homes.push({ at: [x, 0, z], turn: rnd(-0.5, 0.2), scale: rnd(0.9, 1.3) }));
+    const homes = []; spread(rnd, 20, [-200, -190, -12, -95], (x, z) => homes.every((h) => Math.hypot(h.at[0] - x, h.at[2] - z) > 15), (x, z) => homes.push({ at: [x, 0, z], turn: rnd(-0.5, 0.2), scale: rnd(0.9, 1.3) }));
     copies(land, homes, (b) => gabled(b, { h: 7 }));
-    spread(rnd, 46, [-200, -210, 250, 150], (x, z) => free(x, z, 18) && Math.abs(x - river(z)) > 17 && Math.abs(z - 81 - x * 0.065) > 17 && Math.hypot(x - 92, z + 125) > 62 && Math.hypot(x - 232, z + 165) > 70 && !(x < 20 && z < -80), (x, z, i) => (i % 4 ? tree(land, x, z, rnd(1.3, 2.1), ['#4f9a48', '#63ad52']) : poplar(land, x, z, rnd(1.1, 1.5))));
+    spread(rnd, 46, [-200, -210, 250, 150], (x, z) => free(x, z, 18) && Math.abs(x - river(z)) > 17 && Math.abs(z - 81 - x * 0.065) > 17 && Math.hypot(x - 62, z + 146) > 62 && Math.hypot(x - 232, z + 165) > 70 && !(x < 20 && z < -80), (x, z, i) => (i % 4 ? tree(land, x, z, rnd(1.3, 2.1), ['#4f9a48', '#63ad52']) : poplar(land, x, z, rnd(1.1, 1.5))));
   },
 
   house({ ground, shell, lamp, pick, size, sign }) {
@@ -70,7 +70,7 @@ export default {
     put(shell, { at: [mid, 0, 0] }, () => gift(shell, L, Z, h, { rib: pick(3, 3.8, 4), g: pick(5.4, 5.6, 6.2), s: 1.3 }));
     let top = h;
     if (size > 2) for (const [x, z, k, turn, o] of [[34, 27, 8.5, 0.1, { paper: LIGHT, ink: WHITE, pts: DOT, s: 1.3 }], [24, 18, 6, -0.12, { paper: '#e9f7a8', ink: GREEN, pts: DIAMOND, s: 1.2 }]]) { put(shell, { at: [mid + 4, top, 0], turn }, () => gift(shell, x, z, k, { rib: 3, g: 4.6, ...o })); top += k; }
-    const b = pick(21, 27, 25); bow(shell, [b, b * pick(0.95, 1.05, 0.9), b], [mid + (size > 2 ? 4 : 0), top + 0.3, 0], -0.5);
+    const b = pick(21, 27, 25); bow(shell, [b, b * pick(0.95, 1.05, 0.9), b], [mid + (size > 2 ? 4 : 0), top + 0.3, 0], -0.15);
     // the door: the paper is open and folded to both sides
     const H = pick(8, 9.5, 10), W = pick(6.5, 7, 7.5);
     block(lamp, -37.5, 0, -W, -36, H, W, '#ffe7a0');
@@ -85,15 +85,15 @@ export default {
     if (size > 1) for (const x of pick([], [-24, -12, 18, 30], [-26, -14, 27, 39])) satin(shell, 44, (p, s) => { const a = p * PI * 8; return [x + Math.cos(a) * 2, h - p * (h - 2.5) + s * 0.95, Z + 2.4 + Math.sin(a) * 2]; });
     // little presents and balloons beside the front
     for (const s of [-1, 1]) {
-      const z = s * (Z + pick(3, 3.5, 1.7)), k = pick(2.2, 2.8, 3.2), c = s < 0 ? -34 : x1 - 15;
+      const z = s * (Z + pick(3, 3.5, 1.4)), k = pick(2.2, 2.8, 3.2), c = x1 - 15;
       put(shell, { at: [-37, 0, z], turn: s * 0.3 }, () => { gift(shell, k, k, k * 1.7, { paper: s > 0 ? GOLD : LIGHT, ink: WHITE, pts: DOT, rib: 0.7, g: 1.9, s: 0.5 }); bow(shell, k * 1.3, [0, k * 1.7, 0], 0.6, 1, 10); });
-      if (size > 1) for (let i = 0; i < 7; i++) { const a = [c + (i % 3) * 2.6 - 2, h + 7 + i * 1.5, s * (Z - 1) + (i % 2 ? 2 : -2)]; tube(shell, [[c, h, s * (Z - 2)], a], 0.09, DARK, { seg: 3 }); blob(shell, a, [1.9, 2.3, 1.9], [GREEN, WHITE, GOLD][i % 3], { taper: -0.2, seg: 10, rows: 7 }); }
+      if (size > 1 && s > 0) for (let i = 0; i < 7; i++) { const a = [c + (i % 3) * 2.6 - 2, h + 7 + i * 1.5, Z - 1 + (i % 2 ? 2 : -2)]; tube(shell, [[c, h, Z - 2], a], 0.09, DARK, { seg: 3 }); blob(shell, a, [1.9, 2.3, 1.9], [GREEN, WHITE, GOLD][i % 3], { taper: -0.2, seg: 10, rows: 7 }); }
     }
   },
 
   // The monument at the Porta Westfalica: a canopy of stone with a crown, on the edge of a steep wooded hill
   landmark: {
-    name: { de: 'Kaiser-Wilhelm-Denkmal', en: 'Emperor William Monument' }, at: [92, -125], turn: -0.35,
+    name: { de: 'Kaiser-Wilhelm-Denkmal', en: 'Emperor William Monument' }, at: [62, -146], turn: -0.25,
     build({ land, rnd }) {
       const slope = (r) => (r > 34 ? (56 - r) * 0.5 : 11 + (34 - r) * 0.7);
       loft(land, [[-0.5, 56, 56, WOOD], [11, 34, 34, '#4a964e'], [20, 21, 21, '#8cb866'], [20, 0, 0]], { seg: 20 });
@@ -139,18 +139,19 @@ export default {
     for (let x = -20; x < X - 3; x += 8) for (const z of pick([-9, 9], [-15, -7, 7, 15], [-21, -12, 12, 21])) put(lamps, { at: [x, H - 0.8, z], rot: [PI / 2, 0, 0], turn: PI / 2 }, () => shape(lamps, HEART, 0, 0, 2.2, '#fff8e0'));
   },
 
-  // Two hands make a heart, and in it stands the monument above the river
+  // Two hands make a heart with a handball in it. Far away from them the monument stands on its hill above the river
   mural(g, w, h) {
     const { box, disk, poly, sky } = brush(g);
-    sky(w, h, '#4fb0ee', '#e4f7ff'); for (const x of [70, 250, 790, 960]) for (const q of [-28, 0, 28]) disk(WHITE, x + q, 46 + (x % 3) * 12, q ? 14 : 22);
-    disk('#4a964e', 330, 262, 320, 96); disk(WOOD, 860, 268, 260, 82); disk('#4a964e', 512, 280, 120, 72); box('#9acb66', 0, 226, w, 30);
-    poly(BLUE, [[770, 204], [790, 204], [930, h], [740, h]]);
+    sky(w, h, '#4fb0ee', '#e4f7ff'); for (const x of [70, 480, 620, 960]) for (const q of [-28, 0, 28]) disk(WHITE, x + q, 46 + (x % 3) * 12, q ? 14 : 22);
+    disk(WOOD, 260, 268, 300, 82); disk('#4a964e', 810, 262, 260, 96); box('#9acb66', 0, 226, w, 30);
+    poly(BLUE, [[610, 204], [628, 204], [700, h], [560, h]]);
     for (let i = 0; i < 24; i++) disk(i % 2 ? '#2f7a3e' : '#58a550', i * 43 + 10, 214 + (i % 3) * 7, 20, 16);
-    poly(STONE, [[460, 226], [470, 202], [554, 202], [564, 226]]); box('#5c4c34', 484, 148, 56, 54); for (const x of [484, 512, 540]) { box(STONE, x - 6, 140, 12, 62); poly(SHADE, [[x - 7, 140], [x, 124], [x + 7, 140]]); }
-    poly(DARK, [[498, 200], [498, 172]], 7); box(STONE, 476, 136, 72, 14); poly(SHADE, [[480, 136], [498, 106], [526, 106], [544, 136]]); box(STONE, 500, 96, 24, 12); poly(SHADE, [[500, 96], [512, 82], [524, 96]]);
+    g.save(); g.translate(170, -58); g.scale(1.25, 1.25); poly(STONE, [[460, 226], [470, 202], [554, 202], [564, 226]]); box('#5c4c34', 484, 148, 56, 54); for (const x of [484, 512, 540]) { box(STONE, x - 6, 140, 12, 62); poly(SHADE, [[x - 7, 140], [x, 124], [x + 7, 140]]); }
+    poly(DARK, [[498, 200], [498, 172]], 7); box(STONE, 476, 136, 72, 14); poly(SHADE, [[480, 136], [498, 106], [526, 106], [544, 136]]); box(STONE, 500, 96, 24, 12); poly(SHADE, [[500, 96], [512, 82], [524, 96]]); g.restore();
+    disk(GOLD, 270, 142, 42); disk(DARK, 270, 142, 13); for (let i = 0; i < 5; i++) { const a = i * PI / 2.5 + 0.3; poly(DARK, [[270, 142], [270 + Math.cos(a) * 39, 142 + Math.sin(a) * 39]], 5); }
     for (const [q, c, d] of [[-1, '#f2bd94', '#d99a70'], [1, '#9c6240', '#7c4a2e']]) {
-      const at = (p) => p.map(([x, y]) => [512 + q * x, y]), up = [[146, 150], [148, 110], [132, 64], [100, 34], [62, 24], [26, 34], [0, 58]];
-      poly(c, at([[146, 140], [112, 178], [58, 212], [0, 238]]), 30); poly(c, at(up), 40); for (const m of [-9, 1, 11]) poly(d, at(up.slice(2).map(([x, y]) => [x + m * 0.6, y - m])), 2.5);
+      const at = (p) => p.map(([x, y]) => [270 + q * x, y]), up = [[146, 150], [148, 110], [132, 64], [100, 34], [62, 24], [26, 34], [0, 58]];
+      poly(c, at([[146, 140], [112, 178], [58, 212], [12, 234]]), 28); poly(c, at([[150, 158], [148, 110]]), 48); for (const m of [1.1, 0.98, 0.86, 0.74]) { const p = at(up.map(([x, y]) => [Math.max(75 + (x - 75) * m, 11), 134 + (y - 134) * m])); poly(d, p, 20); poly(c, p, 15); }
       poly(GREEN, at([[330, 274], [186, 174]]), 62); poly(WHITE, at([[146, 192], [182, 140]]), 11);
     }
   },

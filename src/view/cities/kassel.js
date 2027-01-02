@@ -5,7 +5,7 @@
 import { arcade, arch, battlement, block, brush, colonnade, cutOf, disc, extrude, fall, field, fir, flagpole, fountain, gableRoof, hill, loft, onWall, path, post, put, ringOf, road, sidesOf, spread, statue, tower, tree, windows } from '../kit/parts.js';
 
 const RED = '#d92f3a', WHITE = '#ffffff', STONE = '#dccba6', SHADE = '#b09c78', DARK = '#857459', LAWN = '#6fae54', SAND = '#e6d6b0';
-const BLUE = '#00a0ea', PALE = '#bdeaff', DEEP = '#2c6c9c', POOL = '#3c9ad6', COPPER = '#22a074', PATINA = '#156650';
+const BLUE = '#00a0ea', PALE = '#bdeaff', DEEP = '#2c6c9c', POOL = '#3c9ad6', COPPER = '#128058', PATINA = '#0c4a3a';
 
 // c of cutOf() = length of the cut corners. Wall 2 is the long side, 3 the slanting corner beside the entrance, 4 the front
 export default {
@@ -57,6 +57,7 @@ export default {
     // the lake on top with its fountains
     const top = levels[last], q = last * inset, mid = (x1 - 37) / 2;
     extrude(lamp, cutOf(q - 35, x1 - q - 2, Z - q - 2, 7), { axis: 'y', from: top - 0.3, to: top + 0.2, color: BLUE });
+    for (const m of [0.45, 0.66, 0.87]) path(lamp, ringOf(28, { x: mid, rx: (x1 / 2 + 16.5 - q) * m, rz: (Z - q - 2) * m, e: 2.6 }).map(([x, z], i) => [x, top + 0.3 + i % 2 * 0.15, z]), 0.4, m > 0.6 && m < 0.7 ? WHITE : PALE, true); // waves
     fountain(lamp, mid, top, 0, pick(8, 13, 19.5), pick(3, 4, 6), BLUE); if (size > 1) for (const s of [-1, 1]) fountain(lamp, mid + s * 13, top, 0, pick(0, 7, 11), 3, BLUE);
     // the gate: a grotto behind the water, which falls to the left and to the right of the way
     const w = pick(11, 13, 16), h = pick(8.5, 10, 12), o = 5.6, wall = [[-37, -w], [-37, w]];
@@ -75,7 +76,7 @@ export default {
       loft(land, [[-0.5, 60, 60, LAWN], [5, 39, 39, '#5f9f4c'], [10, 20, 20, '#8fbf68'], [10, 0, 0]], { seg: 20 });
       for (let i = 0; i < 9; i++) { // the cascades
         const z = 15 + i * 5, y = slope(Math.max(20, z)) + 1, next = slope(z + 5) + 1;
-        block(land, -8, y - 6, z, 8, y, z + 5, STONE); for (const x of [-9, 9]) block(land, x - 1.2, y - 6, z, x + 1.2, y + 1.3, z + 5, SAND);
+        const low = Math.max(-0.5, y - 6); block(land, -8, low, z, 8, y, z + 5, STONE); for (const x of [-9, 9]) block(land, x - 1.2, low, z, x + 1.2, y + 1.3, z + 5, SAND);
         block(glow, -7.8, y, z, 7.8, y + 0.1, z + 5, BLUE); put(glow, { at: [0, 0, z + 5] }, (b) => fall(b, -7.8, 7.8, next, y + 0.1, 0.1, 0.5, BLUE));
       }
       // the octagon: rough dark stone below, large arches above
@@ -86,7 +87,7 @@ export default {
       }
       // the pyramid and the giant of copper: he leans on his club, holds the other hand behind his back and looks down
       tower(land, { at: [0, 5], y: 22.4, parts: [[1.5, 5.4, SHADE], [13, 4.2, STONE, 1.7], [1.2, 2.5, PATINA]] });
-      put(land, { at: [0, 38.1, 5], scale: [19, 13.5, 17] }, (b) => {
+      put(land, { at: [0, 38.1, 5], scale: [24, 16, 21] }, (b) => {
         statue(b, { color: COPPER, left: [-0.27, 0.6, -0.04], right: [0.28, 0.45, 0.1] }); path(b, [[-0.27, 0.6, -0.04], [-0.08, 0.5, -0.12]], 0.06, COPPER);
         b.ball(0.085, { color: PATINA, at: [0, 0.95, -0.01] }, 8, 5); b.ball(0.055, { color: PATINA, at: [0.01, 0.86, 0.06] }, 6, 4);
         post(b, 0.23, 0, 0.03, 0.13, 0.16, PATINA, 0.1); post(b, 0.23, 0.16, 0.03, 0.085, 0.56, PATINA, 0.045);
@@ -126,7 +127,9 @@ export default {
     for (let k = 0; k < pick(3, 4, 5); k++) {
       const ring = (m) => cutOf(m * 4 - 45, X - m * 3.5, Z - m * 3.5, C - m * 0.8), y = H + k * 1.1; extrude(lamps, ring(k), { axis: 'y', from: y, to: y + 1.1, color: k % 2 ? '#a08468' : '#8a7862', edge: k % 2 ? PALE : '#fff6dc', holes: [ring(k + 1)] });
     }
-    r.ceiling('#8fc4e8', H + pick(3.3, 4.4, 5.5));
+    // the lake on the roof from below: bright water with waves
+    const n = pick(3, 4, 5), y = H + n * 1.1; r.ceiling('#8fc4e8', y); extrude(lamps, cutOf(n * 4 - 46, X - n * 3.5 + 1, Z - n * 3.5 + 1, C - n * 0.8), { axis: 'y', from: y - 0.3, to: y - 0.1, color: '#2b9fe2' });
+    for (let i = -3; i < 4; i++) path(lamps, Array.from({ length: 16 }, (_, j) => [j / 15 * (X - n * 3.5 + 23) - 24, y - 0.4, i * (Z - n * 3.5) / 3.6 + Math.sin(j * 1.3 + i * 2) * 0.8]), 0.4, i % 2 ? PALE : '#7fd0ff');
   },
 
   // The Hercules with his cascades between the palace and the great fountain

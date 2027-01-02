@@ -11,7 +11,7 @@ const round = (r, y, n = 18) => Array.from({ length: n }, (_, i) => [Math.sin(i 
 const sparrow = (b, full, all) => {
   const c = (q) => all || q, o = { seg: 12, rows: 8 };
   blob(b, [0, -1.25, -0.25], [1.15, 1.1, 1.1], c(CREAM), o); blob(b, [0, 0, 0], 1, c(BROWN), o);
-  tube(b, [[0, -0.1, 0.7], [0, -0.28, 1.15]], 0.55, c('#ffa51f'), { tip: 0.9, top: 0.44 });
+  tube(b, [[0, -0.08, 0.7], [0, -0.22, 1.1]], 0.5, c('#57505f'), { tip: 0.55, top: 0.36 });
   for (const s of [-1, 1]) {
     blob(b, [s * 0.62, -0.36, 0.4], [0.44, 0.42, 0.5], c(WHITE), o);
     if (!all) { b.ball(0.3, { color: WHITE, at: [s * 0.5, 0.24, 0.74] }, 10, 7); b.ball(0.2, { color: INK, at: [s * 0.49, 0.24, 0.89] }, 8, 6); b.ball(0.07, { color: WHITE, at: [s * 0.49 + 0.07, 0.33, 1.06] }, 5, 4); }
@@ -79,6 +79,8 @@ export default {
         if (size > 1) for (let k = 1; k < 7; k++) beam(b, [W * 0.3 - 0.9, k * (y + 1) / 7 - y, 2.4 - k * 0.3], [W * 0.3 + 0.9, k * (y + 1) / 7 - y, 2.4 - k * 0.3], 0.25, WOOD);
       });
     }
+    // one more box on the palace, so that the first picture of the flight shows a sparrow beside the long roof
+    put(shell, { at: [-22.5, h, Z - 3] }, (b) => nest(b, { w: 16, h: 9, d: Z - 4, r: 4, y: 7.4, perch: 2 }));
     // the large box with the door, a little roof over it is the perch
     const r = pick(4.2, 4.9, 5.6), y = pick(17.6, 20.6, 22.4), dh = pick(7, 8, 8.6);
     put([shell, lamp], { at: [-37.5, 0, 0], turn: -PI / 2 }, ([b, l]) => {
@@ -128,7 +130,7 @@ export default {
       if (size > 1) for (const s of [-1, 1]) put(b, { at: [s * w * 0.76, 0, 0] }, (c) => { const v = w * 0.45; post(c, 0, 0, -1, 0.3, 1.6, WOOD); put(c, { at: [0, 1.5, 0] }, (e) => nest(e, { w: v, h: v, d: 2, r: v * 0.34, y: v * 0.56, deep: 1.5, bird: false, perch: 0.8, color: s > 0 ? WHITE : '#8fd6bd' })); sit(s * w * 0.76, 1.5 + v * 0.24, -0.7); });
     }, { m: pick(2.2, 4, 6) });
     if (size < 3) return;
-    const d = low.d + 0.7, y = low.y + 2.8; tier({ ...o, at: d, rows: 5, y, rise: 0.72, sides, float: 1 }); rail(d - 0.1, y + 0.7, WOOD, { sides, t: 0.34 }); ribbon(d - 0.14, y - 0.9, 0.8, [CHERRY, WHITE, GREEN, WHITE], { sides, len: 1.2 });
+    const d = low.d + 0.7, y = low.y + 2.8; tier({ ...o, at: d, rows: 5, y, rise: 0.72, sides, float: 1 }); rail(d - 0.1, y + 0.7, WOOD, { sides, t: 0.34 }); ribbon(d - 0.14, y - 0.9, 0.8, [CHERRY, WHITE, YELLOW, WHITE], { sides, len: 1.2 });
   },
 
   // Inside a nest box: yellow boards, white palace windows with garlands, and a roof of straw over open beams

@@ -28,6 +28,7 @@ const turret = (b, R, h, up, colors, kind, blow, ball = 1) => {
   put(b, { at: [0, h + R * 0.2, 0], rot: [0.05, 0, 0.07] }, () => hat(b, R * 1.04, up, colors, kind, ball));
   const w = R * 0.4, y = h * 0.55, eyes = [[-R * 0.82, R], [R * 0.82, R]];
   windows(b, eyes, { n: 2, y, w, h: w * 2, round: true, color: BLACK, frame: [b, WHITE] }); windows(b, eyes, { n: 2, y: y + w, w: w * 0.45, h: w * 0.6, round: true, off: 0.16, color: WHITE });
+  for (const s of [-1, 1]) b.ball(R * 0.2, { color: PINK, at: [s * R * 0.62, h * 0.48, R * 0.67] }, 8, 5); // pink cheeks
   if (blow) horn(b, h * 0.42, R * 0.9, R * blow, colors[0]);
 };
 // Little flags on a line between two points
@@ -57,7 +58,7 @@ export default {
   },
 
   house({ ground, shell, lamp, pick, size, sign, rnd }) {
-    const x1 = pick(32, 39, 46), Z = pick(20, 25, 31), h = pick(9, 11.5, 13.5), R = pick(5.4, 5.8, 6.3), th = pick(13, 16.5, 18), up = pick(12.5, 16, 16.5);
+    const x1 = pick(32, 39, 46), Z = pick(20, 25, 31), h = pick(9, 11.5, 13.5), R = pick(5.4, 5.8, 6.3), th = pick(13, 16.5, 18), up = pick(12.5, 16, 15.5);
     field(ground, -50, -Z - 13, x1 + 13, Z + 13, HILL); field(ground, -46, -Z - 8, x1 + 8, Z + 8, PATH); field(ground, -52, -6.6, -42, 6.6, WOOD);
     for (let i = 0; i < 190; i++) { const a = rnd(0, PI * 2); disc(ground, 4 + cos(a) * (x1 + rnd(8, 34)), sin(a) * (Z + rnd(10, 34)), 0.8, 0.8, some(i), 0, 5); }
     for (let i = 0; i < 9; i++) field(ground, -72, -4.5 + i, -42, -3.5 + i, i % 2 ? WHITE : RED);
@@ -71,29 +72,29 @@ export default {
     ring(-37, x1, Z, 0, h, 3);
     const on = (x, z) => balloons(shell, x, 23, z, 5, 1.6, x + 30);
     if (size > 2) ring(-22, 39, 20, 13, 9.5, 0.6);
-    // towers: x, z, direction, colours, kind of hat, length of the horn
-    const list = [[-36, Z, -PI / 4, [PINK, YELLOW, TEAL], 0, 1.25], [-36, -Z, -PI / 2, [TEAL, WHITE, ORANGE], 1, 0.95], [x1, Z, 0.1, [VIOLET, YELLOW, PINK], 2, 0.75], [x1, -Z, PI / 2, [ORANGE, WHITE, GREEN], 0]].slice(0, size > 1 ? 4 : 2);
-    list.forEach(([x, z, turn, ...o]) => put(shell, { at: [x, 0, z], turn }, (b) => turret(b, R, th, up, ...o)));
+    // towers: x, z, direction, colours, kind of hat, length of the horn. In size 1 the two at the back are small
+    const list = [[-36, Z, -PI / 4, [PINK, YELLOW, TEAL], 0, 1.25], [-36, -Z, -PI / 2, [TEAL, WHITE, ORANGE], 1, 0.95], [x1, Z, 0.1, [VIOLET, YELLOW, PINK], 2, 0.75], [x1, -Z, PI / 2, [ORANGE, WHITE, GREEN], 0]];
+    list.forEach(([x, z, turn, ...o]) => put(shell, { at: [x, 0, z], turn, scale: size > 1 || x < 0 ? 1 : 0.8 }, (b) => turret(b, R, th, up, ...o)));
     // garlands from tower to tower and along the walls
     const line = th + 0.4, c = [[-36, Z], [-36, -Z], [x1, Z], [x1, -Z]], hang = ([a, b], [d, e], y, sag, n, k) => garland(shell, [a, line, b], [d, y, e], sag, n, 2.1, k);
-    hang([-36, Z - R], [-36, R - Z], line, 1.6, 20, 0); for (const s of [-1, 1]) hang([R - 36, s * Z + 0.3], [x1 - (size > 1 ? R : 0), s * Z + 0.3], size > 1 ? line : h + 3, 2.4, 26, s + 2);
-    const n = pick(3, 4, 5), side = Z + 1.4; onWall(shell, [[R - 34, side], [x1 - (size > 1 ? R + 2 : 0), side]], (b, l) => {
+    hang([-36, Z - R], [-36, R - Z], line, 1.6, 20, 0); for (const s of [-1, 1]) hang([R - 36, s * Z + 0.3], [x1 - R, s * Z + 0.3], size > 1 ? line : h + 3, 2.4, 26, s + 2);
+    const n = pick(3, 4, 5), side = Z + 1.4; onWall(shell, [[R - 34, side], [x1 - R - 2, side]], (b, l) => {
       for (let i = 0; i < n; i++) { const a = i * l / n, e = (i + 1) * l / n, m = (a + e) / 2; garland(b, [a, h - 2, 0.2], [e, h - 2, 0.2], 2, 7, 1.9, i); put(b, { at: [m, 0, 0] }, (q) => horn(q, h * 0.42, -0.6, 7.5, some(i * 2 + 2))); balloons(b, a + 1, h + 1, -1.5, 4, 1.35, i); }
     });
     // in the middle: a mirror ball, in size 3 on the hat of the keep
-    const mx = pick(0, 4, 5), my = pick(0, 23, 46);
+    const mx = pick(0, 4, 5), my = pick(0, 23, 41.5);
     if (size === 2) { post(shell, mx, h, 0, 3.4, 4, SAND, 3, 12); post(shell, mx, h + 4, 0, 0.5, 6, WHITE); mirrors(lamp, mx, my, 0, 3.8); for (const [x, z] of c) garland(shell, [mx, my - 3, 0], [x, line + 1, z], 2.4, 14, 1.6, 1); }
     if (size > 2) {
-      put(shell, { at: [mx, 20, 0], turn: -0.7 }, (b) => turret(b, 9.5, 12, 11.5, [RED, YELLOW, WHITE], 0, 0, 0)); mirrors(lamp, mx, my, 0, 2.9);
-      for (const [x, z] of c) garland(shell, [mx + (x - mx) * 0.24, 34, z * 0.24], [x, line + 1, z], 2.5, 14, 1.8, 2);
+      put(shell, { at: [mx, 18, 0], turn: -0.7 }, (b) => turret(b, 9.5, 12, 9, [RED, YELLOW, WHITE], 0, 0, 0)); mirrors(lamp, mx, my, 0, 2.9);
+      for (const [x, z] of c) garland(shell, [mx + (x - mx) * 0.24, 32, z * 0.24], [x, line + 1, z], 2.5, 14, 1.8, 2);
       on(-21, 20); on(-21, -20); on(12, 20); on(38, 20);
     }
-    // the gatehouse with the chains of the drawbridge
+    // the gatehouse
     const w = pick(8.5, 9.5, 11), gh = h + pick(3.5, 4, 5), o = 5.4, gate = [[-38, -w], [-38, w]];
-    arcade(shell, gate, { n: 1, h: gh, depth: 4.4, pier: 1 - o / w, spring: pick(0.28, 0.26, 0.26), color: SAND, edge: SHADE, pane: [lamp, LIT] });
+    arcade(shell, gate, { n: 1, h: gh, depth: 4.4, pier: 1 - o / w, spring: 0.27, color: SAND, edge: SHADE, pane: [lamp, LIT] });
     onWall(shell, gate, (b, l) => {
       block(b, -0.6, gh - 0.1, -3, l + 0.6, gh + 0.9, 5, STONE); battlement(b, [[-0.6, 5], [l + 0.6, 5]], { y: gh + 0.9, h: 1.7, w: 1.8, gap: 1.4, color: SAND });
-      for (const s of [-1, 1]) { beam(b, [w + s * (o + 1.2), gh * 0.6, 4.4], [w + s * (o + 0.8), 0.1, 11.8], 0.25, DARK); balloons(b, w + s * (w - 0.5), gh + 1.5, 3, 5, pick(1.2, 1.4, 1.6), s + 2); }
+      for (const s of [-1, 1]) balloons(b, w + s * (w - 0.5), gh + 1.5, 3, 5, pick(1.2, 1.4, 1.6), s + 2);
     });
     sign({ at: [-43.1, gh * 0.84, 0], w: w * 1.7, h: gh * 0.2, back: PINK, ink: WHITE });
   },

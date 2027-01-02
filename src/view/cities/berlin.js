@@ -1,20 +1,14 @@
 // Berlin: the Wau-Wau-Arena. The stadium is a giant friendly mixed-breed dog that lies in the park, and the fans walk in between its paws.
 // A puppy with one ear up, then a young dog, then a big one with a blanket and a flag on its tail. Inside it is a dog basket of willow with two dog houses.
-import { arcade, beast, block, brush, colonnade, copies, disc, extrude, flagpole, gabled, gableRoof, loft, path, post, put, quad, ringOf, road, sheet, spread, statue, temple, tree } from '../kit/parts.js';
+import { arcade, beast, blob, block, brush, colonnade, copies, disc, extrude, flagpole, gabled, gableRoof, loft, path, post, put, quad, ringOf, road, sheet, spread, statue, temple, tree } from '../kit/parts.js';
 
 const PI = Math.PI, GREEN = '#0f7f48', WHITE = '#ffffff', FUR = '#e3b778', BROWN = '#6e412a', PATCH = '#a5683c', CREAM = '#fff0d2', INK = '#2a2026', GOLD = '#ffc840', PINK = '#f2798a', LIT = '#ffe27a';
 const STONE = '#e6c68c', SHADE = '#a88450', PATINA = '#1f8c6c', DARK = '#156650', LAWN = '#7cba5a', SAND = '#ecd9ae', WATER = '#3c9ad6';
 
 // A smooth round body: half sizes [x, y, z], e = 2 an egg, 3 to 4 fuller and boxier. It ends 1 m below the ground
-const blob = (b, color, at, half, e = 2, w = 18, h = 12) => {
-  const k = b.size * 3; b.ball(1, { color, at: [0, 0, 0] }, w, h);
-  for (let i = k; i < b.p.length; i += 3) {
-    const v = [0, 1, 2].map((a) => b.p[i + a]), m = v.reduce((s, q) => s + Math.abs(q) ** e, 0) ** (-1 / e), n = v.map((q, a) => Math.sign(q) * Math.abs(q * m) ** (e - 1) / half[a]), l = Math.hypot(...n);
-    v.forEach((q, a) => { b.p[i + a] = Math.max(a === 1 ? -1 : -99, at[a] + q * m * half[a]); b.n[i + a] = n[a] / l; });
-  }
-};
+const egg = (b, color, at, half, e = 2, seg = 18, rows = 12) => blob(b, at, half, color, { e, seg, rows, low: -1 });
 // The two signs of the house: a paw, and a bone of the length l (flat = it lies)
-const paw = (b, color, s, d, k) => { for (const [x, y, r] of [[0, 0, 1], [-1.15, 0.75, 0.4], [-0.42, 1.35, 0.4], [0.42, 1.35, 0.4], [1.15, 0.75, 0.4]]) blob(b, color, [x * s, y * s, 0], [(r + k * 0.3 - 0.3) * s, (r + k * 0.4 - 0.45) * s, d], 2, 10, 6); };
+const paw = (b, color, s, d, k) => { for (const [x, y, r] of [[0, 0, 1], [-1.15, 0.75, 0.4], [-0.42, 1.35, 0.4], [0.42, 1.35, 0.4], [1.15, 0.75, 0.4]]) egg(b, color, [x * s, y * s, 0], [(r + k * 0.3 - 0.3) * s, (r + k * 0.4 - 0.45) * s, d], 2, 10, 6); };
 const bone = (b, color, l, r, flat, w = 9) => { b.box(l, r * 1.3, r * 1.3, { color, at: [0, 0, 0] }); for (const x of [-l / 2, l / 2]) for (const q of [-r, r]) b.ball(r * 1.2, { color, at: [x, flat ? 0 : q, flat ? q : 0] }, w, w - 2); };
 // The squares of the dog's blanket, for his back and for the cushions inside
 const paintOf = (a, c) => (a && c ? GOLD : a || c ? WHITE : GREEN);
@@ -42,39 +36,39 @@ export default {
     const x1 = pick(34, 43, 51), Z = pick(23, 28, 33), h = pick(13, 18, 24), x0 = pick(28, 31, 34), cx = (x1 - x0) / 2, rx = (x1 + x0) / 2, E = 2.8, R = pick(9.3, 11, 13.2), top = pick(9.9, 14.2, 18), side = (x, y) => Z * (1 - Math.abs((x - cx) / rx) ** E - (y / h) ** E) ** (1 / E);
     for (const [m, c] of [[13, '#9ccc70'], [6, SAND]]) ground.fan([cx, 0], [...ringOf(40, { x: cx - 4, rx: rx + 6 + m, rz: Z + 8 + m, e: 3 }), [cx + rx + 2 + m, 0]], { color: c });
     // body, chest, the brown patches, and the hind legs at the sides
-    blob(shell, FUR, [cx, 0, 0], [rx, h, Z], E, 44, 30); blob(shell, CREAM, [-26, 1, 0], [11, top, 11], 2.4, 20, 14);
-    blob(shell, PATCH, size > 2 ? [x1 - 15, h * 0.5, Z] : [cx + 2, h * 0.72, Z * 0.52], size > 2 ? [8, 8, 8.9] : [rx * 0.3, h * 0.37, Z * 0.43], 2, 22, 16);
+    egg(shell, FUR, [cx, 0, 0], [rx, h, Z], E, 44, 30); egg(shell, CREAM, [-26, 1, 0], [11, top, 11], 2.4, 20, 14);
+    egg(shell, PATCH, size > 2 ? [x1 - 15, h * 0.5, Z] : [cx + 2, h * 0.72, Z * 0.52], size > 2 ? [8, 8, 8.9] : [rx * 0.3, h * 0.37, Z * 0.43], 2, 22, 16);
     for (const s of [-1, 1]) {
-      blob(shell, FUR, [x1 - 17, h * 0.3, s * (Z - 1)], [14, h * 0.5, pick(7, 7.6, 9)], 2.2, 24, 16); blob(shell, FUR, [x1 - 27, 2.4, s * (Z + 2)], [12, 3.4, pick(4.4, 5, 6)], 2.6);
+      egg(shell, FUR, [x1 - 17, h * 0.3, s * (Z - 1)], [14, h * 0.5, pick(7, 7.6, 9)], 2.2, 24, 16); egg(shell, FUR, [x1 - 27, 2.4, s * (Z + 2)], [12, 3.4, pick(4.4, 5, 6)], 2.6);
       // front legs with toes
-      const f = pick(3.8, 4.6, 5.6), z = s * (9.6 + f); blob(shell, FUR, [-32, f * 0.8, z], [14, f, f], 2.8); blob(shell, CREAM, [-43, f * 0.7, z], [6.6, f * 0.95, f * 1.08], 2.4);
+      const f = pick(3.8, 4.6, 5.6), z = s * (9.6 + f); egg(shell, FUR, [-32, f * 0.8, z], [14, f, f], 2.8); egg(shell, CREAM, [-43, f * 0.7, z], [6.6, f * 0.95, f * 1.08], 2.4);
       for (const q of [-0.36, 0.36]) path(shell, [[-49, f * 0.5, z + q * f], [-48, f * 1.25, z + q * f], [-45.6, f * 1.62, z + q * f]], 0.45, BROWN);
       // windows are paws
       const n = pick(2, 3, 4); for (let i = 0; i < n; i++) { const x = i * 8.4 - pick(12, 13, 13), y = h * 0.26, w = pick(1.5, 1.7, 1.9); put([shell, lamp], { at: [x, y, s * side(x, y)], turn: s > 0 ? 0 : PI }, ([b, l]) => { paw(b, BROWN, w, 0.3, 1.4); paw(l, LIT, w, 0.8, 1); }); }
     }
     // the tail
-    for (let i = 0, n = 14, t; i <= n; i++) { t = i / n; blob(shell, i > 9 ? CREAM : FUR, [x1 - 3 + Math.sin(t * 3) * 3, h * 0.6 + t * pick(9, 15, 20), Math.sin(t * 3.4) * 5], Array(3).fill(pick(2.4, 2.8, 3.4) * (1 - t * 0.45)), 2, 10, 8); }
+    for (let i = 0, n = 14, t; i <= n; i++) { t = i / n; egg(shell, i > 9 ? CREAM : FUR, [x1 - 3 + Math.sin(t * 3) * 3, h * 0.6 + t * pick(9, 15, 20), Math.sin(t * 3.4) * 5], Array(3).fill(pick(2.4, 2.8, 3.4) * (1 - t * 0.45)), 2, 10, 8); }
     if (size > 2) {
       flagpole(shell, x1 - 2.4, -1.3, { y: h * 0.6 + 20, h: 13, w: 6.5, d: 4.4, colors: [GREEN, WHITE] }); // the blanket
       sheet(shell, [-3, -Z * 0.93, 25, Z * 0.93], { y: 0.5, nx: 14, nz: 32, height: (u, v) => h * (1 - Math.abs((28 * u - 3 - cx) / rx) ** E - Math.abs((v * 2 - 1) * 0.93) ** E) ** (1 / E), color: (i, k) => paintOf(i % 4 === 1, k % 4 === 1), edge: 0.8, rim: GOLD });
     }
     // neck, collar and head. The head is 2 units high, looks to +z and turns a little to the side from which the flight comes
-    const nx = -21, r = R * 0.86; blob(shell, FUR, [nx, top, 0], [r, R, r]); loft(shell, [[-1.6, r, r], [-1.4, r + 1, r + 1], [1, r + 1, r + 1], [1.2, r, r]], { color: GREEN, at: [nx, top - 0.2, 0] });
+    const nx = -21, r = R * 0.86; egg(shell, FUR, [nx, top, 0], [r, R, r]); loft(shell, [[-1.6, r, r], [-1.4, r + 1, r + 1], [1, r + 1, r + 1], [1.2, r, r]], { color: GREEN, at: [nx, top - 0.2, 0] });
     for (const [x, z] of ringOf(16, { x: nx, rx: r + 1 })) shell.ball(0.6, { color: GOLD, at: [x, top - 0.4, z] }, 7, 5);
     put(shell, { at: [nx, top, 0], turn: 0.42 - PI / 2, scale: R }, (b) => {
-      blob(b, FUR, [0, 1, 0], [1.06, 0.98, 0.98], 2.2, 30, 20); blob(b, PATCH, [0.44, 1.3, 0.52], [0.44, 0.44, 0.5]);
-      blob(b, INK, [0, 0.5, 0.85], [0.42, 0.24, 0.5]); blob(b, CREAM, [0, 0.36, 0.72], [0.42, 0.17, 0.55]); b.ball(0.24, { color: PINK, at: [0, 0.4, 1.2], scale: [0.9, 0.35, 1.3], rot: [0.5, 0, 0] }, 12, 8);
+      egg(b, FUR, [0, 1, 0], [1.06, 0.98, 0.98], 2.2, 30, 20); egg(b, PATCH, [0.44, 1.3, 0.52], [0.44, 0.44, 0.5]);
+      egg(b, INK, [0, 0.5, 0.85], [0.42, 0.24, 0.5]); egg(b, CREAM, [0, 0.36, 0.72], [0.42, 0.17, 0.55]); b.ball(0.24, { color: PINK, at: [0, 0.4, 1.2], scale: [0.9, 0.35, 1.3], rot: [0.5, 0, 0] }, 12, 8);
       for (const s of [-1, 1]) {
-        blob(b, CREAM, [s * 0.23, 0.74, 0.96], [0.38, 0.3, 0.5]);
-        blob(b, WHITE, [s * 0.4, 1.3, 0.86], [0.2, 0.25, 0.16]); blob(b, INK, [s * 0.38, 1.28, 0.96], [0.13, 0.17, 0.1]); blob(b, WHITE, [s * 0.38 + 0.05, 1.35, 1.04], [0.045, 0.05, 0.03]);
+        egg(b, CREAM, [s * 0.23, 0.74, 0.96], [0.38, 0.3, 0.5]);
+        egg(b, WHITE, [s * 0.4, 1.3, 0.86], [0.2, 0.25, 0.16]); egg(b, INK, [s * 0.38, 1.28, 0.96], [0.13, 0.17, 0.1]); egg(b, WHITE, [s * 0.38 + 0.05, 1.35, 1.04], [0.045, 0.05, 0.03]);
         b.ball(0.16, { color: BROWN, at: [s * 0.44, 1.64, 0.8], scale: [1.2, 0.4, 0.5], rot: [0, 0, s * -0.25] }, 10, 6);
         if (s > 0 || size > 1) b.ball(0.5, { color: BROWN, at: [s * 1.12, 0.98, 0], scale: [0.34, 1.35, 0.85], rot: [0, 0, s * 0.2] }, 16, 12); else for (const [q, z, c] of [[1, 0, BROWN], [0.62, 0.1, PINK]]) extrude(b, [[0.42, 0.3], [-0.1, -0.35], [-0.42, -0.06], [-0.56, 0.42], [-0.2, 0.48]].map(([x, y]) => [x * q - 0.84, y * q + 1.62]), { from: z - 0.1, to: z + 0.1, color: c });
       }
-      blob(b, INK, [0, 1, 1.4], [0.24, 0.17, 0.16], 2.4, 14, 10);
+      egg(b, INK, [0, 1, 1.4], [0.24, 0.17, 0.16], 2.4, 14, 10);
     });
     // the door between the paws, and the name on a bone
     const w = pick(6.6, 7.2, 8), d = pick(6, 7, 9), l = pick(12, 14, 16); arcade(shell, [[-35, -w], [-35, w]], { n: 1, h: d, depth: 5.4, pier: 0.24, color: BROWN, edge: '#9a6440', pane: [lamp, LIT] });
-    put(shell, { at: [-40.6, d + 1.5, 0], turn: -PI / 2 }, (b) => bone(b, CREAM, l, pick(1.6, 1.8, 2.1))); sign({ at: [-42.2, d + 1.5, 0], w: l * 0.96, h: pick(2.3, 2.6, 3), back: CREAM, ink: DARK });
+    put(shell, { at: [-40.6, d + 1.5, 0], turn: -PI / 2 }, (b) => bone(b, CREAM, l, pick(1.6, 1.8, 2.1))); sign({ at: [-42.2, d + 1.5, 0], w: l * 0.96, h: pick(2.3, 2.6, 3), back: CREAM, ink: '#06301f' });
     if (size > 1) for (const s of [-1, 1]) put(shell, { at: [-40, 1.3, s * (Z + 1)], turn: -PI / 2 }, (b) => bone(b, WHITE, 9, 1.1, 1));
   },
 
@@ -89,7 +83,7 @@ export default {
       for (const x of [-5.7, -1.9, 1.9, 5.7]) put(land, { at: [x, 36.3, 3], scale: [3.5, 4, 4] }, (b) => beast(b, { color: PATINA, dark: DARK, neck: [0.5, 0.7], head: 0.24 }));
       block(land, -2.4, 37.4, -5.4, 2.4, 40, -1.6, PATINA);
       put(land, { at: [0, 39, -3.4], scale: 9.5 }, (b) => { statue(b, { robe: true, color: PATINA, right: [0.28, 0.72, 0.14] }); for (const s of [-1, 1]) loft(b, [[0.45, 0.04, 0.02], [0.8, 0.14, 0.03], [1.08, 0, 0]], { seg: 8, color: PATINA, at: [s * 0.24, 0, -0.12] }); path(b, [[0.28, 0.2, 0.14], [0.28, 1.15, 0.14]], 0.035, DARK); b.ball(0.1, { color: DARK, at: [0.28, 1.15, 0.14] }, 8, 6); });
-      for (const s of [-1, 1]) put(land, { at: [s * 35, 0, 4] }, (b) => temple(b, { w: 15, d: 18, h: 10, n: 4, r: 0.9, up: 1, color: STONE, roof: '#b9785a' }));
+      for (const s of [-1, 1]) put(land, { at: [s * 35, 0, 4] }, (b) => temple(b, { w: 15, d: 18, h: 10, n: 4, r: 0.9, up: 1, color: STONE, roof: '#9cc4a8' }));
     },
   },
 
@@ -117,7 +111,7 @@ export default {
     r.plain({ color: '#8a5a34' });
     for (const s of ['far', 'left', 'right']) r.on(s, (b, l) => { for (let y = 0; y * 1.5 < H; y++) for (let i = 0; i * 4 < l - 2; i++) { const x = i * 4, m = x + 2, e = x + 3.9, v = y * 1.5 + 0.1, t = v + 1.3, f = i + y & 1, c = f ? '#edc586' : '#cf9a5c', d = f ? 0.34 : 0.14; quad(b, [x, v, 0.02], [m, v, d], [m, t, d], [x, t, 0.02], c); quad(b, [m, v, d], [e, v, 0.02], [e, t, 0.02], [m, t, d], c); } });
     r.mural({ from: c, to: 2 * Z - c, y0: low, y1: low + pick(6.8, 7.2, 9.4), frame: CREAM, out: 0.4 }); r.band(H - 0.7, 1.3, GREEN, { t: 0.5 });
-    r.arches({ color: BROWN, step: pick(7, 6.5, 6), foot: H * 0.72, w: 0.8 }); r.shell((u, v) => Math.sin(v * PI) * 3, { y: H, nx: 20, nz: 16, color: (i, k) => ((i + k) % 2 ? '#f2d6a2' : '#dcb274') });
+    r.arches({ color: BROWN, step: pick(7, 6.5, 6), foot: H * 0.72, w: 0.8 }); r.shell((u, v) => Math.sin(v * PI) * 3, { y: H, nx: 20, nz: 16, color: (i, k) => ((i + k) % 2 ? '#f2d6a2' : '#dcb274'), end: '#cf9a5c' });
     for (let x = -22; x < X - 4; x += pick(12, 10, 9)) for (const z of pick([-6, 6], [-9, 0, 9], [-12, 0, 12])) put(lamps, { at: [x, H - 1.1, z], turn: PI / 2 }, (b) => bone(b, '#fff6d8', 4, 0.6, 1, 6));
   },
 

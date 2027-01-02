@@ -3,15 +3,15 @@
 // A flat little one, then a fat one, then a huge one beside its striped paper bag.
 import { arcade, arcOf, beam, blob, block, brush, clock, colonnade, copies, disc, extrude, gabled, gableRoof, loft, onWall, path, put, ringOf, road, sidesOf, spread, tower, tree, tube, windows } from '../kit/parts.js';
 
-const PI = Math.PI, BLUE = '#1f45b8', RED = '#e0313d', WHITE = '#ffffff', DOUGH = '#eeb060', CARAMEL = '#d98a3c', CINNAMON = '#7a3a1c', CREAM = '#ffe6b4', LIT = '#ffd97a';
+const PI = Math.PI, BLUE = '#1f45b8', RED = '#e0313d', WHITE = '#ffffff', DOUGH = '#eeb060', CARAMEL = '#d98a3c', CINNAMON = '#672c12', CREAM = '#ffe6b4', LIT = '#ffd97a';
 const BRICK = '#b04a38', SAND = '#ecdcc0', COPPER = '#40393a', GOLD = '#ffc840', ROOF = '#4d6f66', LAWN = '#79b85a', WATER = '#3c8fc8';
 
 // A spiral from its outer end at the angle a into the middle: n turns, r = radius outside, dir = 1 or -1. It stands out `deep` metres in the middle
 const spiral = (x, y, r, n, a, dir, deep = 0, k = 14) => Array.from({ length: Math.round(n * k) + 1 }, (_, i) => { const t = i / Math.round(n * k), q = r * (1 - t * 0.93), w = a + t * n * PI * 2; return [x + Math.cos(w) * q * dir, y + Math.sin(w) * q, t * deep]; });
 // Soft dough lies flat on the tray, and the oven made it browner at the top. h = height of the top
 const bake = (b, h, fn) => { let i = b.size * 3; fn(b); for (; i < b.p.length; i += 3) { b.p[i + 1] = Math.max(-0.4, b.p[i + 1]); const k = Math.max(0, b.p[i + 1] / h) ** 2; b.c[i + 1] *= 1 - k * 0.3; b.c[i + 2] *= 1 - k * 0.5; } };
-// A snail of dough, upright, its front looks to +z, with a body `d` metres long behind it
-const snail = (b, r, n, dir, d, color = DOUGH) => { const t = r / (n * 2 + 1.2); tube(b, [[0, 0, -d], [0, 0, -t * 0.4], [0, 0, t * 0.7]], [r * 0.97, r * 0.97, t], [CARAMEL, CINNAMON], { seg: 20 }); tube(b, spiral(0, 0, r - t, n, PI / 2, dir, t), t * 0.84, color); };
+// A snail of dough with a line of cinnamon between its turns, upright, its front looks to +z, with a body `d` metres long behind it
+const snail = (b, r, n, dir, d, color = DOUGH) => { const t = r / (n * 2 + 1.2); tube(b, [[0, 0, -d], [0, 0, -t * 0.4], [0, 0, t * 0.7]], [r * 0.97, r * 0.97, t], [CARAMEL, CINNAMON], { seg: 20 }); tube(b, spiral(0, 0, r - t, n, PI / 2, dir, t), t * 0.84, color); tube(b, spiral(0, 0, r - t, n - 0.5, -PI / 2, dir, t, 10).map(([x, y, z]) => [x, y, z + t * 0.62]), t * 0.36, CINNAMON, { seg: 7 }); };
 
 export default {
   id: 'hamburg',
@@ -41,9 +41,9 @@ export default {
     const e1 = pick(40, 48, 56.5), rim = pick(2, 2.5, 3.2), ring = (m) => ringOf(52, { x: (e1 - 43) / 2, rx: (e1 + 43) / 2 - m, rz: pick(30.5, 36.5, 42.5) - m, e: 7 });
     extrude(ground, ring(-7), { axis: 'y', to: 0, color: '#a3cf78' }); extrude(shell, ring(0.5), { axis: 'y', from: 0, to: 0.3, color: '#2c5ad8' });
     sidesOf(ring(0)).forEach((w) => { if (w[0][0] > -40 || Math.abs(w[0][1] + w[1][1]) > 20) onWall(shell, w, (b, l) => { block(b, -0.1, 0, -0.7, l + 0.1, rim, 0, BLUE); block(b, -0.2, rim, -1, l + 0.2, rim + 0.5, 0.3, WHITE); }); });
-    // the two rolls. Each one has thick layers, and a cone of cinnamon at both ends, on which the spirals lie
-    const n = pick(1, 3, 5), zs = [[-Z, t * 0.5], [deep - Z, A - t * 1.1]], colors = [CINNAMON];
-    for (let i = 0; i < n; i++) { const w = (Z - deep) * 2 / n, a = deep - Z + i * w, k = A - t * 0.1; zs.push([a + w * 0.05, k - 0.5], [a + w * 0.25, k + 0.5], [a + w * 0.75, k + 0.5], [a + w * 0.95, k - 0.5]); colors.push(CINNAMON, DOUGH, DOUGH, DOUGH); if (i < n - 1) { zs.push([a + w, A - 2]); colors.push(CINNAMON); } }
+    // the two rolls. From the second size on a wooden spoon has pressed a dent across their middle. At both ends a cone of cinnamon, on which the spirals lie
+    const n = pick(1, 2, 2), dent = (z) => pick(0, 3, 5) * Math.exp(-z * z / 30), zs = [[-Z, t * 0.5], [deep - Z, A - t * 1.1]], colors = [CINNAMON];
+    for (let i = 0; i < n; i++) { const w = (Z - deep) * 2 / n, a = deep - Z + i * w, k = A - t * 0.1; for (const [u, e] of [[0.05, -0.5], [0.15, 0.2], [0.3, 0.6], [0.5, 0.8], [0.7, 0.6], [0.85, 0.2], [0.95, -0.5]]) { zs.push([a + w * u, k + e - dent(a + w * u)]); colors.push(u < 0.1 ? CINNAMON : DOUGH); } if (i < n - 1) { zs.push([a + w, A - 2 - dent(0)]); colors.push(CINNAMON); } }
     zs.push([Z - deep, A - t * 1.1], [Z, t * 0.5]); colors.push(CINNAMON, CINNAMON);
     bake(shell, h, (b) => {
       for (const s of [-1, 1]) put(b, { at: [mx + s * d, y, 0], scale: [1, B / A, 1] }, (q) => tube(q, zs.map(([z]) => [0, 0, z]), zs.map(([, r]) => r), colors, { seg: 30 }));
@@ -55,7 +55,7 @@ export default {
     // sugar crystals
     for (let i = 0; i < pick(50, 90, 140); i++) { const s = i % 2 * 2 - 1, a = s < 0 ? rnd(0.6, 3.1) : rnd(0.4, 2.5), k = rnd(0.5, 1) * pick(1, 1.1, 1.3); shell.box(k, k, k, { color: WHITE, at: [mx + s * d + Math.cos(a) * A, y + Math.sin(a) * B + 0.3, rnd(deep - Z, Z - deep)], rot: [a, i, 0] }); }
     // the door: a strand of dough that rolls up to a snail on both sides
-    const w = pick(5.6, 6.4, 7.4), g = pick(7.4, 9, 11), r = pick(3.6, 4.6, 6), c = w + r + 1.4;
+    const w = pick(5.6, 6.4, 7.4), g = pick(7.4, 9, 11), r = pick(3.8, 5.2, 7.4), c = w + r + 1.4;
     block(shell, -36, 0, -w, -20, g, w, CARAMEL); arcade(shell, [[-36, -w], [-36, w]], { n: 1, h: g, depth: 4, pier: 0.14, color: CINNAMON, pane: [lamp, LIT] });
     put(shell, { at: [-40.2, 0, 0], turn: -PI / 2 }, (b) => { for (const [m, c, z] of [[1.8, CINNAMON, -1], [0.3, CREAM, 0]]) tube(b, arcOf([-w - m, 0, z], [w + m, 0, z], g + m, 16), 1.5, c, { seg: 10 }); for (const s of [-1, 1]) put(b, { at: [s * c, r * 0.94, 0] }, (q) => snail(q, r, 1.9, -s, 12)); });
     sign({ at: [-42.4, g + 3.4, 0], w: pick(15, 18, 23), h: pick(2.8, 3.4, 4.3), back: BLUE }); sign({ at: [mx, rim / 2, pick(30.7, 36.7, 42.7)], w: pick(14, 18, 24), h: rim * 0.8, turn: 0, back: BLUE });
@@ -65,8 +65,8 @@ export default {
     if (size < 3) return;
     // the paper bag with another warm one in it
     const bag = [[46, -27], [46, 1], [56.5, 1], [56.5, -27]];
-    for (const q of sidesOf(bag.reverse())) onWall(shell, q, (b, l) => { const k = Math.round(l / 2.2), u = l / k; for (let i = 0; i < k; i++) extrude(b, [[0.05, 0], [u, 0], [u, 36], [u / 2, 38], [0.05, 36]].map(([x, v]) => [i * u + x - 0.02, v]), { from: -0.3, to: 0, color: [RED, WHITE, BLUE, WHITE][i % 4] }); });
-    put(shell, { at: [50.8, 37, -13], turn: -1.2 }, (b) => snail(b, 6.5, 2, 1, 3));
+    for (const q of sidesOf(bag.reverse())) onWall(shell, q, (b, l) => { const k = Math.round(l / 2.2), u = l / k; for (let i = 0; i < k; i++) extrude(b, [[0.05, 0], [u, 0], [u, 21], [u / 2, 23], [0.05, 21]].map(([x, v]) => [i * u + x - 0.02, v]), { from: -0.3, to: 0, color: [RED, WHITE, BLUE, WHITE][i % 4] }); });
+    put(shell, { at: [50.3, 25, -13], turn: -0.8 }, (b) => snail(b, 6.5, 2, 1, 3));
   },
 
   landmark: {
@@ -102,7 +102,7 @@ export default {
     // walls of thick soft layers in waves, with cinnamon between them
     for (const s of ['far', 'left', 'right']) r.on(s, (b, l) => { for (let i = 0; i * 1.9 < H; i++) put(b, { at: [0, 1.25 + i * 1.9, 0], scale: [1, 1, 0.55] }, (q) => tube(q, Array.from({ length: 13 }, (_, k) => [0.1 + k * (l - 0.2) / 12, Math.sin(k * 1.57 + 0.8) * 0.5, 0]), 0.72, i % 2 ? CREAM : DOUGH, { seg: 7 })); });
     r.mural({ from: c, to: 2 * Z - c, y0: low, y1: low + pick(6.8, 7.2, 9.4), frame: BLUE, out: 0.7 });
-    r.niche(walls, (b, q) => { const k = pick(4.2, 5.4, 7); put(b, { at: [0, k, 0] }, (e) => snail(e, k, 2.4, q, 2, '#ffd894')); });
+    r.niche(walls, (b, q) => { const k = pick(4.2, 5.4, 7); put(b, { at: [0, k, 0] }, (e) => snail(e, k, 2.4, q, 2, '#f8c070')); });
     // the roof has the two humps and the dent of the house. Below it hangs the rack of a baker, with round lamps
     r.shell((u) => Math.abs(Math.sin(u * PI * 2)) * 3, { nx: 16, nz: 4, color: (i) => (i % 2 ? '#ffe6ba' : '#f4c685'), end: DOUGH });
     for (let z = -Z + 1.5; z < Z; z += 3) beams.box(X + 45, 0.22, 0.22, { color: '#e6edf4', at: [(X - 45) / 2, H - 0.6, z] }); for (let x = -28; x < X; x += 9) beams.box(0.4, 0.4, Z * 2, { color: '#c5d0dc', at: [x, H - 0.9, 0] });
