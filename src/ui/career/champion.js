@@ -26,7 +26,7 @@ export const championCss = `
 /* league career: ceremony of the Eurotops. The left half stays free for the podium */
 .hms-cchampion{background:linear-gradient(90deg,rgba(14,12,60,0) 46%,rgba(14,12,60,.72) 72%)}
 .hms-cchampion .txt{position:absolute;left:55%;right:var(--sr);top:var(--st);bottom:var(--sb);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:min(10px,2.4vh);text-align:center}
-.hms-cchampion h2{font-size:min(40px,4.9vw);line-height:1;color:var(--sun);white-space:nowrap;${comes(TIMES.title)}}
+.hms-cchampion h2{font-size:min(40px,4.9vw);line-height:1;color:var(--sun);white-space:nowrap;max-width:100%;${comes(TIMES.title)}}
 .hms-cchampion .us{display:flex;align-items:center;justify-content:center;gap:8px;max-width:100%;font-size:min(26px,3.6vw);font-weight:900;${comes(TIMES.us)}}
 .hms-cchampion .us u{padding:.15em 0}
 .hms-cchampion .us .cr{flex:none;width:min(46px,11vh);height:min(46px,11vh)}

@@ -7,7 +7,7 @@ import { createScorers, scorersCss, scorersHtml } from './scorers.js';
 import { createSeason, seasonCss, seasonHtml } from './season.js';
 import { createStart, startCss, startHtml } from './start.js';
 import { createTable, tableCss, tableHtml } from './table.js';
-import { partsCss } from './parts.js';
+import { keepFitting, partsCss } from './parts.js';
 
 export const careerHtml = startHtml + pickHtml + tableHtml + seasonHtml + scorersHtml + euroHtml + cabinetHtml + championHtml;
 export const careerCss = partsCss + startCss + pickCss + tableCss + seasonCss + scorersCss + euroCss + cabinetCss + championCss;
@@ -35,6 +35,7 @@ export function createCareerUi(screens, show, call) {
   const cabinet = createCabinet(screens.careerCabinet, { back: () => leave() });
   const openCabinet = (data, back) => { leave = back; cabinet.set(data); show('careerCabinet'); };
   const champion = createChampion(screens.careerChampion, { done: () => call('onCareerChampionDone') });
+  keepFitting(Object.entries(screens).filter(([name]) => name.startsWith('career')).map(([, node]) => node));
   const open = (part, name) => (data) => { part.set(data); show(name); };
   const api = {
     render() { for (const part of [start, pick, table, season, scorers, euro, cabinet, champion]) part.render(); },

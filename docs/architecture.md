@@ -91,7 +91,7 @@ The second mode beside the world trip, see `career-goal.md`. Stage 1 (the league
 | `src/shared/euro.js`, `euro-sim.js`, `euro-clubs.js`, `euro-looks.js`, `shootout.js` | the Eurotops, see there |
 | `src/shared/texts/career-common.js` | texts that several parts use, also the end card, the pause and the TV intro |
 | `src/shared/texts/career-start.js`, `-pick.js`, `-table.js`, `-season.js`, `-scorers.js`, `-euro.js`, `-cabinet.js`, `-champion.js` | texts of one screen each |
-| `src/ui/career/index.js`, `src/ui/career/parts.js` | connect the screens; shared parts |
+| `src/ui/career/index.js`, `src/ui/career/parts.js` | connect the screens; shared parts, and texts that must fit |
 | `src/ui/career/start.js` | the 3 saves |
 | `src/ui/career/pick.js` | choice of team, length, difficulty |
 | `src/ui/career/table.js` | home screen of the career: tables, results, next match |
@@ -355,11 +355,25 @@ Look at a screen in the browser without the 3D view:
 - The career never changes the progress, the prizes or the difficulty of the world trip, and never calls `recordResult()`.
 - For tests: `__game.careers`, `__game.career` (the running one or null), `__game.view.stadium`. The names and greetings of the stadiums still change, so a test reads them from there.
 
+### Texts that must fit
+
+The game ships no font. An iPhone shows SF Pro Rounded, every other device what it has, and that may be a quarter wider. So no layout may depend on the width of one font.
+
+- `keepFitting()` in `ui/career/parts.js` looks after all screens of the career. A name of a team (`<u>`) or another text of its list `FIT` that is too wide for its box gets smaller, down to 75%. A text that fits stays as it is. No screen has to call it.
+- A new text in one line that must not be cut goes into `FIT`, with `max-width:100%`.
+
 ### Tests of the career
 
 - `league-sim.test.js`, `league-form.test.js`, `league-growth.test.js` and `league-scorers.test.js` measure whole seasons for all four lengths. When a limit no longer holds, find the reason first. Do not just widen it.
 - `league-hooks.test.js` puts spies in the place of form, scorers, growth and simulation. It checks only how `league.js` calls them.
 - `tests/unit/fixtures/careers-5.5.json` and `careers-5.6.json` were written by these versions. Never write them again with a newer one.
+
+### Font of the browser tests
+
+`playwright.config.js` gives Chromium the file `tests/e2e/fonts.conf`. With it the page finds only DejaVu Sans, and an emoji font. So the tests measure the same on every Linux computer and on GitHub. DejaVu Sans is wider than the fonts of phones: what fits with it fits everywhere.
+
+- `tests/e2e/fonts.spec.js` fails when the font is missing. Then install the package `fonts-dejavu-core`.
+- `E2E_FONT=system npm run test:e2e` uses the fonts of the computer instead, for example to see a layout with a narrow font. On a Mac it is the only way, because Chromium does not read the file there.
 
 ## Eurotops
 

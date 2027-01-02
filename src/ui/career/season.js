@@ -48,7 +48,7 @@ export const seasonCss = `
 .hms-cseason .me{position:relative;flex:1;min-width:0;display:flex;align-items:center;justify-content:center;text-align:center}
 .hms-cseason .txt{position:relative;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:min(1.9vh,8px)}
 .hms-cseason .txt>*{position:relative;z-index:1;flex:none}
-.hms-cseason .nr{font-size:15px;color:#dbe4ff}
+.hms-cseason .nr{font-size:15px;line-height:1.15;color:#dbe4ff;max-width:calc(100% - 104px);text-wrap:balance} /* between the two buttons */
 /* the way out: quiet, in the upper corners beside the title */
 .hms .hms-cseason .round{position:absolute;z-index:2;top:0;left:0;background:rgba(16,26,66,.55);color:#dbe4ff}
 .hms .hms-cseason .round[data-act=quit]{left:auto;right:0}
@@ -74,7 +74,7 @@ export const seasonCss = `
 .hms-cseason .way li{width:var(--s);height:var(--s);border-radius:50%;display:grid;place-items:center;font-size:calc(var(--s)*.56);line-height:1;font-weight:900;color:#c9d6ff;background:#1b2757;box-shadow:inset 0 0 0 2px rgba(255,255,255,.28)}
 .hms-cseason .way .to{color:var(--navy);position:relative;z-index:1;background:none;box-shadow:none}
 .hms-cseason .way .now{position:absolute;left:0;top:calc((var(--to) - 1)*(var(--s) + 5px));background:var(--sun);box-shadow:0 0 0 3px rgba(255,210,63,.35);animation:hms-cseasonWay .7s .7s backwards cubic-bezier(.5,0,.2,1)}
-.hms-cseason h2{font-size:min(5.2vw,11vh,42px);line-height:1.05;color:#fff}
+.hms-cseason h2{max-width:100%;white-space:nowrap;font-size:min(5.2vw,11vh,42px);line-height:1.05;color:#fff}
 .hms-cseason[data-mood=champion] h2,.hms-cseason[data-mood=up] h2{color:var(--sun);font-size:min(5.6vw,12vh,48px);animation:hms-prize .4s .3s backwards ease-out}
 .hms-cseason .sub{font-size:min(5.3vh,21px);font-weight:800;line-height:1.15;max-width:15em;text-wrap:balance}
 .hms-cseason .cup{display:flex;align-items:center;gap:.4em;max-width:none;padding:.25em .9em .3em .5em;border-radius:99px;font-size:min(5vh,2.25vw,18px);white-space:nowrap;background:linear-gradient(100deg,#5a35ee,#e0389c);box-shadow:0 0 0 3px var(--sun),0 4px 14px rgba(0,0,0,.45);text-align:left;font-weight:900;animation:hms-prize .5s 1s backwards cubic-bezier(.2,1.6,.4,1)}
@@ -100,6 +100,7 @@ export const seasonCss = `
 .hms .hms-cseason .hms-seg button{flex:1 1 0;min-width:0;min-height:48px;padding:0 2px;flex-direction:column;gap:1px;font-size:13px;line-height:1.1;white-space:nowrap}
 .hms-cseason .go{flex:none;width:100%;margin-top:3px}
 @media (max-width:640px){.hms-cseason .nr{font-size:13px;max-width:calc(100% - 88px)}.hms .hms-cseason .round{left:-4px}.hms .hms-cseason .round[data-act=quit]{right:-4px}.hms .hms-cseason .hms-clen b{font-size:12px}}
+.hms-cseason .hms-clen b{max-width:100%}
 @media (min-height:360px){.hms-cseason .next{gap:8px}.hms-cseason .news{font-size:16px;padding:6px 12px}.hms-cseason h3{font-size:14px}.hms-cseason .news .cr{width:20px;height:20px}.hms .hms-cseason .hms-seg button{font-size:15px}.hms-cseason .go{font-size:24px}}
 @media (min-height:400px){.hms-cseason .moves{row-gap:12px}.hms-cseason ul li{padding:2px 4px 2px 2px}}
 @media (min-height:360px) and (max-width:700px){.hms-cseason .news{font-size:15px;padding:6px 10px}}

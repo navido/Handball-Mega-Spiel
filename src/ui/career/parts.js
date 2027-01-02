@@ -93,6 +93,36 @@ export function createLeagues(node, on) {
   };
 }
 
+// Texts in one line that get smaller instead of being cut, because every device has another font. Most of them fit as they are.
+const FIT = 'u,.hms-cseason h2,.hms-cchampion h2,.hms-ccabinet h3,.hms-cseason [data-length] b,.hms-cpick [data-club] small', SMALLEST = 0.75;
+// Looks after all screens in nodes: when a text changes, when a screen opens and when the size of the window changes. It runs before the browser paints.
+export function keepFitting(nodes) {
+  const win = nodes[0].ownerDocument.defaultView;
+  if (!win.ResizeObserver || !win.MutationObserver) return;
+  const fit = (node) => {
+    if (!node.clientWidth) return; // closed
+    const text = node.ownerDocument.createRange(), first = new Map();
+    let all = [...node.querySelectorAll(FIT)];
+    for (const el of all) el.style.fontSize = '';
+    // Some browsers round the size of the letters, so a text may still be too wide after the first step. Then it goes on in half pixels.
+    for (let step = 0; step < 9 && all.length; step++) {
+      const wide = all.map((el) => {
+        text.selectNodeContents(el);
+        const css = win.getComputedStyle(el), size = parseFloat(css.fontSize), has = el.getBoundingClientRect().width - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight), needs = text.getBoundingClientRect().width;
+        if (!first.has(el)) first.set(el, size);
+        return has > 0 && needs > has + 0.05 && size > first.get(el) * SMALLEST + 0.01 ? [el, Math.max(first.get(el) * SMALLEST, step ? size - 0.5 : size * (has - 0.5) / needs)] : null;
+      }).filter(Boolean);
+      for (const [el, size] of wide) el.style.fontSize = `${size.toFixed(2)}px`;
+      all = wide.map(([el]) => el);
+    }
+  };
+  const resized = new win.ResizeObserver((list) => { for (const { target } of list) fit(target); });
+  for (const node of nodes) {
+    resized.observe(node);
+    new win.MutationObserver(() => fit(node)).observe(node, { childList: true, characterData: true, subtree: true });
+  }
+}
+
 export const partsCss = `
 /* league career: what all its screens share */
 .hms-career{font-size:16px;pointer-events:auto;background:rgba(16,26,66,.72);display:flex;flex-direction:column;gap:8px;padding:calc(8px + var(--st)) var(--sr) calc(8px + var(--sb)) var(--sl)}

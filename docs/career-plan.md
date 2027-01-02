@@ -2,7 +2,7 @@
 
 How the work from `career-goal.md` is split between agents. One lead agent plans, hands out and checks. About 95 other agents each have one small task.
 
-**Status: steps 1 to 7 are done, version 5.8. All 68 stadiums are built, checked by agents that did not build them, and repaired. 59 of the 68 landmarks could not be compared with a photo. Step 8 (speed, size, whole careers) is next.**
+**Status: steps 1 to 7 are done, version 5.9. All 68 stadiums are built, checked by agents that did not build them, and repaired. 59 of the 68 landmarks could not be compared with a photo. Step 8 (speed, size, whole careers) is next.**
 
 ## Rules for all agents
 
