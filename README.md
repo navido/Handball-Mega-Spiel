@@ -20,7 +20,7 @@ This is an open source hobby project that I build for my nephews. It has no ads,
 - **League career:** lead one of 54 German clubs or your own team from the third league to the first, with tables, results, top scorers, promotion and relegation. The other teams have good and bad runs and change from season to season. Your stadium grows with the league, and wins bring more fans. Four lengths of a season, and three careers can be saved.
 - **Eurotops:** the best two teams of the first league play against 14 teams from all over Europe, in groups and knockout matches. A draw leads to a seven-metre shoot-out. The winners get a ceremony, and a trophy cabinet collects everything you have won.
 - **World Cup:** a world ranking, a golden cup and a ceremony on a Viking podium.
-- **Stadiums:** each of the twelve countries has its own stands, light and weather, and every team of the league career has a stadium in its colours. A TV camera flies in before the match.
+- **Stadiums:** each of the twelve countries has its own stands, light and weather. In the league career every one of the 68 clubs has a stadium of its own: a rubber boot in Gummersbach, a sleeping dog in Berlin, a thundercloud in Athens, each beside the landmark of its city. The stadiums grow with the league and fill with fans. A TV camera flies in before the match.
 - **Coin toss:** star or ball? Two referees toss a coin in the spotlights, filmed in three different ways. The winner throws off.
 - **Duel:** two phones in the same Wi-Fi or hotspot connect directly with two QR codes, without a server. Each child plays with the own team.
 - **Own team:** choose the name, crest, kit and players. Everything stays on the device.

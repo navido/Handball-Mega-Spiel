@@ -2,7 +2,7 @@
 
 How the work from `career-goal.md` is split between agents. One lead agent plans, hands out and checks. About 95 other agents each have one small task.
 
-**Status: steps 1 to 6 are done, version 5.7. The league and the Eurotops can be played, and the stadiums grow with the league and the fans. Step 7 has begun: until an agent has built a stadium, the standard one stands there. Step 8 is not done yet.**
+**Status: steps 1 to 7 are done, version 5.8. All 68 stadiums are built, checked by agents that did not build them, and repaired. 59 of the 68 landmarks could not be compared with a photo. Step 8 (speed, size, whole careers) is next.**
 
 ## Rules for all agents
 

@@ -2,7 +2,7 @@
 
 One brief for each of the 68 stadiums. One agent builds one stadium from one brief. The clubs are in `career-teams.md` and `career-europe.md`, the contract for the files is "Stadiums of the clubs" in `architecture.md`.
 
-**Status: a proposal. The names of the stadiums, the greetings and the replaced landmarks are not approved yet.** Kassel is finished.
+**Status: all 68 stadiums are built.** The briefs below are the plan they started from; names, greetings and details changed while building and after the checks. What is true now is in the files `src/view/cities/<id>.js`. Names, greetings and landmarks are not approved by the user yet, and nobody has searched them for trademarks.
 
 ## How to use this document
 
