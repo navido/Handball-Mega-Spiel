@@ -16,7 +16,8 @@ export function createCareerUi(screens, show, call) {
   let shown = null; // the data of the table
   const table = createTable(screens.careerTable, { scorers: (league) => api.showScorers({ ...shown, league }), play: () => call('onCareerPlay'), end: () => call('onCareerEnd'), difficulty: (d) => call('onCareerDifficulty', d) });
   const season = createSeason(screens.careerSeason, { next: (choice) => call('onCareerNext', choice) });
-  const scorers = createScorers(screens.careerScorers, { back: () => show('careerTable') }); // without set(): the table stays as it was
+  // Without set() the table stays as it was. The focus goes back to the button that has opened the list.
+  const scorers = createScorers(screens.careerScorers, { back: () => { show('careerTable'); screens.careerTable.querySelector('[data-do=scorers]').focus({ preventScroll: true }); } });
   const open = (part, name) => (data) => { part.set(data); show(name); };
   const api = {
     render() { for (const part of [start, pick, table, season, scorers]) part.render(); },

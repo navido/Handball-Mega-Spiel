@@ -4,7 +4,7 @@
 // Saved form of all careers: { version: 1, slots: [3 x career | null] }. A career:
 //   { team: clubId | 'own', seed, difficulty,
 //     teams: 10 | 18, legs: 1 | 2,                     length of the running season
-//     leagues: [3 x [18 ids]],                         seats, the best first. The first `teams` of each league play, the others rest
+//     leagues: [3 x [18 ids]],                         seats, the best first. The first `teams` of each league play, the others rest and wait in a queue
 //     clubs: { id: { strength: 0..1 } },
 //     season: { nr, lists: [3 x [ids]],                who plays, in the order of the draw
 //               plan: [day][match] = [home, away],     places in `lists`, the same plan for all three leagues
@@ -189,12 +189,15 @@ export function overview(career) {
 // What the end of the season brings, or null while it runs. The numbers 1..3 are the leagues that the clubs leave.
 // -> { season, league, place, mark, nextLeague,  the child. mark: see MARKS, 'champion' = first in league 1
 //      champion: id, up: { 2: [2 ids], 3: [2 ids] }, down: { 1: [2 ids], 2: [2 ids] },
-//      rest: [ids], back: [ids] }                with 10 teams: the last two of league 3 rest, two others come back. Never the child
+//      rest: { 1: [2 ids], 2: .., 3: .. },       with 10 teams: the two lowest of each league who stay in it rest next season. Never the child
+//      back: { 1: [2 ids], 2: .., 3: .. } }      and the two who have waited longest play again. Both are empty with 18 teams
 export function seasonEnd(career) {
   if (!isOver(career)) return null;
   const order = LEAGUES.map((l) => table(career, l).map((r) => r.id)), { team, teams } = career, league = leagueOf(career), place = order[league - 1].indexOf(team) + 1;
   const up = { 2: order[1].slice(0, MOVE), 3: order[2].slice(0, MOVE) }, down = { 1: order[0].slice(-MOVE), 2: order[1].slice(-MOVE) };
-  const back = career.leagues[2].slice(teams, teams + MOVE), rest = back.length ? order[2].filter((id) => id !== team).slice(-MOVE) : [];
+  const moving = new Set([up, down].flatMap((way) => Object.values(way).flat()));
+  const turn = (pick) => Object.fromEntries(LEAGUES.map((l) => [l, pick(l - 1)]));
+  const back = turn((i) => career.leagues[i].slice(teams, teams + MOVE)), rest = turn((i) => (teams < LEAGUE_SIZE ? order[i].filter((id) => id !== team && !moving.has(id)).slice(-MOVE) : []));
   const step = up[league]?.includes(team) ? -1 : down[league]?.includes(team) ? 1 : 0;
   return { season: career.season.nr, league, place, mark: league === 1 && place === 1 ? 'champion' : step < 0 ? 'up' : step > 0 ? 'down' : 'stay', nextLeague: league + step, champion: order[0][0], up, down, rest, back };
 }
@@ -203,18 +206,15 @@ export function seasonEnd(career) {
 export function nextSeason(career, choice = {}) {
   const end = seasonEnd(career);
   if (!end) return career;
-  const { team, teams } = career, order = LEAGUES.map((l) => table(career, l).map((r) => r.id)), idle = career.leagues.map((list) => list.slice(teams));
-  // Seats of a league: from above, who stays by place, from below, who rests. Who is new or is the child sits in the first 10, so that
-  // nobody who has earned this league rests when the next season has fewer teams.
-  const seats = (from, stay, more, resting) => {
-    const room = SHORT - from.length - more.length, list = stay.includes(team) ? seatChild(stay, team, room) : stay;
-    return [...from, ...list.slice(0, room), ...more, ...list.slice(room), ...resting];
-  };
-  const leagues = [
-    seats([], order[0].slice(0, -MOVE), end.up[2], idle[0]),
-    seats(end.down[1], order[1].slice(MOVE, -MOVE), end.up[3], idle[1]),
-    seats(end.down[2], order[2].slice(MOVE).filter((id) => !end.rest.includes(id)), end.back, [...idle[2].slice(end.back.length), ...end.rest]),
-  ];
+  const { team, teams } = career, order = LEAGUES.map((l) => table(career, l).map((r) => r.id));
+  // Seats of a league: from above, who stays by place, from below and out of the queue, who rests. Who is new, who comes back or is the child
+  // sits in the first 10, so that nobody who has earned this league rests when the next season has fewer teams.
+  const leagues = LEAGUES.map((l) => {
+    const from = end.down[l - 1] || [], more = [...(end.up[l + 1] || []), ...end.back[l]], room = SHORT - from.length - more.length;
+    const gone = [...(end.up[l] || []), ...(end.down[l] || []), ...end.rest[l]], stay = order[l - 1].filter((id) => !gone.includes(id));
+    const list = stay.includes(team) ? seatChild(stay, team, room) : stay, queue = career.leagues[l - 1].slice(teams + end.back[l].length);
+    return [...from, ...list.slice(0, room), ...more, ...list.slice(room), ...queue, ...end.rest[l]];
+  });
   const history = [...career.history, { season: end.season, league: end.league, place: end.place, teams, legs: career.legs, difficulty: career.difficulty, mark: end.mark }];
   const grown = grow({ clubs: career.clubs, order, before: career.leagues, after: leagues, team, rng: createRng(mix(career.seed, end.season, 0, 1)) });
   const clubs = settle(leagues, Object.fromEntries(Object.entries(career.clubs).map(([id, club]) => [id, { strength: grown[id] ?? club.strength }])));

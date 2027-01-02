@@ -1,7 +1,8 @@
 import { test as base, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { waitBeforeTaps } from './taps.js';
-import { createCareer, isOver, putCareer, recordMatchday } from '../../src/shared/league.js';
+import { CLUBS, clubOf } from '../../src/shared/clubs.js';
+import { createCareer, isOver, putCareer, recordMatchday, seasonEnd, topScorers } from '../../src/shared/league.js';
 
 // Every test fails on an uncaught error or a request to another host.
 const test = base.extend({
@@ -293,6 +294,89 @@ test('the goals of the match reach the list of top scorers, one tap from the tab
   await expect(table.locator('.own')).toBeVisible();
   await table.locator('[data-view=table]').tap();
   await expect(table.locator('.me .num').first()).toHaveText('1');
+});
+
+test('the way from the table to the top scorers and back: every league, the same table, the same button', async ({ page }) => {
+  const careers = playedCareers(4), rows = (n) => topScorers(careers.slots[0], n).slice(0, 3).map((r) => String(r.goals));
+  await open(page, { careers });
+  await openSaves(page);
+  await page.locator('[data-slot="0"] [data-do=open]').tap();
+  const table = page.locator('[data-screen=careerTable]'), list = page.locator('[data-screen=careerScorers]');
+  for (const n of [1, 2, 3]) {
+    await table.locator(`[data-league="${n}"]`).tap();
+    const before = await table.locator('ol').innerText();
+    await table.locator('[data-do=scorers]').tap();
+    await expect(list.locator(`[data-league="${n}"]`)).toHaveAttribute('aria-checked', 'true'); // the league of the table
+    await expect(list.locator('.top h3')).toHaveText(`${n}. Liga`);
+    expect((await list.locator('li b').allTextContents()).slice(0, 3)).toEqual(rows(n));
+    await list.locator(`[data-league="${n % 3 + 1}"]`).tap(); // another one does not change the table
+    await list.locator('[data-do=back]').tap();
+    await expect(table.locator('[data-do=scorers]')).toBeFocused();
+    await expect(table.locator(`[data-league="${n}"]`)).toHaveAttribute('aria-checked', 'true');
+    expect(await table.locator('ol').innerText()).toBe(before);
+  }
+});
+
+test('the longest names of clubs fit into the results on a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await open(page, { careers: playedCareers(1) });
+  await openSaves(page);
+  await page.locator('[data-slot="0"] [data-do=open]').tap();
+  const table = page.locator('[data-screen=careerTable]');
+  await table.locator('[data-view=results]').tap();
+  // every long name on both sides and beside the widest result. Parts of pixels count, because the browser then cuts the last letters
+  const names = CLUBS.map((c) => c.name).filter((name) => name.length > 13);
+  const cut = await table.locator('.game:not(.own)').first().evaluate((row, all) => {
+    row.querySelector('b').textContent = '12 : 10';
+    return all.filter((name) => [...row.querySelectorAll('.tm')].some((side) => {
+      const u = side.querySelector('u'), text = document.createRange();
+      side.classList.add('full'); u.textContent = name; text.selectNodeContents(u);
+      return text.getBoundingClientRect().width > u.getBoundingClientRect().width + 0.05;
+    }));
+  }, names);
+  expect(names.length).toBeGreaterThan(5);
+  expect(cut).toEqual([]);
+});
+
+test('the results and the climb in the table are not shown again after a look at the top scorers', async ({ page }) => {
+  await open(page, { careers: playedCareers(3) });
+  await openSaves(page);
+  await page.locator('[data-slot="0"] [data-do=open]').tap();
+  await kickOff(page);
+  await finish(page, [15, 4]);
+  await page.locator('[data-screen=end] [data-act=table]').tap();
+  const table = page.locator('[data-screen=careerTable]');
+  const look = async () => { await table.locator('[data-do=scorers]').tap(); await page.locator('[data-screen=careerScorers] [data-do=back]').tap(); };
+  const moving = () => table.locator('.list').evaluate((n) => n.getAnimations({ subtree: true }).filter((a) => a.animationName?.startsWith('hms-ctable')).length);
+  await expect(table.locator('ol')).toHaveClass(/fresh/);
+  await look();
+  await expect(table.locator('.own')).toBeVisible();
+  expect(await moving()).toBe(0);
+  await table.locator('[data-view=table]').tap();
+  await expect(table.locator('ol')).toHaveClass(/climbing/); // this one has not been shown yet
+  await look();
+  await expect(table.locator('.me')).toBeVisible();
+  expect(await moving()).toBe(0);
+});
+
+test('a new season: resting clubs come back in every league, others rest, and the top scorers start again', async ({ page }) => {
+  const careers = playedCareers(9), { rest, back } = seasonEnd(careers.slots[0]);
+  await open(page, { careers });
+  await openSaves(page);
+  await page.locator('[data-slot="0"] [data-do=open]').tap();
+  const table = page.locator('[data-screen=careerTable]');
+  await table.locator('[data-do=end]').tap();
+  await page.locator('[data-screen=careerSeason] [data-do=next]').tap();
+  await expect(table.locator('h2')).toHaveText('Saison 2');
+  for (const n of [1, 2, 3]) {
+    await table.locator(`[data-league="${n}"]`).tap();
+    await expect(table.locator('li.row')).toHaveCount(10);
+    const names = await table.locator('li.row u').allTextContents();
+    for (const id of back[n]) expect(names).toContain(clubOf(id).name);
+    for (const id of rest[n]) expect(names).not.toContain(clubOf(id).name);
+  }
+  await table.locator('[data-do=scorers]').tap();
+  await expect(page.locator('[data-screen=careerScorers] .none')).toBeVisible();
 });
 
 test('a save of version 5.5 opens and goes on', async ({ page }) => {

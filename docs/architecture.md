@@ -74,7 +74,7 @@ For tests: `?welcome=0` leaves out the question to new players.
 
 ## League career
 
-The second mode beside the world trip, see `career-goal.md`. Stage 1 (the league) is finished and can be played: three saves, all four lengths of a season, tables, promotion and relegation. The matches take place in the halls of the world trip until the clubs get their own. Stage 2 (top scorers, form, development) has its base: everything is connected, and the parts marked as stub work but are not finished.
+The second mode beside the world trip, see `career-goal.md`. Stage 1 (the league) is finished and can be played: three saves, all four lengths of a season, tables, promotion and relegation. The matches take place in the halls of the world trip until the clubs get their own. Stage 2 (top scorers, form, development of the clubs) is finished too, since version 5.6.
 
 | File | What it does |
 |---|---|
@@ -83,9 +83,9 @@ The second mode beside the world trip, see `career-goal.md`. Stage 1 (the league
 | `src/shared/club-looks.js` | crests, kits, players and style of the clubs |
 | `src/shared/league.js` | the rules: fixtures, results, tables, promotion, saved form |
 | `src/shared/league-sim.js` | results of all matches that the child does not play |
-| `src/shared/league-form.js` | stage 2, stub: how the last matches change the strength of a team |
-| `src/shared/league-scorers.js` | stage 2, stub: who scores in simulated matches, order of the top scorers |
-| `src/shared/league-growth.js` | stage 2, stub: new strengths of the clubs after a season |
+| `src/shared/league-form.js` | how the last matches change the strength of a team |
+| `src/shared/league-scorers.js` | who scores in simulated matches, order of the top scorers |
+| `src/shared/league-growth.js` | new strengths of the clubs after a season |
 | `src/shared/league-pack.js` | writes the goals of seven players in two or three letters |
 | `src/shared/texts/career-common.js` | texts that several parts use, also the end card, the pause and the TV intro |
 | `src/shared/texts/career-start.js`, `-pick.js`, `-table.js`, `-season.js`, `-scorers.js` | texts of one screen each |
@@ -94,7 +94,7 @@ The second mode beside the world trip, see `career-goal.md`. Stage 1 (the league
 | `src/ui/career/pick.js` | choice of team, length, difficulty |
 | `src/ui/career/table.js` | home screen of the career: tables, results, next match |
 | `src/ui/career/season.js` | end of a season |
-| `src/ui/career/scorers.js` | stage 2, stub: top scorers of each league |
+| `src/ui/career/scorers.js` | top scorers of each league |
 | `src/main.js` | the running career, its matches, storage |
 
 Each file has a unit test. `tests/e2e/career.spec.js` plays whole seasons in the real game.
@@ -139,6 +139,9 @@ The only export. Every club is made by hand: one block for each in `LOOKS`, with
 - Without matches the level stays as it is, so every season starts fresh.
 - The answer may leave 0..1, because only the difference counts. `opponent` is the strength of the other team without form.
 - Form counts only in simulated matches. `nextMatch().level` is the plain strength, so the child's matches are as hard as before.
+- Each match counts as its points minus the points that were to be expected, the newest one most. So form brings runs but never a snowball: over a season it is zero for strong and weak teams.
+- At most 0.12 for five wins that nobody has expected. A league is 0.35 to 0.4 wide.
+- Measured over 500 seasons with 18 teams, home and away: 43% of the teams have five wins in a row once in a season, 39% without form. The strongest team is champion in 46%, 50% without form. `tests/unit/league-form.test.js` checks it.
 - The targets of `tests/unit/league-sim.test.js` must still be met with form.
 
 ### Scorers: `src/shared/league-scorers.js`
@@ -146,6 +149,8 @@ The only export. Every club is made by hand: one block for each in `LOOKS`, with
     drawScorers({ home: id, away: id, goals: [home, away], rng, league }) -> [[7 numbers], [7 numbers]]   // home first, each adds up to its goals
     rankScorers({ matches: [{ home: id, away: id, scorers }], team }) -> [{ place, id, player: 0..6, goals, mine }]
 
+- Every club has a star and a second shooter. They come only from the id of the club and the position, so they are the same in every match, season and career. **Never change the id of a club or the order of its players:** the stars depend on both. The own team has no star: where its real scorers are missing, all field players score alike.
+- The star makes about 20 to 38% of the goals of its club. The best one of a league has 3 to 4.2 goals in a match on average. `tests/unit/league-scorers.test.js` measures whole seasons.
 - `player` is the place in `players` of the team, the position is `ROLES[player]`, 0 is the keeper. Every player of a club is the same person for the whole career.
 - Every match has its own `rng`, made from the seed, the season, the day, the league and the match. So scorers never change a result.
 - The players of 'own' are not known here. Names come from `teamFor(id, own).players[player].name` in the UI.
@@ -161,7 +166,18 @@ The only export. Every club is made by hand: one block for each in `LOOKS`, with
 - `nextSeason()` calls it once. Then it puts every strength into the range of the new league (`LEAGUE_LEVELS`) and keeps three decimals. An id that is missing in the answer keeps its strength.
 - `levelOf()` stretches the clubs that play over the whole range. So inside of a league only the order and the distances count. A club that is pushed out of the range only stands at its edge.
 - The strength at the start of the career is `clubOf(id).strength`. The strength of the child's team counts nowhere.
-- Target: no club runs away, none falls without end, promoted clubs can stay, the champion changes. Without development one club won 8.6 of 20 titles in league 1.
+- Each year every club drifts a little to the middle, learns from a place above or below its strength, and has good or bad luck. Who goes up is one of the weaker ones in the new league, who goes down one of the stronger ones. The child's team is left out.
+- Target: no club runs away, none falls without end, promoted clubs can stay, the champion changes. `tests/unit/league-growth.test.js` measures it in careers of 20 seasons:
+
+| | 10 teams, once | 18 teams, once | 10 teams, twice | 18 teams, twice |
+|---|---|---|---|---|
+| Titles of the best club in league 1 | 5.2 | 6.0 | 4.3 | 3.3 |
+| Different champions | 9.3 | 8.1 | 10.1 | 8.7 |
+| Promoted to league 1 and straight down again | 56% | 30% | 54% | 36% |
+| Relegated from league 1 and back within four years | 62% | 65% | 68% | 61% |
+
+- Without development the best club wins 8.5 of 20 titles (18 teams, once).
+- Who rests changes as well. A club that comes back is on average in the middle of its league, and can be weak or strong.
 
 ### Rules: `src/shared/league.js`
 
@@ -185,8 +201,8 @@ All functions are pure: they return a new career and leave the old one alone. Da
     scorerDays(career) -> number                       // so many days of this season have scorers. Less than played() in a season that began in version 5.5
     overview(career) -> { team, season, league, place, points, played, of, over }
     levelOf(career, id) -> 0..1
-    seasonEnd(career) -> null | { season, league, place, mark, nextLeague, champion: id, up: { 2: [ids], 3: [ids] }, down: { 1: [ids], 2: [ids] }, rest: [ids], back: [ids] }
-                                                       // the numbers are the leagues that the clubs leave. mark: 'champion'|'up'|'down'|'stay'
+    seasonEnd(career) -> null | { season, league, place, mark, nextLeague, champion: id, up: { 2: [ids], 3: [ids] }, down: { 1: [ids], 2: [ids] }, rest: { 1: [ids], 2: [ids], 3: [ids] }, back: the same }
+                                                       // the numbers are the leagues that the clubs leave, or rest and come back in. mark: 'champion'|'up'|'down'|'stay'
 
     cleanCareers(anything) -> { version: 1, slots: [3 x career | null] }   // repairs old or broken data, never throws
     putCareer(careers, slot, career | null) -> careers // null deletes it
@@ -194,8 +210,11 @@ All functions are pure: they return a new career and leave the old one alone. Da
     fixtures(teams, legs) -> [day][match] = [home, away]
 
 - Each of the three leagues always has 18 seats, so a career has 54 teams. With 10 teams per league the first 10 seats play, and the last 8 of each league rest. A resting club stays in its league.
-- With 10 teams the last two of league 3 rest after the season, and two resting clubs of league 3 come back. They wait in a queue, so everybody gets a turn. The child never rests, not even on the last place. Then the two clubs above it rest.
-- After a season the seats follow the last places. Clubs that have changed the league, and the child, sit in the first 10. So they also play when the next season has fewer teams.
+- With 10 teams every league takes turns after each season, on top of promotion and relegation. The two lowest clubs that stay in the league rest: places 7 and 8 in leagues 1 and 2, places 9 and 10 in league 3. The two that have waited longest come back. The resting clubs of a league are a queue, so nobody rests for more than four seasons in a row, and all 54 clubs play within five seasons.
+- The child never rests. When it stands on one of these places, the next club above it rests. Who has gone up or down plays in the new league in the next season.
+- The queue is the order of the last 8 seats, nothing else is stored. So saves of older versions just go on. With 18 teams nobody rests. When the next season has 10 teams again, the lowest clubs of the long season form the queue.
+- Of the 10 teams of a league about 6 play there again in the next season in leagues 1 and 3, and 4 in league 2.
+- After a season the seats follow the last places. Clubs that have changed the league or come back from a rest, and the child, sit in the first 10. So they also play when the next season has fewer teams.
 - A win gives 2 points, a draw 1. Then count the difference, the goals scored and the seat.
 - League 3 has no zone 'down', because nobody can leave it.
 - `strength` is stored for every club. Who changes the league gets at least the lowest and at most the highest strength of the new one. `levelOf()` stretches the clubs that play over the whole range of `LEAGUE_LEVELS`.
@@ -219,7 +238,7 @@ A day without known scorers is null: all days that were played in version 5.5, a
 
 Size: a career with 34 matchdays in its first season needs 17 KB, 5 KB of it for the scorers. Every later season adds about 0.1 KB. The scorers of a season are gone when the next one starts.
 
-New stages add fields, and `cleanCareers()` fills them in when they are missing. It drops every field that it does not know, so a new field must be added there too. Do not rename or remove a field, and never change the id of a club.
+New stages add fields, and `cleanCareers()` fills them in when they are missing. It drops every field that it does not know, so a new field must be added there too. Do not rename or remove a field, and never change the id of a club or the order of its players.
 
 ### Screens: `src/ui/career/`
 
@@ -233,7 +252,7 @@ Each screen file exports three things: `<name>Html`, `<name>Css` and `create<Nam
 | `season.js` | `careerSeason` | `{ career, own }` | `next({ teams, legs, difficulty })` |
 | `scorers.js` | `careerScorers` | `{ career, own, league }`, the league that the table shows | `back()` |
 
-`own` is the child's own team as a ready team, in every screen. `slot` is 0..2. `moved` is true right after a matchday: show its results, then move the rows from `table(career, league, played(career) - 1)` to `table(career, league)`. On the first matchday there are no old places, so nothing moves. Before the first match of a season nobody has earned a place: the table shows the teams in the order of their names, and the saves show only the league. The list of top scorers opens from the table and leads back to it. `ui/career/index.js` does this alone, `main.js` does not notice. On the way back the table gets no `set()`, so it stands as the child has left it. A screen computes what it shows with the functions of `league.js` and never changes a career.
+`own` is the child's own team as a ready team, in every screen. `slot` is 0..2. `moved` is true right after a matchday: show its results, then move the rows from `table(career, league, played(career) - 1)` to `table(career, league)`. On the first matchday there are no old places, so nothing moves. Before the first match of a season nobody has earned a place: the table shows the teams in the order of their names, and the saves show only the league. The list of top scorers opens from the table and leads back to it. `ui/career/index.js` does this alone, `main.js` does not notice. On the way back the table gets no `set()`, so it stands as the child has left it, without the movements that were already shown. The focus goes back to the button that has opened the list. A screen computes what it shows with the functions of `league.js` and never changes a career.
 
 Rules for the screens:
 
@@ -303,22 +322,11 @@ Look at a screen in the browser without the 3D view:
 - The career never changes the progress, the prizes or the difficulty of the world trip, and never calls `recordResult()`.
 - For tests: `__game.careers`, `__game.career` (the running one or null), `__game.view.hallId`.
 
-### Stage 2: who finishes what
+### Tests of the career
 
-| Agent | Files | Test |
-|---|---|---|
-| Top scorers | `src/shared/league-scorers.js` | `tests/unit/league-scorers.test.js` |
-| Form and development | `src/shared/league-form.js`, `league-growth.js`, `league-sim.js` | `tests/unit/league-form.test.js`, `league-growth.test.js`, `league-sim.test.js` |
-| Scorers screen | `src/ui/career/scorers.js`, `src/shared/texts/career-scorers.js` | `tests/unit/career-scorers.test.js` |
-| Integrator | everything else, also `league.js`, `league-pack.js`, `table.js`, this document | `tests/unit/league.test.js`, `league-hooks.test.js`, `league-pack.test.js`, `tests/e2e/career.spec.js` |
-
-- The signatures above are fixed. Who needs another one tells the lead. The comment at the top of each stub says the same in more detail.
-- Each agent replaces its stub, removes the word stub there, and adds its measurements to its test. The tests that exist stay as they are.
-- **Top scorers** checks whole seasons with `createCareer()`, `recordMatchday()` and `topScorers()`: the goals add up, a list looks like in a real league, the best ones differ from season to season.
-- **Form and development** measures with and without its parts over many careers, for all four lengths: the targets of `league-sim.test.js`, the titles of the best club in 20 seasons, how long promoted clubs stay.
-- **Scorers screen** uses the dev page with `?career=scorers`, all sizes, both languages, `days=0`, `old=1` and a long season. `scorerDays(career) < played(career)` means that the list starts later than the season.
-- **Integrator:** the parts are connected already. Left to do: run all tests together, look at the whole way in the real game, then change the status of stage 2 here, in `career-goal.md`, `career-plan.md`, `goal.md` and `README.md`, and raise the version.
-- `league-hooks.test.js` puts spies in the place of the stubs, so it stays green whatever they do. `tests/unit/fixtures/careers-5.5.json` was written by version 5.5. Never write it again with a newer one.
+- `league-sim.test.js`, `league-form.test.js`, `league-growth.test.js` and `league-scorers.test.js` measure whole seasons for all four lengths. When a limit no longer holds, find the reason first. Do not just widen it.
+- `league-hooks.test.js` puts spies in the place of form, scorers, growth and simulation. It checks only how `league.js` calls them.
+- `tests/unit/fixtures/careers-5.5.json` was written by version 5.5. Never write it again with a newer one.
 
 ## Sim: `src/sim/index.js`
 

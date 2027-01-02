@@ -179,7 +179,7 @@ export const tableCss = `
 .hms-ctable .cols span,.hms-ctable .num{width:46px}.hms-ctable .cols span:first-child,.hms-ctable .num:nth-child(3){width:38px}.hms-ctable .cols span:nth-child(2),.hms-ctable .num:nth-child(4){width:40px}
 .hms-ctable .game{font-size:13px}.hms-ctable .game b{min-width:42px}.hms-ctable .tm{padding:0 4px;gap:4px}.hms-ctable .game .cr{width:16px;height:16px}.hms-ctable .game.own b{min-width:78px;font-size:22px}.hms-ctable .game.own .cr{width:25px;height:25px}
 .hms-ctable .own .tm,.hms-ctable .own .tm:first-child{flex-direction:column;justify-content:center;gap:1px;padding:0 3px;font-size:14px;text-align:center}.hms-ctable .own u{flex:none;max-width:100%;white-space:nowrap}
-.hms-ctable .who .cr{width:40px;height:40px}.hms-ctable .who{padding:7px 6px 7px 8px;gap:7px}.hms-ctable .who u{font-size:16px}.hms-ctable .who.long u{font-size:12px}.hms-ctable .who.long .cr{width:30px;height:30px}.hms-ctable .full u{font-size:12.500px;letter-spacing:-.01em}.hms-ctable .row .wide u{font-size:11px;letter-spacing:-.04em}.hms-ctable .who .city{font-size:14px}.hms-ctable .next p{font-size:15px}.hms-ctable .next{padding:8px 9px 5px}
+.hms-ctable .who .cr{width:40px;height:40px}.hms-ctable .who{padding:7px 6px 7px 8px;gap:7px}.hms-ctable .who u{font-size:16px}.hms-ctable .who.long u{font-size:12px}.hms-ctable .who.long .cr{width:30px;height:30px}.hms-ctable .full u{font-size:12.500px;letter-spacing:-.01em}.hms-ctable .game .full u{font-size:12px;letter-spacing:-.035em}.hms-ctable .row .wide u{font-size:11px;letter-spacing:-.04em}.hms-ctable .who .city{font-size:14px}.hms-ctable .next p{font-size:15px}.hms-ctable .next{padding:8px 9px 5px}
 .hms-ctable .next{width:34.5%;gap:3px}.hms-ctable .next small{font-size:13px}.hms-ctable .next .go{font-size:22px}.hms-ctable .next h3{font-size:16px}.hms-ctable .next [data-do=end]{font-size:17px;padding-left:.6em;padding-right:.7em}}
 @media (max-width:600px){.hms-ctable header{gap:3px}.hms-ctable header .hms-seg button{padding:0 4px;font-size:14px}}
 @media (max-height:350px){.hms-ctable{gap:6px}.hms-ctable .top{height:24px}.hms-ctable .row{flex-basis:18px}.hms-ctable .num{line-height:17px}.hms-ctable .game{flex-basis:20px}.hms-ctable .next .go{min-height:46px;padding-top:.2em;padding-bottom:.24em}.hms-ctable .next p svg{width:20px;height:20px}.hms-ctable .next .level{min-height:40px}}
@@ -326,7 +326,12 @@ export function createTable(node, on) {
     if (b.dataset.view) show(b.dataset.view);
     else if (b.dataset.league) show(view, Number(b.dataset.league));
     else if (b === level) { openLevels(levels.hidden); if (!levels.hidden) levels.querySelector('[aria-checked=true]')?.focus({ preventScroll: true }); }
-    else if (b.dataset.do) { win.clearTimeout(timer); timer = 0; on[b.dataset.do](league); }
+    else if (b.dataset.do) {
+      win.clearTimeout(timer); timer = 0;
+      // Who comes back from the top scorers finds the screen as it was: a movement that has been shown does not start again.
+      for (const c of ['fresh', 'climbing', 'pop', 'call']) node.querySelector(`.${c}`)?.classList.remove(c);
+      on[b.dataset.do](league);
+    }
   });
   node.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !levels.hidden) { openLevels(false); level.focus(); } });
   box.addEventListener('scroll', () => { if (timer && box.scrollTop > 0) wait(); }); // still reading

@@ -6,7 +6,7 @@ The matches are the same as in the world trip. What is new is everything between
 
 **The mode is a success if test children look at the table after a match and start the next matchday without being asked.**
 
-Status: stage 1 can be played. The other stages are not built yet. Everything under "Decisions" was agreed in the interview. Everything under "Assumptions" is a proposal.
+Status: stages 1 and 2 can be played, version 5.6. The other stages are not built yet. Everything under "Decisions" was agreed in the interview. Everything under "Assumptions" is a proposal.
 
 ## Decisions
 
@@ -70,7 +70,7 @@ Measured on many simulated seasons with fixed seeds. The numbers are proposals.
 - A win gives 2 points, a draw 1. With equal points the goal difference decides, then the goals scored.
 - Two teams go up and two go down between neighbouring leagues, for every season length.
 - The own team takes the place of one team in league 3, so there are always 54 teams.
-- With 10 teams per league, 24 teams rest. They stay saved, and the last two of league 3 swap with two of them. The child's team never rests.
+- With 10 teams per league, 24 teams rest. They stay saved. After each season the two lowest clubs that stay in a league rest, and two others come back, in turn. So every club plays within five seasons. The child's team never rests.
 - When the season length changes, the leagues are filled again by the last places. The child's team always stays in the league that it has earned.
 - The cities are real, the clubs are not. The city stands beside the name of the team.
 - The 14 other teams of the Eurotops are invented European teams with funny names.

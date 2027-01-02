@@ -11,7 +11,7 @@ export default {
   en: {
     'career.scorers.title': 'Top scorers', 'career.scorers.leagues': 'Which league?', 'career.scorers.mine': '{league}, your league', 'career.scorers.back': 'To the table',
     'career.scorers.goals': 'Goals', 'career.scorers.goal': 'Goal', 'career.scorers.row': 'Place {n}: {name}, number {nr}, {team}. Goals: {goals}.', 'career.scorers.you': 'Plays in your team!',
-    'career.scorers.best': 'Best in the league', 'career.scorers.star': 'Your star', 'career.scorers.both': 'Your star is number 1!',
+    'career.scorers.best': 'Best in the league', 'career.scorers.star': 'Your star', 'career.scorers.both': 'Your star leads!',
     'career.scorers.more': 'and {n} more', 'career.scorers.noStar': 'Your team has no goal yet.',
     'career.scorers.none': 'No goal yet. Who scores first?', 'career.scorers.soon': 'From the next match on, we count every goal!', 'career.scorers.nextSeason': 'Next season we count every goal!',
     'career.scorers.since': 'Counting since matchday {n}',

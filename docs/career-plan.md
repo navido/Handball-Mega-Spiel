@@ -2,7 +2,7 @@
 
 How the work from `career-goal.md` is split between agents. One lead agent plans, hands out and checks. 78 other agents each have one small task.
 
-**Status: steps 1 to 3 are done, version 5.5. The league can be played. Steps 4 to 8 wait for approval.**
+**Status: steps 1 to 4 are done, version 5.6. The league can be played, with top scorers, form and development of the teams. Steps 5 to 8 are not built yet.**
 
 ## Rules for all agents
 

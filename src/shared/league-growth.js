@@ -44,7 +44,7 @@ export function grow({ clubs, order, before, after, team, rng }) {
   });
   after.forEach((seats, l) => {
     const [low, high] = LEAGUE_LEVELS[l + 1], playing = order[l].length;
-    // Who rests is spread alone, because the others only meet each other.
+    // Who rests is spread alone, because the others only meet each other. So a club that comes back after its rest can be weak or strong.
     for (const group of [seats.slice(0, playing), seats.slice(playing)]) {
       const list = group.filter((id) => id !== team).sort((a, b) => q[a] - q[b]), least = q[list[0]], width = q[list.at(-1)] - least || 1;
       list.forEach((id, i) => { grown[id] = low + (high - low) * (EVEN * i / (list.length - 1) + (1 - EVEN) * (q[id] - least) / width); });

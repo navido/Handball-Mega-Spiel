@@ -168,9 +168,11 @@ test('promotion and relegation: two up, two down, 54 teams in every season', () 
       for (const id of end.up[3]) assert.deepEqual([leagueOf(c, id), leagueOf(next, id)], [3, 2], label);
       for (const id of end.down[1]) assert.deepEqual([leagueOf(c, id), leagueOf(next, id)], [1, 2], label);
       for (const id of end.down[2]) assert.deepEqual([leagueOf(c, id), leagueOf(next, id)], [2, 3], label);
-      assert.deepEqual(end.rest.length, teams === 10 ? 2 : 0);
-      for (const id of end.rest) assert.ok(id !== OWN && next.leagues[2].indexOf(id) >= 10, label);
-      for (const id of end.back) assert.ok(c.leagues[2].indexOf(id) >= 10 && next.leagues[2].indexOf(id) < 10, label);
+      for (const l of LEAGUES) {
+        assert.deepEqual([end.rest[l].length, end.back[l].length], teams === 10 ? [2, 2] : [0, 0], label);
+        for (const id of end.rest[l]) assert.ok(id !== OWN && c.season.lists[l - 1].includes(id) && next.leagues[l - 1].indexOf(id) >= 10, label);
+        for (const id of end.back[l]) assert.ok(c.leagues[l - 1].indexOf(id) >= 10 && next.season.lists[l - 1].includes(id), label);
+      }
       const moved = new Set([...end.up[2], ...end.up[3], ...end.down[1], ...end.down[2]]);
       assert.equal(moved.size, 8);
       for (const id of c.leagues.flat()) if (!moved.has(id)) assert.equal(leagueOf(next, id), leagueOf(c, id), label);
@@ -196,6 +198,59 @@ test('with 10 teams all clubs of league 3 get their turn', () => {
   const seen = new Set();
   for (let n = 0; n < 6; n++) { for (const id of c.season.lists[2]) seen.add(id); c = nextSeason(finish(c, LOSE)); }
   for (const id of create().leagues[2]) assert.ok(seen.has(id), id);
+});
+
+test('with 10 teams the clubs of every league take turns', () => {
+  // The child wins, loses, or ends in the middle, so it is in every league and on every place.
+  for (const result of [WIN, LOSE, (day) => (day % 2 ? [9, 7] : [6, 10])]) for (const legs of [1, 2]) for (let seed = 1; seed <= 5; seed++) {
+    let c = create({ seed, legs });
+    const start = c.leagues, seen = new Set(c.season.lists.flat()), waiting = new Map(start.flatMap((list) => list.slice(10)).map((id) => [id, 1]));
+    for (let n = 1; n < 10; n++) {
+      c = nextSeason(finish(c, result));
+      checkCareer(c, `season ${n + 1}`);
+      const plays = new Set(c.season.lists.flat());
+      assert.equal(plays.size, 30);
+      for (const id of c.leagues.flat()) { if (plays.has(id)) seen.add(id); waiting.set(id, plays.has(id) ? 0 : (waiting.get(id) || 0) + 1); }
+      assert.ok(Math.max(...waiting.values()) <= 4, 'nobody rests for more than four seasons'); // eight rest, two come back each year
+    }
+    for (const id of start.flat()) assert.ok(seen.has(id), `${id} has never played in ten seasons`);
+  }
+});
+
+test('who rests: the two lowest who stay in the league, and the child never', () => {
+  const places = new Set();
+  for (let seed = 1; seed <= 40; seed++) {
+    let c = create({ seed });
+    for (let n = 0; n < 4; n++) {
+      c = finish(c, !n && seed % 2 ? WIN : (day) => [day % (2 + seed % 4) ? 5 : 12, 8]); // in league 2 or 3, mostly in the lower half
+      const end = seasonEnd(c), next = nextSeason(c);
+      for (const l of LEAGUES) {
+        const order = table(c, l).map((r) => r.id), stay = order.filter((id) => id !== OWN && leagueOf(next, id) === l);
+        assert.deepEqual(end.rest[l], stay.slice(-2));
+        assert.deepEqual(next.leagues[l - 1].slice(10), [...c.leagues[l - 1].slice(12), ...end.rest[l]], 'the queue moves on by two');
+        assert.deepEqual(end.back[l], c.leagues[l - 1].slice(10, 12));
+      }
+      places.add(`${end.league} ${end.place}`);
+      c = next;
+    }
+  }
+  assert.ok(['3 9', '3 10', '2 7', '2 8'].every((p) => places.has(p)), [...places].sort().join()); // also where somebody else would rest
+});
+
+test('a season with 18 teams between two short ones, and a save of version 5.5, keep the turns', () => {
+  let c = nextSeason(finish(create()), { teams: 18 });
+  assert.equal(c.season.lists.flat().length, 54);
+  c = finish(c);
+  assert.deepEqual([seasonEnd(c).rest, seasonEnd(c).back], [{ 1: [], 2: [], 3: [] }, { 1: [], 2: [], 3: [] }]);
+  c = nextSeason(c, { teams: 10 });
+  checkCareer(c);
+  const saves = cleanCareers(JSON.parse(readFileSync(new URL('./fixtures/careers-5.5.json', import.meta.url), 'utf8')));
+  for (const old of [c, ...saves.slots.filter(Boolean)]) {
+    let run = old;
+    const seen = new Set(run.season.lists.flat());
+    for (let n = 0; n < 5; n++) { run = nextSeason(finish(run), { teams: 10 }); checkCareer(run); for (const id of run.season.lists.flat()) seen.add(id); }
+    assert.equal(seen.size, 54);
+  }
 });
 
 test('the length can change before every season, and the child stays in its league and never rests', () => {
