@@ -2,7 +2,7 @@
 import { AWAY, HALF_SECONDS, HOME, STEP } from './shared/constants.js';
 import { cleanTeam, dressPair, dressTeams, readyTeam, rivalTeam } from './shared/team.js';
 import { COUNTRIES, cleanProgress, countryOf, isOpen, needsHelp, nextCountry, playable, recordResult, worldCup } from './shared/world.js';
-import { LESSONS, PRACTICE, PRACTICE_HALF, cleanSchool, createTasks, drillStars, lessonOf, recordLesson } from './shared/school.js';
+import { LESSONS, PRACTICE, PRACTICE_HALF, cleanSchool, createTasks, drillStars, isNewPlayer, lessonOf, recordLesson } from './shared/school.js';
 import { detectLanguage, setLanguage } from './shared/i18n.js';
 import { createPlayer, createRecorder } from './shared/replay.js';
 import { createToss, nextScene } from './shared/toss.js';
@@ -178,7 +178,14 @@ function finishLesson() {
   if (result.finished) view.trophy(3); // after setMode, which hides it
 }
 // New players are asked once whether they want to learn the game first. '?welcome=0' leaves it out, for tests.
-const isNew = () => !school.asked && params.get('welcome') !== '0' && !Object.keys({ ...school.stars, ...progress.stars, ...progress.losses }).length;
+// to: 'world' | 'career', where the child wanted to go. After the answer the same button leads there. -> true when the question is on the screen
+function askNew(to) {
+  if (params.get('welcome') === '0' || !isNewPlayer(school, progress, careers)) return false;
+  school = { ...school, asked: true };
+  saveSchool();
+  view.setMode('menu'); ui.showWelcome(to); setMode('welcome');
+  return true;
+}
 let goal = country; // the country that the map shows first
 
 // The World Cup: first the ceremony, once for every new metal, and always in the ranking.
@@ -389,12 +396,7 @@ const ui = createUI(document.getElementById('ui'), {
     audio.unlock();
     lesson = null;
     match = newMatch();
-    if (isNew()) {
-      school = { ...school, asked: true };
-      saveSchool();
-      view.setMode('menu'); ui.showWelcome(); setMode('welcome');
-      return;
-    }
+    if (askNew('world')) return;
     view.setMode('map');
     const next = nextCountry(progress);
     showMap(goal, { open: true, fly: landed !== next }); landed = next;
@@ -409,7 +411,7 @@ const ui = createUI(document.getElementById('ui'), {
     match = newMatch();
     view.setMode('menu'); ui.showSchool(); setMode('school');
   },
-  onCareer() { audio.unlock(); showSaves(); },
+  onCareer() { audio.unlock(); if (!askNew('career')) showSaves(); },
   onCareerOpen(i) { slot = i; showCareer(); },
   onCareerNew(i) { ui.career.showPick({ slot: i, own: own(), difficulty: settings.difficulty }); },
   onCareerDelete(i) { careers = putCareer(careers, i, null); saveCareers(); showSaves(); },

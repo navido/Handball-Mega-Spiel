@@ -61,10 +61,11 @@ Progress is `{ stars: { id: 1..4 }, losses: { id: n }, cup?: 1..4 }`. `main.js` 
 ## Training: `src/shared/school.js`
 
 `LESSONS` is the order: move, pass, shoot, defend, save, seven, match. The last one is a short real match (`PRACTICE`), always easy. The others are drills of the sim.
-All lessons are open from the start and can be repeated. The menu has a button for them. New players are asked once, on the first "play" (`isNew()` in `main.js`).
+All lessons are open from the start and can be repeated. The menu has a button for them. New players are asked once whether they want to learn the game first, on the first "play" or "career" (`askNew()` in `main.js`). New is who has played nothing yet: no lesson, no match of the world trip, no matchday of a career. After the answer the child lands where it wanted to go: "play now" leads there at once, and the button at the end of the training leads there too. In the menu this wish is forgotten, and the training leads to the world trip again.
 Saved form: `{ stars: { lessonId: 1..3 }, asked: bool }`. `main.js` stores it on the device only. The training never changes the progress of the world trip.
 
     cleanSchool(anything), nextLesson(school), schoolStars(school)
+    isNewPlayer(school, progress, careers) -> bool
     drillStars(state.drill) -> 1..3       // few mistakes = more stars. In 'move' the time counts
     createTasks() -> { list: [{ id, need, done }], event(ev), stars }   // the tasks of the practice match
     recordLesson(school, id, stars) -> { school, stars, next, finished }
@@ -206,7 +207,9 @@ Rules for the screens:
 
 The pick screen has two pages. `[data-do=next]` goes from the team to the season. `[data-do=create]` is at the same place and starts the career, but not within 350 ms (`TURN_GUARD`), so that a double tap does not start it. Tests have to wait as well. `[data-do=team]` goes back.
 
-In the result of the child's match both teams wear the kits of the match, from `dressPair()`.
+In the result of the child's match both teams wear the kits of the match, from `dressPair()`. The child's team stands first there, also after an away match, so that the result reads the same as in the match and on the end card. A small house or bus says where it was. In all other results the home team stands first. `sides()` in `table.js` decides both, for the eyes and for screen readers. `matchday()` of `league.js` always gives the home team first.
+
+The end of the season can be left with the two `data-act` buttons. The finished season stays in the save: the child finds it again behind the table and goes on from there.
 
  The difficulty "legend" (`data-v="legend"`) is hidden by `ui/index.js` until the world trip has opened it.
 
@@ -226,7 +229,7 @@ Look at a screen in the browser without the 3D view:
 
 | Option | What happens |
 |---|---|
-| `onCareer()` | the saves. The running career is forgotten, and the teams and the hall of the world trip come back |
+| `onCareer()` | the question for a new player, see Training. Then the saves. The running career is forgotten, and the teams and the hall of the world trip come back |
 | `onCareerOpen(slot)`, `onCareerCreate(slot, choice)` | the career runs, the table opens |
 | `onCareerNew(slot)` | the choice of the team |
 | `onCareerDelete(slot)` | deletes the save, shows the saves again |
@@ -575,7 +578,7 @@ What a gesture means depends on the state:
     ui.showMenu() / ui.showWorld(countryId) / ui.showTeam() / ui.showIntro(countryId | { club, mine }) / ui.showMatch() / ui.showPause({ duel, career }) / ui.showHalftime(state) / ui.showEnd(state, result of recordResult | { duel } | { career: true })
     ui.showRank() / ui.showFinal() // world ranking, ceremony of the World Cup (rank.js)
     ui.moveMap(view.mapSpots())   // every frame of the map
-    ui.showWelcome() / ui.showSchool() / ui.showLesson(state, { ...result of recordLesson, id, tasks })
+    ui.showWelcome('world' | 'career') / ui.showSchool() / ui.showLesson(state, { ...result of recordLesson, id, tasks })
     ui.startLesson(id | null) // before showMatch(): shows the task instead of the score, and the finger for the gestures of this lesson
     ui.setSchool(school) / ui.setTasks(tasks.list)
     ui.offerReplay(any, now) / ui.showReplay({ team, player, why })
