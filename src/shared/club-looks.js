@@ -291,7 +291,7 @@ const LOOKS = {
   oranienburg: { // an orange with the top of a castle
     short: 'ORA', style: 'balanced',
     crest: ['round', 'orange', 'star', `M5 0h3.500v2.200h1.700V0h3.600v2.200h1.700V0H19v5c3 1.700 4.700 5 4.700 8.200C23.700 19.500 18.500 24 12 24S.3 19.500.3 13.200C.3 10 2 6.700 5 5zM12.800 13V6.500a8 8 0 0 1 4.700 1.900zM13.900 14.100l4.700-4.700a8 8 0 0 1 2 4.700zM13.900 15.700h6.700a8 8 0 0 1-2 4.700zM12.800 16.800l4.700 4.700a8 8 0 0 1-4.700 1.500zM11.200 13V6.500a8 8 0 0 0-4.700 1.900zM10.100 14.100 5.400 9.400a8 8 0 0 0-2 4.700zM10.100 15.700H3.400a8 8 0 0 0 2 4.700zM11.200 16.800l-4.700 4.700a8 8 0 0 0 4.700 1.500z`],
-    kit: 'orange white white stripes', away: 'white orange orange',
+    kit: 'orange white white dots', away: 'white orange orange',
     team: ['Oda 12 1rb', 'Jannik 3 1gs', 'Shirin 5 3kl', 'Leopold 9 2bs', 'Vanessa 14 5kt', 'Quentin 18 1bc', 'Djamila 26 6kc'],
   },
   hildesheim: { // a rose
