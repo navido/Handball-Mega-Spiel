@@ -96,6 +96,8 @@ export function tune({ difficulty = 'normal', level = 0, style = 'balanced', hel
 export const SPEED = { sprint: 8.2, back: 7.8, ball: 7, set: 4.1, homeDef: 4.6, step: 7.5, run: 5.6 };
 export const TIME = {
   goal: 2.5, // celebration
+  slowClock: 0.5, // pace of the clock from a goal to the throw-off. It stands still during the six seven gesture
+  lastKickoff: 1, // with less than this on the clock the throw-off is not taken any more: the teams wait for the whistle
   sixSeven: 3.6, // six seven gesture: 0.6 for the camera to arrive, then 3 seconds
   idle: 12, // seconds without a command until the HOME carrier acts alone
   idleNext: 3, // ... and until it acts again

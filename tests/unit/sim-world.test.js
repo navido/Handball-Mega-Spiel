@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { COUNTRIES } from '../../src/shared/world.js';
 import { playMatch } from './sim-bots.js';
 
-const N = Number(process.env.SIM_MATCHES) || 12;
+const N = Number(process.env.SIM_MATCHES) || 60; // the last country is won in about two of three matches, so fewer matches say nothing
 function wins(country, difficulty, help = false) {
   let won = 0;
   for (let seed = 1; seed <= N; seed++) {

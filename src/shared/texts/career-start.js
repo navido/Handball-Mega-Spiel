@@ -9,7 +9,7 @@ export default {
   en: {
     'career.start.title': 'Career', 'career.start.hint': 'Take your team to League 1!', 'career.start.slot': 'Career {n}',
     'career.start.new': 'New career', 'career.start.go': 'Continue',
-    'career.start.over': 'Finished!', 'career.start.played': '{n} of {of} matches played',
+    'career.start.over': 'Done!', 'career.start.played': '{n} of {of} matches played',
     'career.start.delete': 'Delete', 'career.start.sure': 'Really delete it?', 'career.start.yes': 'Yes, delete', 'career.start.no': 'No, keep it',
   },
 };

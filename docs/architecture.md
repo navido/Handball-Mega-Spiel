@@ -129,7 +129,7 @@ The only export. Every club is made by hand: one block for each in `LOOKS`, with
 
     simulate({ home, away, rng, league }) -> [goals of home, goals of away]
 
-`home` and `away` are levels from `levelOf()`, 0..1 and in one league at most 0.4 apart. `league.js` has already put the form into them with `withForm()`. `rng` is the only source of chance, and any number of draws is fine. The home advantage is inside of `simulate()`. A match is a row of attacks, each one a goal or not. `tests/unit/league-sim.test.js` measures the goals of `career-goal.md`: each team 5 to 14 goals, about 1 draw in 10, the best team wins the league in about half of the seasons. Measure whole seasons with `createCareer()`, `recordMatchday()` and `nextSeason()`.
+`home` and `away` are levels from `levelOf()`, 0..1 and in one league at most 0.4 apart. `league.js` has already put the form into them with `withForm()`. `rng` is the only source of chance, and any number of draws is fine. The home advantage is inside of `simulate()`. A match is a row of attacks, each one a goal or not. `tests/unit/league-sim.test.js` measures the goals of `career-goal.md`: each team 4 to 12 goals, 7.8 on average, about 1 draw in 10, the best team wins the league in about half of the seasons. Measure whole seasons with `createCareer()`, `recordMatchday()` and `nextSeason()`.
 `simulate()` knows nothing about form or scorers.
 
 ### Form: `src/shared/league-form.js`
@@ -145,7 +145,7 @@ The only export. Every club is made by hand: one block for each in `LOOKS`, with
 - Form counts only in simulated matches. `nextMatch().level` is the plain strength, so the child's matches are as hard as before.
 - Each match counts as its points minus the points that were to be expected, the newest one most. So form brings runs but never a snowball: over a season it is zero for strong and weak teams.
 - At most 0.12 for five wins that nobody has expected. A league is 0.35 to 0.4 wide.
-- Measured over 500 seasons with 18 teams, home and away: 43% of the teams have five wins in a row once in a season, 39% without form. The strongest team is champion in 46%, 50% without form. `tests/unit/league-form.test.js` checks it.
+- Measured over 500 seasons with 18 teams, home and away: 43% of the teams have five wins in a row once in a season, 38% without form. The strongest team is champion in 45%, 50% without form. `tests/unit/league-form.test.js` checks it.
 - The targets of `tests/unit/league-sim.test.js` must still be met with form.
 
 ### Scorers: `src/shared/league-scorers.js`
@@ -154,7 +154,7 @@ The only export. Every club is made by hand: one block for each in `LOOKS`, with
     rankScorers({ matches: [{ home: id, away: id, scorers }], team }) -> [{ place, id, player: 0..6, goals, mine }]
 
 - Every club has a star and a second shooter. They come only from the id of the club and the position, so they are the same in every match, season and career. **Never change the id of a club or the order of its players:** the stars depend on both. The own team has no star: where its real scorers are missing, all field players score alike.
-- The star makes about 20 to 38% of the goals of its club. The best one of a league has 3 to 4.2 goals in a match on average. `tests/unit/league-scorers.test.js` measures whole seasons.
+- The star makes about 20 to 38% of the goals of its club. The best one of a league has 2.6 to 3.6 goals in a match on average. `tests/unit/league-scorers.test.js` measures whole seasons.
 - `player` is the place in `players` of the team, the position is `ROLES[player]`, 0 is the keeper. Every player of a club is the same person for the whole career.
 - Every match has its own `rng`, made from the seed, the season, the day, the league and the match. So scorers never change a result.
 - The players of 'own' are not known here. Names come from `teamFor(id, own).players[player].name` in the UI.
@@ -527,7 +527,7 @@ Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands
 
     phase: 'kickoff' | 'play' | 'seven' | 'goal' | 'halftime' | 'shootout' | 'end'
     phaseT                 // seconds in this phase
-    half: 1|2, clock       // clock = seconds left in this half, runs only in 'play' and 'seven'
+    half: 1|2, clock       // clock = seconds left in this half, see Clock
     score: [n, n], possession: 0|1
     slowmo                 // 1 = normal, smaller while an opponent shot flies, and for a short time while the child aims
     passive                // true = passive play: the attack takes too long. The referees raise an arm
@@ -564,6 +564,27 @@ Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands
     { type: 'defend', target: id | null }    // AWAY has the ball. Tap an opponent: a defender tackles or blocks, the steered one if near. null = ball carrier
     { type: 'save', z: -1..1, h: 0..1 }      // AWAY shot is in the air, or their seven-metre throw is near
     { type: 'resume' }                       // leaves 'halftime'
+
+### Clock
+
+`clockPace()` in `rules.js` says how fast the clock runs: clock seconds per second of the match.
+
+| When | Pace |
+|---|---|
+| From the throw-off on, also before and after a seven-metre throw | 1 |
+| After a goal: the phase 'goal' and the phase 'kickoff' that follows it | 0.5 (`TIME.slowClock`) |
+| During the six seven gesture (somebody has the anim 'sixseven', only at 7:6 and 6:7) | 0. After it 0.5 as after every goal |
+| Before the throw-off of a half, at half-time, in a shoot-out and in the drills | 0 |
+
+- A half has 90 seconds on the clock. A normal goal costs about 2 of them, not 4.
+- **Slow motion:** the clock counts seconds of the match, not of the room. While a shot flies or the child aims, the whole match is slower, and so is the clock. After a goal `slowmo` is always 1, so the two never multiply. A replay, a pause and the short stop after a hit hold the match, so they hold the clock too.
+- A suspension runs with the clock, also at half speed.
+- **The time is over during a shot or before a seven-metre throw:** the throw still counts. Then the half is over, and nobody gets a rebound.
+- **The time is over during the joy about a goal:** the goal counts. Nobody runs back, the scorers cheer to the end of `TIME.goal`, and only then comes the whistle.
+- **The time is over on the way to the throw-off:** the whistle comes at once. With less than `TIME.lastKickoff` seconds left there is no throw-off any more: the teams stand ready, and the whistle comes at most 2 seconds later. So no throw-off is whistled off in the same moment.
+- The HUD shows the clock a little paler in the phases 'goal' and 'kickoff' (`isClockCalm()` in `src/ui/logic.js`). So a slow or standing clock looks calm and not broken.
+- In a duel only the host counts. The guest shows the clock of the snapshots.
+- `tests/unit/sim-clock.test.js` checks all of this.
 
 ### Defence of HOME: `src/sim/defence.js`
 

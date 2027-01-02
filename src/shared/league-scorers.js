@@ -15,7 +15,7 @@
 //
 // league.js calls both and stores the scorers. So a change here never changes a match that was already played.
 //
-// How: every player has an aim, about the goals of a normal match. It comes only from the id of the club and the position, so the star
+// How: every player has an aim, a share of the TEAM goals of a good match. It comes only from the id of the club and the position, so the star
 // of a club is the same in every match, season and career. Each goal falls in one of the two halves and goes to somebody who is on the
 // court then, see LINEUP. CB and PV play both halves, so their aim is spread over both.
 import { LINEUP, ROLES } from './constants.js';
@@ -27,7 +27,7 @@ const STAR_AT = { LW: 2, LB: 3, CB: 6, RB: 3, RW: 2, PV: 4 }; // how often the s
 const STAR = [2.5, 3.1]; // aim of the star. Each club has its place in between: a few have one big star, others two good shooters
 const SECOND = [2.1, 1.4]; // the bigger the star, the smaller the second one
 const OTHERS = [0.6, 1.4]; // before they share what the two leave
-const TEAM = 9; // all aims of a team together
+const TEAM = 9; // all aims of a team together. Only the shares count, not how many goals a team scores
 const HALF = 1.25; // who plays only one half throws more often in it. So a star on the wing can win the list too
 const MOOD = [0.7, 1.3]; // good and bad days: the aim of a player in one match is multiplied by this
 

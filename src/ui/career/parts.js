@@ -94,7 +94,7 @@ export function createLeagues(node, on) {
 }
 
 // Texts in one line that get smaller instead of being cut, because every device has another font. Most of them fit as they are.
-const FIT = 'u,.hms-cseason h2,.hms-cchampion h2,.hms-ccabinet h3,.hms-cseason [data-length] b,.hms-cpick [data-club] small', SMALLEST = 0.75;
+const FIT = 'u,.hms-cseason h2,.hms-cchampion h2,.hms-ccabinet h3,.hms-cseason [data-length] b,.hms-cpick [data-club] small,.hms-cscorers .who small,.hms-ceuro .note,.hms-ctable .next small,.hms-cpick .time span', SMALLEST = 0.75;
 // Looks after all screens in nodes: when a text changes, when a screen opens and when the size of the window changes. It runs before the browser paints.
 export function keepFitting(nodes) {
   const win = nodes[0].ownerDocument.defaultView;

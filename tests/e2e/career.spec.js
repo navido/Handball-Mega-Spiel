@@ -100,6 +100,7 @@ test('a whole season from the first tap to the next season, and the world trip s
   const table = page.locator('[data-screen=careerTable]'), heading = table.locator('.top h3');
   await expect(heading).toHaveText('3. Liga'); // nobody has earned a place yet
   await expect(table.locator('.me i')).toHaveText('');
+  const LOST = 3; // one defeat, but not against the strongest rival: with this seed they would be first then
   for (let day = 1; day <= 9; day++) {
     const next = await page.evaluate(() => { const { season, team } = __game.career, d = season.plan[season.results.length], i = season.lists[2].indexOf(team), m = d.find((x) => x.includes(i)); return { home: m[0] === i, opponent: season.lists[2][m[0] === i ? m[1] : m[0]], stadium: __game.view.stadium, fans: __game.career.fans }; });
     await kickOff(page);
@@ -107,7 +108,7 @@ test('a whole season from the first tap to the next season, and the world trip s
     expect(await scene(page)).toEqual(['usa', hall, 'own', next.opponent]);
     expect(next.stadium).toMatchObject({ id: hall, size: 1 }); // it was there before the kick-off, and it is small in league 3
     if (next.home) expect(next.stadium.fill).toBe(next.fans);
-    const [end, us, them] = await finish(page, day === 2 ? [5, 9] : [15, 4]);
+    const [end, us, them] = await finish(page, day === LOST ? [5, 9] : [15, 4]);
     expect(end).toBe('end');
     // stored at once: a child who closes the game now loses nothing
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('handball-mega-spiel-career-1')).slots[0].season.results);
@@ -116,7 +117,7 @@ test('a whole season from the first tap to the next season, and the world trip s
     const card = page.locator('[data-screen=end]');
     await expect(card.locator('button:visible')).toHaveText(['Zur Tabelle']);
     await expect(card.locator('[data-r=stars]')).toBeHidden();
-    await expect(card.locator('[data-r=text]')).toHaveText(day === 2 ? 'Das nächste Spiel packst du!' : '2 Punkte für dein Team!');
+    await expect(card.locator('[data-r=text]')).toHaveText(day === LOST ? 'Das nächste Spiel packst du!' : '2 Punkte für dein Team!');
     await card.getByRole('button', { name: 'Zur Tabelle' }).tap();
     await expect(table.locator('.own')).toBeVisible(); // first the results, then the table
     await expect(table.locator('.top h3')).toHaveText(`Spieltag ${day}`);

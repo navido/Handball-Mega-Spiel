@@ -106,7 +106,7 @@ export const euroCss = `
 .hms-ceuro .top{flex:none;display:flex;align-items:center;height:23px;padding:0 6px 0 4px;white-space:nowrap}
 .hms-ceuro .top h3{flex:1;font-size:16px;font-weight:900}
 .hms-ceuro .mine h3{color:var(--sun)}
-.hms-ceuro .top span{font-size:12px;color:#b9c6f5;display:flex;justify-content:flex-end}
+.hms-ceuro .top span{font-size:12px;letter-spacing:-.04em;color:#b9c6f5;display:flex;justify-content:flex-end}
 .hms-ceuro .top span,.hms-ceuro .num{width:46px;flex:none;text-align:right;font-variant-numeric:tabular-nums}
 .hms-ceuro .groups ol{flex:1;display:flex;flex-direction:column;gap:${GAP}px}
 .hms-ceuro .row{position:relative;display:flex;flex:1 0 20px;max-height:38px;border-radius:8px;background:rgba(255,255,255,.05);font-size:15px;font-weight:800;line-height:1.2}

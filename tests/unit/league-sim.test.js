@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createCareer, isOver, LEAGUES, LENGTHS, levelOf, matchday, matchdays, nextMatch, nextSeason, recordMatchday, table } from '../../src/shared/league.js';
 import { simulate } from '../../src/shared/league-sim.js';
 import { createRng } from '../../src/shared/rng.js';
+import { playMatch } from './sim-bots.js';
 
 const between = (value, low, high, what) => assert.ok(value >= low && value <= high, `${what}: ${value}, expected ${low} to ${high}`);
 const share = (list, check) => list.filter(check).length / list.length;
@@ -38,14 +39,23 @@ const runs = new Map(LENGTHS.map((l) => [l.id, { ...l, ...measure(l, CAREERS[l.i
 test('goals, draws and the home advantage are like in played matches, for every length', () => {
   for (const { id, matches } of runs.values()) {
     const goals = matches.flatMap((m) => m.goals);
-    between(mean(goals), 8.5, 9.8, `${id} goals of a team`);
-    between(spread(goals), 2, 3, `${id} spread of the goals`);
-    between(share(goals, (n) => n >= 5 && n <= 14), 0.94, 1, `${id} teams with 5 to 14 goals`);
-    assert.ok(goals.every((n) => Number.isInteger(n) && n >= 1 && n <= 19), `${id} no 0 and no 20`);
+    between(mean(goals), 7.3, 8.4, `${id} goals of a team`);
+    between(spread(goals), 1.8, 2.7, `${id} spread of the goals`);
+    between(share(goals, (n) => n >= 4 && n <= 12), 0.94, 1, `${id} teams with 4 to 12 goals`);
+    assert.ok(goals.every((n) => Number.isInteger(n) && n >= 1 && n <= 16), `${id} no 0 and no 17`);
     between(share(matches, (m) => m.lead === 0), 0.08, 0.13, `${id} draws`);
     between(share(matches, (m) => Math.abs(m.lead) >= 7), 0.03, 0.12, `${id} clear wins`);
     between(share(matches.filter((m) => m.lead), (m) => m.lead > 0), 0.55, 0.6, `${id} home wins of the decided matches`);
   }
+});
+
+// The numbers of league-sim.js are set by hand. This tells when the match itself has changed, for example its clock.
+test('the results look like the matches of a child against an equal opponent', () => {
+  const played = Array.from({ length: 60 }, (_, i) => [...playMatch({ seed: 700 + i, difficulty: 'normal', skill: 'average', level: 0.5 }).match.state.score]).flat();
+  const rng = createRng(11), simulated = Array.from({ length: 5000 }, () => simulate({ home: 0.5, away: 0.5, rng, league: 2 })).flat();
+  console.log(`# goals of a team: played ${mean(played).toFixed(2)}, simulated ${mean(simulated).toFixed(2)}, spread ${spread(played).toFixed(2)} and ${spread(simulated).toFixed(2)}`);
+  between(mean(simulated) - mean(played), -0.9, 0.9, 'more goals than in played matches');
+  between(spread(simulated) - spread(played), -0.6, 0.6, 'wider spread than in played matches');
 });
 
 test('home teams win more often than guests of the same strength, on every level', () => {
@@ -91,7 +101,7 @@ test('the results stay plausible over many seasons with promotion and relegation
     career = playSeason(career, rng);
     for (const league of LEAGUES) {
       const rows = table(career, league);
-      between(mean(rows.map((r) => r.goalsFor / r.played)), 8.3, 10, `goals in season ${i + 1}`);
+      between(mean(rows.map((r) => r.goalsFor / r.played)), 7.1, 8.6, `goals in season ${i + 1}`);
       between(rows[0].points - rows.at(-1).points, 12, 34, `points between first and last in season ${i + 1}`);
     }
     career = nextSeason(career);

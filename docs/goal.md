@@ -9,6 +9,7 @@ We are building a handball action game for children aged 7 to 10. They play with
 | Gameplay | Action, a full match of 4 against 4 plus keepers, against the computer. Two children can also play against each other on two phones in the same Wi-Fi. Two players change at half-time, so all seven get to play |
 | Length | 3 to 5 minutes per match, two halves of 90 seconds |
 | Format | Landscape |
+| Clock | As in handball it keeps running after a goal, but at half speed until the throw-off. It stands still only for the six seven gesture |
 | Attack | Players run automatically, the left thumb can steer them. Tap to pass. Drag to aim, let go to shoot |
 | Defence | The left thumb can steer the defender. Tap to block and win the ball, swipe to save a shot |
 | Rules | Goal area, seven-metre throws and suspensions. The game handles the rest automatically |

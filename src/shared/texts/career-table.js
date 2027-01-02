@@ -8,7 +8,7 @@ export default {
     'career.table.rowNew': '{team}. Noch kein Spiel.',
     'career.table.climb': 'Hoch von Platz {from} auf Platz {to}!', 'career.table.fall': 'Runter von Platz {from} auf Platz {to}.', 'career.table.same': 'Du bleibst auf Platz {to}.',
     'career.table.day': 'Spieltag {n}', 'career.table.result': '{home} gegen {away}: {a} zu {b}', 'career.table.none': 'Noch kein Spiel. Leg los!',
-    'career.table.win': 'Sieg! +2 Punkte', 'career.table.draw': 'Remis! +1 Punkt', 'career.table.loss': 'Nächstes Mal!',
+    'career.table.win': 'Sieg! +2 Punkte', 'career.table.draw': 'Unentschieden! +1', 'career.table.loss': 'Nächstes Mal!',
     'career.table.next': 'Dein nächstes Spiel', 'career.table.play': 'Anpfiff!', 'career.table.level': 'Wie schwer? {level}',
     'career.table.over': 'Saison vorbei!', 'career.table.end': 'Wer steigt auf?',
   },

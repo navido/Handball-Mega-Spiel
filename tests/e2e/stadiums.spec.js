@@ -1,5 +1,6 @@
 // The stadiums of the clubs in the finished game: view.setStadium(). What a single stadium must keep is in tests/unit/cities.test.js.
 import { test as base, expect } from '@playwright/test';
+import { STATES } from '../../dev/view/states.js';
 
 // Every test fails on an error, also of a shader, or on a request to another host.
 const test = base.extend({
@@ -57,6 +58,24 @@ test('a stadium works in every mode and quality, and stays inside the budget of 
   expect(r.info[3]).toMatchObject({ id: 'kassel', size: 3, fill: 1 });
   expect(r.info[3].name.length).toBeGreaterThan(3); expect(r.info[3].landmark.length).toBeGreaterThan(3);
   expect(r.back).toEqual(['japan', null]); expect(r.own).toBe('own');
+});
+
+test('the heaviest moments stay inside the budget: everybody has curly hair, every pass is open, and all players are in the picture of a seven-metre throw', async ({ page }) => {
+  await open(page, '&quality=high');
+  const attack = STATES.attack(); attack.passOptions = [1, 2, 4, 5, 6].map((id) => ({ id, open: 0.9 })); attack.aim = { z: 1.2, y: 1.6, chance: 0.8 };
+  for (const p of attack.players) Object.assign(p, { bench: false, out: 0, z: Math.min(p.z, 6) }); // nobody sits
+  const seven = STATES.sevenAway(); seven.shot = { team: 1, y: 1.5, z: 1, t: 0.4, eta: 0.6 };
+  for (const p of seven.players) if (p.id !== 0 && p.id !== 10) Object.assign(p, { bench: false, x: p.team ? 2 : -2, z: (p.id % 7 - 3) * 1.9 }); // they wait in the middle, as in a shoot-out
+  const most = await page.evaluate((states) => {
+    const { view, teams } = __game, out = {}; view.setTeams(teams.map((t) => ({ ...t, players: t.players.map((p) => ({ ...p, look: { ...p.look, hairStyle: 'curly' } })) })));
+    for (const id of ['potsdam', 'nantes', 'athen']) {
+      view.setStadium(id, { size: 3, fill: 1 }); view.setMode('menu'); for (let i = 0; i < 2; i++) view.render(null, 0.1);
+      const note = (name) => { const { calls, triangles } = view.stats(); out[`${id}: ${name}`] = [calls, triangles]; }; note('menu'); view.setMode('match');
+      for (const [name, state] of Object.entries(states)) { for (let i = 0; i < 12; i++) view.render(state, 0.1); view.event({ type: 'bounce' }); view.render(state, 0.02); note(name); }
+    }
+    return out;
+  }, { attack, seven });
+  for (const [name, [calls, triangles]] of Object.entries(most)) { expect.soft(calls, name).toBeLessThanOrEqual(110); expect.soft(triangles, name).toBeLessThanOrEqual(250000); }
 });
 
 test('a mistake in one stadium does not stop the game', async ({ page }) => {

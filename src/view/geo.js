@@ -65,6 +65,33 @@ export class Builder {
   box(w, h, d, o) { return this.add(new THREE.BoxGeometry(w, h, d), o); }
   ball(r, o, w = 10, h = 7) { return this.add(new THREE.SphereGeometry(r, w, h), o); }
 
+  // Leaves out the triangles that nobody can ever see, because they lie inside one of the balls of the same bone: half of every curl, the back of the eyes.
+  // balls = [[first index, end], ...] of the index list. Each of them is closed and has no dents, so a triangle with three corners inside is inside.
+  dropHidden(balls) {
+    const { p, i: index, si, sw } = this, at = (k) => [p[k * 3], p[k * 3 + 1], p[k * 3 + 2]], bone = (k) => (sw[k * 4] === 1 ? si[k * 4] : -1);
+    const solids = balls.map(([from, to]) => {
+      const mid = [0, 0, 0], faces = []; let r = 0;
+      for (let q = from; q < to; q++) at(index[q]).forEach((v, a) => { mid[a] += v / (to - from); });
+      for (let q = from; q < to; q += 3) {
+        const [a, b, c] = [0, 1, 2].map((e) => at(index[q + e])), u = b.map((v, e) => v - a[e]), w = c.map((v, e) => v - a[e]);
+        const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n) || 1;
+        faces.push([n[0] / l, n[1] / l, n[2] / l, (n[0] * a[0] + n[1] * a[1] + n[2] * a[2]) / l]); r = Math.max(r, Math.hypot(a[0] - mid[0], a[1] - mid[1], a[2] - mid[2]));
+      }
+      return { from, to, mid, r, faces, bone: bone(index[from]) };
+    });
+    const hidden = new Uint8Array(index.length / 3), covered = new Uint8Array(p.length / 3);
+    for (const { from, to, mid, r, faces, bone: own } of solids) {
+      if (own < 0) continue; // it bends
+      for (let k = 0; k < covered.length; k++) {
+        const x = p[k * 3], y = p[k * 3 + 1], z = p[k * 3 + 2], dx = x - mid[0], dy = y - mid[1], dz = z - mid[2];
+        covered[k] = dx * dx + dy * dy + dz * dz < r * r && bone(k) === own && faces.every((f) => f[0] * x + f[1] * y + f[2] * z < f[3] - 1e-4) ? 1 : 0;
+      }
+      for (let q = 0; q < index.length; q += 3) if ((q < from || q >= to) && covered[index[q]] && covered[index[q + 1]] && covered[index[q + 2]]) hidden[q / 3] = 1;
+    }
+    const kept = index.filter((_, q) => !hidden[Math.floor(q / 3)]);
+    this.i = kept; return this;
+  }
+
   // Vertical tube. rows from top to bottom: [y, radius x, radius z, centre x, centre z]
   // uvCell [u0, v0, u1, v1] wraps a texture around it; u = 0.25 is the front (+z), 0.75 the back.
   tube(rows, { color = '#fff', seg = 8, bone = 0, uvCell = null } = {}) {
