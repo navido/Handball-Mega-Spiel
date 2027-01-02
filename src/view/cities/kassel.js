@@ -5,7 +5,7 @@
 import { arcade, arch, battlement, block, brush, colonnade, cutOf, disc, extrude, fall, field, fir, flagpole, fountain, gableRoof, hill, loft, onWall, path, post, put, ringOf, road, sidesOf, spread, statue, tower, tree, windows } from '../kit/parts.js';
 
 const RED = '#d92f3a', WHITE = '#ffffff', STONE = '#dccba6', SHADE = '#b09c78', DARK = '#857459', LAWN = '#6fae54', SAND = '#e6d6b0';
-const BLUE = '#49aeea', PALE = '#bdeaff', DEEP = '#2c6c9c', POOL = '#3c9ad6', COPPER = '#22a074', PATINA = '#156650';
+const BLUE = '#00a0ea', PALE = '#bdeaff', DEEP = '#2c6c9c', POOL = '#3c9ad6', COPPER = '#22a074', PATINA = '#156650';
 
 // c of cutOf() = length of the cut corners. Wall 2 is the long side, 3 the slanting corner beside the entrance, 4 the front
 export default {
