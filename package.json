@@ -16,7 +16,7 @@
     "qrcode-generator": "2.0.4",
     "three": "0.128.0"
   },
-  "version": "6.0.0",
+  "version": "6.1.0",
   "license": "MIT",
   "description": "A 3D handball game for children, made as a hobby project"
 }

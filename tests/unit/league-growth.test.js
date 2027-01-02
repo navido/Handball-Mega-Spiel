@@ -88,7 +88,7 @@ test('the targets of the simulation stay true over many seasons', () => {
   const best = { '10x1': [0.38, 0.55], '18x1': [0.27, 0.45], '10x2': [0.48, 0.65], '18x2': [0.37, 0.55] }; // 180 to 1200 seasons each
   for (const [id, list] of careers) {
     const years = list.flat(), matches = years.flatMap((y) => y.matches), ranks = years.flatMap((y) => y.ranks), teams = Number(id.split('x')[0]);
-    between(mean(matches.flat()), 8.5, 9.8, `${id} goals of a team`);
+    between(mean(matches.flat()), 7.3, 8.4, `${id} goals of a team`);
     between(share(matches, ([h, a]) => h === a), 0.08, 0.13, `${id} draws`);
     between(share(matches.filter(([h, a]) => h !== a), ([h, a]) => h > a), 0.55, 0.6, `${id} home wins of the decided matches`);
     between(share(ranks, (r) => r === 0), ...best[id], `${id} the strongest team is champion`);

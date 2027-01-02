@@ -130,6 +130,27 @@ test('the guest sees a smooth match, reaches the break and can play', () => {
   assert.deepEqual([c.guest.state.phase, c.guest.state.half], ['kickoff', 2]);
 });
 
+test('both phones show the same clock, also after a goal while it is slow', () => {
+  const slow = [], off = [];
+  for (let seed = 1; seed <= 3; seed++) {
+    const c = connect(seed, 40), bots = [createBot(c.host, 'good', seed), createBot({ get state() { return c.guest.state; }, command: () => false }, 'idle', 1)];
+    let old = null, mark = null; // mark = one second in the middle of the joy
+    for (let i = 0; i < 60 * 150 && c.guest.state.phase !== 'halftime'; i++) {
+      if (c.host.state.phase !== 'halftime') bots[0](1 / 60);
+      c.frame(1 / 60);
+      const { clock, phase, phaseT } = c.guest.state;
+      if (c.host.state.phase !== 'halftime') off.push(clock - c.host.state.clock);
+      if (old) assert.ok(clock <= old.clock + 1e-9, 'it never goes back');
+      if (!mark && phase === 'goal' && phaseT > 1 && clock > 2) mark = { clock, until: i + 60 };
+      if (mark?.until === i) { slow.push(mark.clock - clock); mark = null; }
+      old = { clock };
+    }
+  }
+  assert.ok(Math.max(...off.map(Math.abs)) < 0.25, `${Math.max(...off.map(Math.abs))} s apart`);
+  assert.ok(slow.length > 2);
+  for (const s of slow) assert.ok(Math.abs(s - 0.5) < 0.05, `${s} s in a second`);
+});
+
 test('a lifted thumb arrives although the match has stopped, but nothing else does', () => {
   const c = connect(2);
   for (let i = 0; i < 300; i++) c.frame(1 / 60);

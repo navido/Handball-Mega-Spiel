@@ -57,7 +57,17 @@ export function lineUp(m, team) {
   giveBall(m, c);
 }
 
-function startKickoff(m, team) {
+// How fast the clock runs: match seconds per second of the match. The slow motion is not in here: main.js gives the sim fewer steps then.
+export function clockPace(m) {
+  const { phase, shootout } = m.state;
+  if (m.drill || shootout) return 0;
+  if (phase === 'play' || phase === 'seven') return 1;
+  if (phase === 'goal') return m.star ? 0 : TIME.slowClock;
+  return phase === 'kickoff' && m.afterGoal ? TIME.slowClock : 0; // a half starts with its throw-off
+}
+
+function startKickoff(m, team, afterGoal = false) {
+  m.afterGoal = afterGoal;
   m.setPhase('kickoff');
   m.state.possession = team;
   m.newAttack(team);
@@ -76,6 +86,7 @@ export function updateKickoff(m) {
   if (s.ball.owner === gk.id) throwPass(m, gk, c, true);
   const ready = s.ball.owner === c.id && Math.hypot(c.x, c.z) < 0.6 && s.phaseT > 1.2;
   if (!ready && s.phaseT < 4.5) return;
+  if (m.afterGoal && s.clock < TIME.lastKickoff) return; // step() ends the half in a moment
   if (s.ball.owner !== c.id) giveBall(m, c);
   m.setPhase('play');
   m.newAttack(team);
@@ -140,11 +151,12 @@ export function updateGoal(m) {
     m.star = null;
     s.phaseT = 0.9; // go on with the run back of a normal goal
   }
+  const over = s.clock <= 0; // nobody runs back any more, the joy goes on until the whistle
   for (const p of s.players) {
     if (offCourt(p)) continue;
-    if (s.phaseT < 0.9) {
+    if (s.phaseT < 0.9 || over) {
       goTo(m, p, p.x, p.z, 1);
-      if (p.team === m.scorer) hop(m, p);
+      if (p.team === m.scorer && !(over && p.speed > 1)) hop(m, p); // nobody can stop in the air
     } else if (p !== gk) {
       if (p.anim === 'sad' && s.phaseT > 1.3) setAnim(p, 'run');
       if (p.anim === 'cheer' && s.phaseT > 2) setAnim(p, 'run');
@@ -161,7 +173,7 @@ export function updateGoal(m) {
   if (s.phaseT < TIME.goal) return;
   for (const p of s.players) if (p.anim === 'cheer' || p.anim === 'sad') setAnim(p, 'idle');
   if (s.clock <= 0) return endHalf(m);
-  startKickoff(m, 1 - m.scorer);
+  startKickoff(m, 1 - m.scorer, true);
 }
 
 // ---- Half time and end ------------------------------------------------------
@@ -247,11 +259,12 @@ function suspend(m, p) {
   m.emit('suspension', { team: p.team, player: p.id });
 }
 
-export function updateSuspensions(m, dt, running) {
+// tick: seconds that the clock has moved. A suspension stops and slows down with it.
+export function updateSuspensions(m, tick) {
   for (const p of m.state.players) {
     if (m.body[p.id].comingBack) goTo(m, p, p.x, 8.5, 6); // over the side line first
     if (!(p.out > 0)) continue;
-    if (running) p.out = Math.max(0, p.out - dt);
+    p.out = Math.max(0, p.out - tick);
     if (p.out <= 0) m.body[p.id].comingBack = true;
     else goTo(m, p, seat(p), 11, 6);
     if (p.out > 0 && p.z > 10.85) p.z = 11;

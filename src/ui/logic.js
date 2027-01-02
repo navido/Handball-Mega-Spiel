@@ -40,6 +40,9 @@ export function countUp(score, q) {
   return score.map((n) => Math.min(n, Math.floor(n * k)));
 }
 
+// From a goal to the throw-off the clock is slow or stands still. Then it is paler, so that it looks calm and not broken.
+export const isClockCalm = (state) => state.phase === 'goal' || state.phase === 'kickoff';
+
 export function clockText(seconds) {
   const s = Math.max(0, Math.ceil(seconds - 1e-6));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;

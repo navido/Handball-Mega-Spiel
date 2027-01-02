@@ -20,7 +20,7 @@ import { moveChildDefence } from './defence.js';
 import { newLessons, planOf } from './legend.js';
 import { DRILLS, drillAllows, holdDrill, onDrillEvent, startDrill, updateDrill, updateWalk } from './drills.js';
 import {
-  commandDefend, endHalf, endMatch, lineUp, onFoul, onGoal, onSteal, resume, shotFoul, updateGoal, updateKickoff,
+  clockPace, commandDefend, endHalf, endMatch, lineUp, onFoul, onGoal, onSteal, resume, shotFoul, updateGoal, updateKickoff,
   settle, updateSeven, updateSuspensions, updateTackle,
 } from './rules.js';
 
@@ -84,7 +84,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     saveWish: null, // save command shortly before the shot
     lastTouch: HOME, holdT: 0, looseT: 0, idleT: 0, dribble: 0, freeThrow: 0, safeT: 0, heat: 0,
     lessons: newLessons(), // what AWAY has learned about the child, see legend.js
-    teamFouls: [[], []], readyT: 0, sevenWait: 1, scorer: HOME, star: null,
+    teamFouls: [[], []], readyT: 0, sevenWait: 1, scorer: HOME, star: null, afterGoal: false, // the phase 'kickoff' follows a goal
     show: null, // the moment after a throw of a shoot-out: { happy: team, goal }, see shootout.js
     emit(type, data) {
       events.push({ type, ...data });
@@ -218,9 +218,9 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     }
     m.time += dt;
     state.phaseT += dt;
-    const running = state.phase === 'play' || state.phase === 'seven';
-    if (running && !m.drill && !state.shootout) state.clock = Math.max(0, state.clock - dt);
-    updateSuspensions(m, dt, running);
+    const tick = clockPace(m) * dt;
+    state.clock = Math.max(0, state.clock - tick);
+    updateSuspensions(m, tick);
 
     if (m.drill) holdDrill(m);
     if (state.phase === 'play') updatePlay(dt);
@@ -233,8 +233,9 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
       moveWindup(m, dt);
       movePlayers(m, dt);
       moveBall(m, dt);
-      // A half never ends during a throw, a shot or a seven-metre throw.
-      if (state.clock <= 0 && state.phase === 'play' && !state.shot && !m.windup) endHalf(m);
+      // A half never ends during a throw, a shot or a seven-metre throw. After a goal updateGoal() waits for the end of the joy.
+      const waiting = state.phase === 'kickoff' && m.afterGoal; // on the way to the throw-off
+      if (state.clock <= 0 && (waiting || (state.phase === 'play' && !state.shot && !m.windup))) endHalf(m);
     }
     if (m.drill) updateDrill(m, dt);
     updatePublic();

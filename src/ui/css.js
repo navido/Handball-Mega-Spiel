@@ -286,6 +286,8 @@ background:linear-gradient(90deg,rgba(16,26,66,.55),rgba(16,26,66,.18) 42%,rgba(
 .hms-bar .ck{flex-direction:column;line-height:1;min-width:66px;background:rgba(255,255,255,.1)}
 .hms-bar .ck b{font-size:18px;font-weight:900}
 .hms-bar .ck small{font-size:11px;font-weight:700;opacity:.85;margin-top:1px}
+.hms-bar .ck b{transition:opacity .25s}
+.hms-bar .ck.calm b{opacity:.6}
 .hms-bar .ck.late b{color:var(--sun)}
 .hms-watch{position:absolute!important;right:var(--sr);bottom:calc(16px + var(--sb));z-index:2;display:flex;align-items:center;gap:8px;animation:hms-slide .3s ease-out}
 .hms-watch[hidden]{display:none}

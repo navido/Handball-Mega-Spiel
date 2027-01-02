@@ -103,8 +103,8 @@ test('the draw: no easy and no impossible group, and other opponents every seaso
 
 test('goals, draws and shoot-outs look like in the league', () => {
   const groups = RUNS.start.flatMap(({ cup }) => cup.results.slice(0, 3).flat()), knockout = RUNS.start.flatMap(({ cup }) => cup.results.slice(3).flat()), goals = groups.flat();
-  between(mean(goals), 8.5, 9.8, 'goals of a team');
-  between(share(goals, (n) => n >= 5 && n <= 14), 0.94, 1, '5 to 14 goals');
+  between(mean(goals), 7.3, 8.4, 'goals of a team');
+  between(share(goals, (n) => n >= 4 && n <= 12), 0.94, 1, '4 to 12 goals');
   between(share(groups, ([a, b]) => a === b), 0.08, 0.14, 'draws in the groups');
   between(share(groups, ([a, b]) => Math.abs(a - b) >= 7), 0.02, 0.12, 'clear wins');
   const shootouts = knockout.filter((m) => m.length === 4).map((m) => m.slice(2).sort((a, b) => b - a)), named = (...list) => share(shootouts, (s) => list.includes(s.join(':')));

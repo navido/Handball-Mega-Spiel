@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { turnOf, chooseHint, resultOf, clockText, messageFor } from '../../src/ui/logic.js';
+import { isClockCalm, turnOf, chooseHint, resultOf, clockText, messageFor } from '../../src/ui/logic.js';
 import { inkOn } from '../../src/shared/color.js';
 import { situation } from '../../src/input/geometry.js';
 import { TEAMS } from '../../src/shared/teams.js';
@@ -42,6 +42,10 @@ test('the tactics of the mode "legend" tell the child what to do', () => {
     for (const lang of ['de', 'en']) assert.ok(TEXTS[lang][m.key] && TEXTS[lang][m.sub], plan);
   }
   assert.equal(messageFor({ type: 'tactic', team: 1, plan: 'other' }, teams), null);
+});
+
+test('the clock is paler while it is slow or stands still', () => {
+  assert.deepEqual(['kickoff', 'play', 'seven', 'goal', 'halftime', 'end'].map((phase) => isClockCalm({ phase })), [true, false, false, true, false, false]);
 });
 
 test('result, clock and readable team colours', () => {

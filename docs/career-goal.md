@@ -58,7 +58,7 @@ The tables and top scorers of the other leagues are always one tap away. After t
 Measured on many simulated seasons with fixed seeds. The numbers are proposals.
 
 - The same seed and the same results of the child give the same season.
-- Results look like played matches. Today a match usually ends between 8:4 and 12:9. So the other teams also score about 5 to 14 goals, not 30.
+- Results look like played matches. Since the clock keeps running after a goal, a match usually ends between 7:4 and 10:8. So the other teams also score about 4 to 12 goals, 8 on average, not 30.
 - About 1 match in 10 is a draw.
 - The strongest team wins the league in about half of the seasons. A team from the bottom third almost never does.
 - Home teams win clearly more often than away teams of the same strength.

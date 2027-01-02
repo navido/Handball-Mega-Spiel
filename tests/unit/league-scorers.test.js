@@ -102,7 +102,7 @@ const nameOf = (r) => `${r.id} ${r.player}`;
 
 for (const length of LENGTHS) test(`a list looks like in a real league: ${length.id}`, () => {
   const { lists, matches } = measure(length);
-  between(mean(lists.map((l) => l.rows[0].goals / length.matches)), 3, 4.2, 'goals of the best one in a match');
+  between(mean(lists.map((l) => l.rows[0].goals / length.matches)), 2.6, 3.6, 'goals of the best one in a match');
   for (const { rows, average } of lists) {
     between(rows[0].goals / average, 1.7, 3.6, 'the best one against the average field player');
     assert.ok(new Set(rows.slice(0, 10).map((r) => r.id)).size >= 5, 'the top ten come from several clubs');

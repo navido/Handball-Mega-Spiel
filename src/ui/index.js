@@ -6,7 +6,7 @@
 import { t, setLanguage, getLanguage } from '../shared/i18n.js';
 import { CSS } from './css.js';
 import { ICONS, rewardIcon } from './icons.js';
-import { turnOf, chooseHint, resultOf, clockText, countUp, messageFor } from './logic.js';
+import { turnOf, chooseHint, resultOf, clockText, isClockCalm, countUp, messageFor } from './logic.js';
 import { createHints } from './hints.js';
 import { createTossUi, tossHtml } from './toss.js';
 import { createWorld, worldHtml } from './world.js';
@@ -410,6 +410,7 @@ ${tossHtml(crest)}
       changed('s0', state.score[0], (v) => { hud.s0.textContent = v; });
       changed('s1', state.score[1], (v) => { hud.s1.textContent = v; });
       changed('clock', clock, (v) => { hud.clock.textContent = v; });
+      changed('calm', isClockCalm(state), (v) => hud.ck.classList.toggle('calm', v));
       changed('late', state.clock <= 10, (v) => hud.ck.classList.toggle('late', v));
       changed('half', state.half, (n) => { hud.half.textContent = t('hud.halfShort', { n }); });
       changed('label', scoreText(state.score) + state.half, () => hud.bar.setAttribute('aria-label',
