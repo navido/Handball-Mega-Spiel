@@ -2,7 +2,7 @@
 // turned columns, painted wooden figures, tall candles around the foot, and on top the wheel with twelve paddles that the warm air turns.
 // The hall inside is the ground floor: two miners with lamps stand in the corners, and the wheel hangs under the roof.
 // One more floor, two more candles and a larger wheel for every size. The landmark is the giant candle arch (Schwibbogen) on a snowy hill.
-import { arcade, battlement, beam, block, brush, cone, copies, cutOf, disc, extrude, field, fir, gabled, hill, loft, onWall, post, put, quad, ringOf, road, sidesOf, spread, windows } from '../kit/parts.js';
+import { arcade, battlement, beam, block, brush, cone, copies, cutOf, disc, extrude, field, fir, gabled, hill, loft, onWall, path, post, put, quad, ringOf, road, sidesOf, spread, windows } from '../kit/parts.js';
 
 const PI = Math.PI, PURPLE = '#7a3fc4', DEEP = '#4b2390', WHITE = '#ffffff', WOOD = '#ecc07c', OAK = '#c98a45', DARK = '#8a5426', GOLD = '#ffc93c', INK = '#2a2433', SKIN = '#f6c9a0', SNOW = '#f4f8ff', ICE = '#d3e2f6', GREEN = '#2c7a50';
 
@@ -25,6 +25,7 @@ const doll = (b, l, kind, all) => {
   }
   loft(b, [[0.22, 0.21, 0.18, coat], [0.44, 0.145, 0.12, c(GOLD)], [0.49, 0.145, 0.12, coat], [0.66, 0.17, 0.13, coat], [0.73, 0.06, 0.06]], { seg: 10 });
   b.ball(0.125, { color: c(SKIN), at: [0, 0.83, 0] }, 9, 6);
+  if (!all) path(b, [[-0.05, 0.805, 0.1], [0, 0.785, 0.118], [0.05, 0.805, 0.1]], 0.016, '#b8443c');
   if (!all) for (const y of [0.52, 0.58, 0.64]) b.box(0.035, 0.035, 0.03, { color: GOLD, at: [0, y, 0.14] });
   if (kind > 1) b.ball(0.13, { color: DARK, at: [0, 0.87, -0.025] }, 8, 5); else { post(b, 0, 0.9, 0, 0.12, 0.15, c(kind ? DARK : GREEN), 0.1, 9); cone(b, 0, 1.04, 0, 0.05, 0.16, c(WHITE), 6); }
   if (kind === 1) { b.ball(0.11, { color: GOLD, at: [0, 0.7, 0.42], scale: [1, 1, 0.5] }, 9, 6); beam(b, [0, 0.79, 0.1], [0, 0.7, 0.42], 0.045, GOLD); }
@@ -72,7 +73,7 @@ export default {
       if (k === last) return;
       for (const w of sidesOf(at(f, 32, -0.3))) { battlement(shell, w, { y: y1 + 0.3, h: 1.2, w: 0.35, gap: 1.2, d: 0.35, color: WOOD }); onWall(shell, w, (b, l) => block(b, -0.1, y1 + 1.5, -0.5, l + 0.1, y1 + 1.9, 0.1, WHITE)); }
       // the figures
-      const m = pick(10, 12, 14) - k * 2, s = pick(6, 6, 6.6) - k * 0.3;
+      const m = pick(10, 12, 13) - k * 2, s = pick(6, 6, 6.6) - k * 0.3;
       at(f - less * 0.42, m).forEach(([x, z], i) => put([shell, lamp], { at: [x, y1 + 0.3, z], turn: Math.atan2(x - cx, z * 1.5), scale: s }, ([b, l]) => doll(b, l, i % 3)));
     });
     // the roof, the axle and the wheel
@@ -96,7 +97,7 @@ export default {
   },
 
   landmark: {
-    name: { de: 'Großer Schwibbogen', en: 'Giant candle arch' }, at: [86, -126], turn: -0.25, scale: 1.12,
+    name: { de: 'Großer Schwibbogen', en: 'Giant candle arch' }, at: ({ pick }) => pick([60, -142], [86, -126], [86, -126]), turn: -0.25, scale: 1.12,
     build({ land, glow, rnd }) { // it looks to +z, like everything in a landmark
       loft(land, [[-0.5, 48, 40, '#dbe6f7'], [5, 38, 26, SNOW], [10, 30, 11, WHITE], [10, 0, 0]], { seg: 24 });
       put([land, glow], { at: [0, 10, 0] }, ([b, l]) => {
@@ -130,14 +131,14 @@ export default {
     for (const i of [1, 3]) {
       const s = i - 2; arcade(walls, [pts[i], pts[i + 1]], { n: 1, h: H - 1, depth: 0.7, pier: 0.24, spring: 0.55, color: PURPLE, edge: WHITE, pane: [glow, '#ffcf57'] });
       const m = pick(2.2, 3.3, 5), x = 25.1 + m, z = 15.1 + m, q = pick(2.1, 2.8, 3.4); loft(walls, [[0, q, q, OAK], [0.9, q, q, WHITE], [1.2, q, q, WOOD], [1.2, 0, 0]], { seg: 14, at: [x, 0, s * z] });
-      put([walls, glow], { at: [x, 1.2, s * z], turn: -PI / 2 - s * PI / 4, scale: pick(8.6, 9, 10.8) }, ([b, l]) => doll(b, l, 0));
+      put([walls, glow], { at: [x, 1.2, s * z], turn: -PI / 2 - s * PI / 4, scale: pick(7.6, 7.4, 6.8) }, ([b, l]) => doll(b, l, 0));
     }
     // columns, windows and candles on the long walls
     for (const s of ['left', 'right']) onWall([walls, glow], r.wallOf[s], ([b, g], l) => { for (let k = 0; k < 7; k++) { const t = pick(8, 9.5, 14) + k * 7, q = s === 'left' ? -1 : 1, x = q < 0 ? l - t : t; column(b, x, 0, 0.6, 0.6, H - 2); candle(b, g, x + q * 3.5, H - 9, 0.9, 0.45, 2.6); beam(b, [x + q * 3.5, H - 10, 0], [x + q * 3.5, H - 9, 0.9], 0.3, DARK); } });
     // the wheel from below
     put(beams, { at: [4, H + 1.6, 0] }, (b) => wings(b, Z * 0.95, 0.3));
     copies(lamps, Array.from({ length: 12 }, (_, i) => ({ at: [4, H + 1.2, 0], turn: (i + 0.5) * PI / 6 })), (b) => b.box(Z * 0.55, 0.15, 0.5, { color: '#ffe9b0', at: [Z * 0.62, 0, 0] }));
-    r.ring({ rx: Z * 0.25, y: H + 0.9, color: '#fff0c0' }); r.ceiling(DEEP, H + 5);
+    r.ring({ rx: Z * 0.25, y: H + 0.9, color: '#fff0c0' }); r.ceiling(DEEP, H + 5); r.round(pts, { color: '#5b2fa8', y: H, h: 5 });
   },
 
   // A village in the snow, lit windows, the arch in the middle

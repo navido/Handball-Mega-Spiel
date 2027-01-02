@@ -4,7 +4,7 @@
 // The landmark is the fire tower on the castle hill: in Veszprem either the wind blows or the bells ring.
 import { arcade, block, brush, clock, copies, disc, extrude, gabled, hill, loft, onWall, path, post, put, ringOf, road, sidesOf, spread, tree, tube, windows } from '../kit/parts.js';
 
-const PI = Math.PI, { sin, cos, abs, max, min } = Math, RED = '#dc2d3a', WHITE = '#ffffff', CREAM = '#fff6e2', FOLD = '#e9c997', CRUST = '#c8752c', DOUGH = '#f0b763', DARK = '#7a3c18', LIT = '#ffd35c', GREEN = '#4f9a48', ROOF = '#c9543a', COPPER = '#1f8a6c', STONE = '#a8987c', BLUE = '#2f5f9a';
+const PI = Math.PI, { sin, cos, abs, max, min } = Math, RED = '#dc2d3a', WHITE = '#ffffff', CREAM = '#fff6e2', FOLD = '#e9c997', CRUST = '#c8752c', DOUGH = '#f0b763', DARK = '#7a3c18', LIT = '#ffd35c', GREEN = '#4f9a48', ROOF = '#c9543a', COPPER = '#11684f', STONE = '#a8987c', BLUE = '#2f5f9a';
 
 // A smooth surface: fn(a, v) -> [x, y, z, m], a = angle around it, v = 0 below .. 1 at the top, m = its colour, 0 = the first of the list, 1 = the second, ...
 const body = (b, U, V, list, fn) => {
@@ -18,10 +18,10 @@ const body = (b, U, V, list, fn) => {
 // The bumps of baked dough, 0 = in a fold, 1 = on a bump
 const bump = (a, p) => (abs(sin(a * 4 + sin(p * 3 + a * 2) * 1.3)) * abs(sin(p * 2.7 + sin(a * 3) * 1.4))) ** 0.5 * 0.7 + abs(sin(a * 8 + p * 5)) ** 0.6 * 0.3;
 // Piped cream, turned like a screw: n edges, tiers of it up to the height h, radius r
-const swirl = (b, r, h, n = 7) => body(b, n * 4, 20, [FOLD, CREAM, WHITE], (a, v) => { const q = abs(sin(a * n / 2 + v * 5)), R = r * (1 - v) ** 0.75 * (0.72 + 0.34 * q) * (1 + 0.16 * sin(v * 22)) * min(1, 0.8 + v * 3); return [cos(a) * R, v * h, sin(a) * R, q * 1.7]; });
-const cherry = (b, x, y, z, r) => { b.ball(r, { color: RED, at: [x, y, z] }, 16, 10); b.ball(r * 0.25, { color: WHITE, at: [x - r * 0.5, y + r * 0.55, z + r * 0.55] }, 7, 5); tube(b, [[x, y + r * 0.9, z], [x + r * 0.2, y + r * 1.6, z], [x + r * 0.8, y + r * 2.1, z]], r * 0.09, GREEN, { seg: 5 }); };
+const swirl = (b, r, h, n = 7) => body(b, n * 4, 13, [FOLD, CREAM, WHITE], (a, v) => { const q = abs(sin(a * n / 2 + v * 5)), R = r * (1 - v) ** 0.75 * (0.72 + 0.34 * q) * (1 + 0.16 * sin(v * 22)) * min(1, 0.8 + v * 3); return [cos(a) * R, v * h, sin(a) * R, q * 1.7]; });
+const cherry = (b, x, y, z, r) => { b.ball(r, { color: RED, at: [x, y, z] }, 12, 8); b.ball(r * 0.25, { color: WHITE, at: [x - r * 0.5, y + r * 0.55, z + r * 0.55] }, 7, 5); tube(b, [[x, y + r * 0.9, z], [x + r * 0.2, y + r * 1.6, z], [x + r * 0.8, y + r * 2.1, z]], r * 0.09, GREEN, { seg: 5 }); };
 // A pinwheel of the radius r, looks to +z
-const pin = (b, r, c = RED, n = 6) => { for (let i = 0; i < n; i++) put(b, { rot: [0, 0, -i / n * PI * 2] }, (q) => { extrude(q, [[0, 0], [0, r], [r * 0.52, r * 0.72]], { to: 0.16, color: i % 2 ? c : WHITE }); extrude(q, [[0, 0], [0, r], [r * 0.2, r * 0.45]], { from: 0.2, to: 0.45, color: i % 2 ? WHITE : c }); }); b.ball(r * 0.11, { color: LIT, at: [0, 0, 0.5] }, 8, 5); };
+const pin = (b, r, c = RED, n = 6) => { for (let i = 0; i < n; i++) put(b, { rot: [0, 0, -i / n * PI * 2] }, (q) => { extrude(q, [[0, 0], [0, r], [r * 0.52, r * 0.72]], { to: 0.16, color: i % 2 ? c : WHITE }); extrude(q, [[0, 0], [0, r], [r * 0.2, r * 0.45]], { from: 0.2, to: 0.45, color: i % 2 ? WHITE : c }); }); b.ball(r * 0.11, { color: LIT, at: [0, 0, 0.5] }, 6, 4); };
 const sock = (b, x, y, z, s = 1) => tube(b, [0, 2, 4, 6, 8, 10].map((u) => [x + u * s, y + sin(u * 0.5) * s * 0.6, z - u * 0.1 * s]), [1.5, 1.4, 1.25, 1.1, 0.95, 0.8].map((q) => q * s), [RED, WHITE], { seg: 9 });
 
 export default {
@@ -58,8 +58,8 @@ export default {
     // the lid, lifted by the wind at the front, with sugar on top
         put(shell, { at: [9, 25.5, 0], rot: [0, 0, -0.15] }, (b) => body(b, 110, 26, [DARK, DOUGH, CRUST, WHITE, WHITE], (a, v) => { const p = (v - 0.5) * PI, q = bump(a + 1, p), R = cos(p) ** 0.7 * (0.88 + 0.15 * q), s = sin(a * 9 + p * 7) * sin(a * 5 - p * 11); return [cos(a) * 42 * R, sin(p) * (p > 0 ? 12.5 : 4) * (0.86 + 0.17 * q), sin(a) * 32 * R, p > 0.5 + s * 0.3 ? 2.5 + q * 0.6 : 0.4 + q * (p < 0 ? 0.9 : 1.6)]; }));
     cherry(shell, cx + 3, 39.5, 0, 3);
-    // the ropes that hold it, with pegs
-    for (const x of [-12, 12, 34]) { const q = 37.5 * Math.sqrt(1 - ((x - 8) / 50) ** 2), at = (z) => [x, 25.5 - (x - 9) * 0.15 + 12.5 * Math.sqrt(max(0, 1 - ((x - 9) / 42) ** 2 - (z / 32) ** 2)) + 1, z]; tube(shell, [[x, 0, 42.4], [x, 21, q], ...[24, 16, 8, 0, -8, -16, -24].map(at), [x, 21, -q], [x, 0, -42.4]], 0.36, RED, { seg: 6 }); }
+    // two ropes hold it: straight from a thick peg up to the lid and over it
+    for (const [x, t] of [[-15, 1], [34, 19]]) { tube(shell, [[x, 1.8, 42], ...[30, 24, 16, 8, 0, -12].map((z) => [t, 25.5 - (t - 9) * 0.15 + 12.5 * Math.sqrt(1 - ((t - 9) / 42) ** 2 - (z / 32) ** 2) + 0.9, z])], 0.55, RED, { seg: 7 }); post(shell, x, 0, 42, 0.9, 4, DARK, 0.7); }
     // windows in the dough
     for (const [i, w] of sidesOf(ring(30, 1.1)).entries()) if (i < 13 || i > 16) windows(lamp, w, { n: 1, y: 3.4, w: 2.7, h: 5, round: true, off: 0.3, color: LIT, frame: [shell, DARK] });
     // pinwheels stuck into the cream and around the house
@@ -75,41 +75,41 @@ export default {
   },
 
   landmark: {
-    name: { de: 'Feuerturm', en: 'Fire Tower' }, at: [94, -150], turn: -0.3, scale: 0.94,
+    name: { de: 'Feuerturm', en: 'Fire Tower' }, at: [94, -150], turn: -0.3, scale: 0.96,
     build({ land, rnd }) {
       // the castle hill: a long rock with the old town
-      hill(land, 0, 0, { rx: 42, rz: 26, h: 13, color: STONE, cap: '#7cb45a', rough: 0.16, flat: 0.55 });
+      hill(land, 0, 0, { rx: 52, rz: 25, h: 13, color: STONE, cap: '#7cb45a', rough: 0.16, flat: 0.72 });
       const at = [[-25, 4], [-16, 8], [-8, 9], [9, 9], [18, 7], [26, 3], [-21, -6], [13, -5], [22, -5]].map(([x, z], i) => ({ at: [x, 12.5 - i * 0.03, z], turn: rnd(-0.25, 0.25) })); copies(land, at, (b) => gabled(b, { w: 8, h: 5, d: 8, top: 4.6, wall: '#fbeccb', roof: ROOF }));
-      spread(rnd, 16, [-38, -22, 38, 22], (x, z) => { const d = Math.hypot(x / 42, z / 26); return d > 0.78 && d < 0.95; }, (x, z) => tree(land, x, z, 1, [GREEN, '#66b052'], 2));
+      spread(rnd, 16, [-38, -22, 38, 22], (x, z) => { const d = Math.hypot(x / 52, z / 25); return d > 0.85 && d < 0.96; }, (x, z) => tree(land, x, z, 1, [GREEN, '#66b052'], 2));
       // the round tower: old stone below, white above, a gallery, and a hood of green copper
-      const p = (rows, seg = 20) => loft(land, rows.map(([y, r, c]) => [y, r, r, c]), { seg, at: [0, 12, 0] });
+      const p = (rows, seg = 20) => loft(land, rows.map(([y, r, c]) => [y, r * 1.2, r * 1.2, c]), { seg, at: [0, 12, 0] });
       p([[0, 5.2, STONE], [9, 4.7, WHITE], [9.5, 4.5, CREAM], [21, 4.3, STONE], [22.4, 6, WHITE], [23.2, 6, STONE], [23.2, 0]]);
       for (const y of [24.1, 25]) path(land, ringOf(20, { rx: 5.7 }).map(([x, z]) => [x, 12 + y, z]), 0.3, '#3f4650', true); for (const [x, z] of ringOf(20, { rx: 5.7 })) post(land, x, 35, z, 0.13, 2, '#3f4650');
       p([[23.2, 3.9, CREAM], [30.6, 3.9, WHITE], [30.9, 4.7, WHITE], [31.5, 4.7, COPPER], [33, 4.6, COPPER], [35.5, 3.6, COPPER], [37.4, 1.7, COPPER], [38, 1.3, CREAM], [40, 1.3, COPPER], [40.3, 1.9, COPPER], [41.6, 1.1, COPPER], [42.6, 0.2, LIT], [45, 0.1]]);
-      for (const a of [-0.9, 0, 0.9]) put(land, { at: [0, 12, 0], turn: a }, (b) => { windows(b, [[-1, 3.9], [1, 3.9]], { n: 1, y: 24, w: 1.4, h: 3, round: true, color: BLUE }); for (const y of [4, 11.5, 16.5]) windows(b, [[-1, 4.9 - y * 0.02], [1, 4.9 - y * 0.02]], { n: 1, y, w: 0.9, h: 2, round: true, color: BLUE }); clock(b, { at: [0, 29, 4], r: 1.15, turn: 0 }); });
+      for (const a of [-0.9, 0, 0.9]) put(land, { at: [0, 12, 0], turn: a, scale: [1.2, 1, 1.2] }, (b) => { windows(b, [[-1, 3.9], [1, 3.9]], { n: 1, y: 24, w: 1.4, h: 3, round: true, color: BLUE }); for (const y of [4, 11.5, 16.5]) windows(b, [[-1, 4.9 - y * 0.02], [1, 4.9 - y * 0.02]], { n: 1, y, w: 0.9, h: 2, round: true, color: BLUE }); clock(b, { at: [0, 29, 4], r: 1.15, turn: 0 }); });
     },
   },
 
   // Seats in halves of red and white, and waves of cream on every edge. The corners belong to the towers of cream
   stands({ tier, along, free, ribbon, solid, niche }) {
     const sides = ['left', 'right'], paint = (u, row, side) => ((side === 'far' ? u : (u - 4.5) * (side === 'left' ? 1 : -1)) + sin(row * 1.2) * 1.3 < 0 ? RED : WHITE), o = { run: 1, paint, color: ['#dd9a4c', '#e8ac60'], edge: CREAM, corner: false };
-    const waves = (d, y, r, where) => along(d, r * 2.5, (u, side, at) => free(u, side, 1.2) && solid.ball(r, { color: CREAM, at, scale: side === 'far' ? [0.7, 1, 1.35] : [1.35, 1, 0.7] }, 7, 5), { y, sides: where });
+    const waves = (d, y, r, where) => along(d, r * 2.5, (u, side, at) => free(u, side, 1.2) && solid.ball(r, { color: CREAM, at, scale: side === 'far' ? [0.7, 1, 1.35] : [1.35, 1, 0.7] }, 6, 4), { y, sides: where });
     const low = tier({ ...o, rows: 6, rise: 0.58 }); waves(0.32, 0.5, 0.42, 'all');
     const d = low.d + 0.7, y = low.y + 2.8; tier({ ...o, at: d, rows: 5, y, space: 1.05, rise: 0.72, sides, float: 1 }); waves(d, y - 0.3, 0.75, sides); ribbon(d - 0.1, y - 1.5, 0.5, [LIT, RED, WHITE, RED], { sides, len: 0.9 });
-    niche(solid, (b) => { loft(b, [[0, 4, 4, RED], [1.2, 4.6, 4.6, WHITE], [1.6, 0, 0]], { seg: 18 }); put(b, { at: [0, 1.2, 0] }, (q) => swirl(q, 5, 12.5)); cherry(b, 0, 13.4, 0, 1.5); });
+    niche(solid, (b) => { loft(b, [[0, 3.2, 3.2, RED], [3.8, 4.3, 4.3, WHITE], [4.3, 4.3, 4.3, CREAM], [4.3, 0, 0]], { seg: 18 }); put(b, { at: [0, 4, 0] }, (q) => swirl(q, 4.3, 5)); cherry(b, 0, 9.1, 0, 0.9); });
   },
 
   room(r) {
     const { X, Z, H, walls, lamps } = r, C = 11, p = r.cut(C, { color: '#f0c27c' });
     r.mural({ from: C + 1, to: 2 * Z - C - 1, y0: 5, y1: 14, frame: RED, out: 0.5 });
     // cream runs down from the roof
-    r.band(H - 1, 2, CREAM); for (let i = 0; i < 5; i++) onWall(walls, [p[i], p[i + 1]], (b, l) => { const n = Math.round(l / 3.2); for (let k = 0; k < n; k++) { const q = abs(sin(k * 2.3 + i)); b.ball(1.3 + q * 1.3, { color: CREAM, at: [(k + 0.5) * l / n, H - 1.8, 0], scale: [1, 0.6 + q, 0.3] }, 8, 5); } if (i % 2) block(b, 0, H - 2, 0, l, H, 0.1, CREAM); });
+    r.band(H - 1, 2, CREAM); for (let i = 0; i < 5; i++) onWall(walls, [p[i], p[i + 1]], (b, l) => { const n = Math.round(l / 3.2); for (let k = 0; k < n; k++) { const q = abs(sin(k * 2.3 + i)); if (i ? i < 4 || k < n - 8 : k > 7) b.ball(1.3 + q * 1.3, { color: CREAM, at: [(k + 0.5) * l / n, H - 1.8, 0], scale: [1, 0.6 + q, 0.3] }, 6, 5); } if (i % 2) block(b, 0, H - 2, 0, l, H, 0.1, CREAM); });
     for (const s of ['left', 'right']) r.on(s, (b, l) => { for (let k = 0; k < 5; k++) { const t = C + 6 + k * 9; put(b, { at: [s === 'left' ? l - t : t, H - 6, 0.3], rot: [0, 0, k] }, (q) => pin(q, 2.9)); } });
     // the airy inside of the puff
     r.shell((u, v) => sin(v * PI) * 7 + sin(u * 22) * sin(v * 19) * 0.5, { nx: 14, nz: 14, color: '#fff8e4', end: '#f0c27c' });
     // under it a great turned rosette of cream that shines, round lamps and wind socks
-    body(lamps, 64, 8, ['#e0a860', CREAM, WHITE], (a, v) => { const q = abs(sin(a * 4 + v * 5)), R = (1 - v) * (0.82 + 0.18 * q); return [4 + cos(a) * 25 * R, H + 2 + v * 3, -sin(a) * 19 * R, q * 1.7]; });
-    for (let i = 0; i < 8; i++) for (const z of [-24, 24]) i % 2 ? sock(lamps, i * 8 - 24, H - 0.5, z, 0.9) : lamps.ball(1.3, { color: '#fff3cc', at: [i * 8 - 20, H + 0.5, z] }, 8, 5);
+    body(lamps, 48, 6, ['#e0a860', CREAM, WHITE], (a, v) => { const q = abs(sin(a * 4 + v * 5)), R = (1 - v) * (0.82 + 0.18 * q); return [4 + cos(a) * 25 * R, H + 2 + v * 3, -sin(a) * 19 * R, q * 1.7]; });
+    for (let i = 0; i < 8; i++) for (const z of [-24, 24]) i % 2 ? sock(lamps, i * 8 - 24, H - 0.5, z, 0.9) : lamps.ball(1.3, { color: '#fff3cc', at: [i * 8 - 20, H + 0.5, z] }, 6, 4);
   },
 
   // Kites and pinwheels above the castle hill

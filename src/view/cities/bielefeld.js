@@ -4,7 +4,7 @@
 // Inside it is a real hall, painted so that it seems to be not there either: sky above, hills around, and the lines of the house.
 import { arcOf, beam, block, brush, clock, copies, disc, extrude, field, fir, flagpole, gableRoof, gabled, hill, loft, path, post, put, quad, road, smoke, spread, tower, tree, windows } from '../kit/parts.js';
 
-const INK = '#1d1e26', RED = '#e02f3c', WHITE = '#ffffff', SKY = '#8fd0f5', LAWN = '#86bd62', WOOD = '#3f8048', STONE = '#e6d2a2', WALL = '#b3a284', SHADE = '#85765c', DARK = '#3c3a44', WARM = '#ffe08a', SAND = '#e6d6b0', GREY = '#c9d4df';
+const INK = '#1d1e26', RED = '#e02f3c', WHITE = '#ffffff', SKY = '#8fd0f5', LAWN = '#86bd62', WOOD = '#3f8048', STONE = '#ab9c84', WALL = '#988a76', SHADE = '#736857', DARK = '#3c3a44', WARM = '#ffe08a', SAND = '#e6d6b0', GREY = '#c9d4df';
 
 // The line of the drawing from p to q, w thick. dash = length of one dash with its gap, 0 = not dashed
 const line = (b, p, q, w = 1, dash = 0, c = INK) => {
@@ -49,27 +49,26 @@ export default {
     for (const [y, z, d] of [[0.3, -Z, 1], [h, -Z, 1], [top, 0, 0], [h, Z, 0], [0.3, Z, 0]]) l([A, y, z], [E, y, z], d); l([E, 0.3, -Z], [E, 0.3, Z], 1);
     for (const s of [-1, 1]) l([A, 0.3, s * Z], [A, 0.3, s * 8]);
     // windows
-    const n = pick(3, 4, 5), W = pick(5, 5.4, 6), P = pick(5.6, 6, 7), on = (at, turn, a = W, b = P) => put([shell, lamp], { at, turn }, (q) => pane(q, a, b));
-    for (let i = 0; i < n; i++) on([A + (i + (size > 1 ? 1.15 : 0.7)) * (E - A) / (n + (size > 1 ? 0.7 : 0.4)), h * 0.53, Z], 0);
+    const n = pick(3, 4, 5), W = pick(7, 5.4, 6), P = pick(7.4, 6, 7), on = (at, turn, a = W, b = P) => put([shell, lamp], { at, turn }, (q) => pane(q, a, b));
+    for (let i = 0; i < n; i++) if (size > 1 || i !== 1) on([A + (i + (size > 1 ? 1.15 : 0.7)) * (E - A) / (n + (size > 1 ? 0.7 : 0.4)), h * 0.53, Z], 0);
     for (const s of [-1, 1]) on([A, h * 0.53, s * pick(13.2, 13.2, 17)], -Math.PI / 2);
     // the chimney floats over the roof and smokes
     const cx = E - pick(13, 17, 24), cy = (h + top) / 2 + 1.5; block(shell, cx - 2, cy, Z / 2 - 2, cx + 2, cy + pick(5, 6.5, 8), Z / 2 + 2, '#b8402f'); block(shell, cx - 2.5, cy + pick(5, 6.5, 8), Z / 2 - 2.5, cx + 2.5, cy + pick(6, 7.5, 9), Z / 2 + 2.5, INK);
     smoke(shell, cx, cy + pick(6, 7.5, 9), Z / 2, { h: pick(4, 5.5, 9), r: pick(1.6, 2, 2.8), drift: 9, n: 5 });
     // towers
-    for (const [x, z, r, H, up, d] of [[A + 5.5, Z - 5.5, 5.5, pick(0, 25, 29), 11, 0], [E - 6.5, 6.5 - Z, 6.5, 32, 13, 1]].slice(0, size - 1)) {
+    for (const [x, z, r, H, up, d] of [[A + 5.5, Z - 5.5, 5.5, 25, 11, 0], [E - 6.5, 6.5 - Z, 6.5, 32, 13, 1]].slice(0, size - 1)) {
       const c = [[-r, -r], [-r, r], [r, r], [r, -r]].map(([a, b]) => [x + a, z + b]);
       c.forEach(([a, b], i) => { const [e, f] = c[(i + 1) % 4], back = d || i > 1; l([a, 0, b], [a, H, b], d || i === 3, w * 0.8); l([a, H, b], [e, H, f], back, w * 0.8); l([a, H, b], [x, H + up, z], 0, w * 0.8, 0); });
       if (size > 2) path(shell, [[x, H + up - 1, z], [x, H + up + 4.6, z], [x + 9, H + up + 4.2, z], [x + 9, H + up + 0.2, z], [x, H + up + 1, z]], 0.4, RED);
       on([x, H - 5, z + r], 0, 4.6, 5); on([x - r, H - 5, z], -Math.PI / 2, 4.6, 5);
       if (!d) clock(shell, { at: [x, h / 2, z + r + 0.3], r: 3, turn: 0 }), clock(shell, { at: [x - r - 0.3, h / 2, z], r: 3 });
     }
-    // the door: open, full of light, and nothing behind it. A doormat in front
-    const o = 6.2, y = pick(9, 10, 11.5), x = A - 1.5;
-    block(lamp, x + 0.3, 0, -o, x + 0.6, y, o, WARM); for (const s of [-1, 1]) {
-      block(shell, x - 0.6, 0, s * (o + 0.6) - 0.6, x + 1, y, s * (o + 0.6) + 0.6, RED);
-      put([shell, lamp], { at: [x - 0.6, 0, s * (o + 0.5)], turn: Math.PI + s * 0.5 }, ([b, g]) => { block(b, 0, 0.4, -0.3, 6, y - 0.3, 0.3, RED); for (const v of [0.12, 0.55]) block(b, 1, y * v, -0.4, 5, y * (v + 0.32), 0.4, '#a81e2c'); b.ball(0.5, { color: WARM, at: [5.2, y * 0.48, 0], scale: [1, 1, 1.8] }, 8, 6); });
-    }
-    block(shell, x - 0.8, y, -o - 1.4, x + 1.1, y + 1.2, o + 1.4, RED);
+    // the door: open, full of light, and nothing behind it. A doormat in front. Size 1 has a second one on the long side
+    const y = pick(9, 10, 11.5), x = A - 1.5, door = (o, at, turn) => put([shell, lamp], { at, turn }, ([d, e]) => {
+      block(e, -o, 0, -0.6, o, y, -0.3, WARM); block(d, -o - 1.4, y, -1.1, o + 1.4, y + 1.2, 0.8, RED); for (const s of [-1, 1]) {
+      block(d, s * (o + 0.6) - 0.6, 0, -1, s * (o + 0.6) + 0.6, y, 0.6, RED);
+      put([d, e], { at: [s * (o + 0.5), 0, 0.6], turn: s * 0.5 - Math.PI / 2 }, ([b, g]) => { block(b, 0, 0.4, -0.3, 6, y - 0.3, 0.3, RED); for (const v of [0.12, 0.55]) block(b, 1, y * v, -0.4, 5, y * (v + 0.32), 0.4, '#a81e2c'); b.ball(0.5, { color: WARM, at: [5.2, y * 0.48, 0], scale: [1, 1, 1.8] }, 8, 6); });
+    } }); door(6.2, [x, 0, 0], -Math.PI / 2); if (size < 2) door(4.5, [-7, 0, Z + 1.2], 0);
     field(ground, -52, -5.5, -43, 5.5, RED); field(ground, -51.3, -4.8, -43, 4.8, '#8a5a3a');
     sign({ at: [x - 1, y + 3, 0], w: pick(18, 21, 26), h: pick(2.6, 3, 3.6), back: WHITE, ink: INK });
     // an arrow to nowhere
@@ -83,19 +82,17 @@ export default {
 
   landmark: {
     name: { de: 'Sparrenburg', en: 'Sparrenburg Castle' }, at: [90, -122], turn: -0.3,
-    build({ land, rnd }) { // it looks to +z. A round tower of pale stone, low round bastions, a hill with woods
+    build({ land, rnd }) { // it looks to +z. A plain round tower of grey-brown stone, long slanting walls with sharp corners, two round bastions, a hill with woods
       loft(land, [[-0.5, 62, 58, LAWN], [6, 46, 42, WOOD], [13, 32, 28, '#8abb64'], [13, 0, 0]], { seg: 24 });
-      const plan = [[24, 14], [0, 20], [-25, 12], [-22, -14], [20, -16]]; // the walls between the bastions
-      extrude(land, plan, { axis: 'y', from: 8, to: 19.2, color: '#8abb64', edge: WALL });
-      for (const [x, z, r, h] of [[26, 13, 10.5, 21.5], [-26, 11, 12, 20], [0, 19, 7, 18], [20, -16, 9, 20.6]]) {
+      const plan = [[26, 17], [-9, 17], [-14, 27], [-37, 22], [-30, -2], [-22, -18], [20, -20]]; // the walls, wider at the foot
+      plan.forEach(([x, z], i) => { const [u, v] = plan[(i + 1) % 7]; quad(land, [u * 1.2, 5, v * 1.2], [x * 1.2, 5, z * 1.2], [x, 19.2, z], [u, 19.2, v], i % 2 ? WALL : STONE); }); extrude(land, plan, { axis: 'y', from: 18, to: 19.3, color: '#8abb64', edge: SAND });
+      for (const [x, z, r, h] of [[27, 12, 10, 21.5], [-24, -14, 9, 21]]) {
         loft(land, [[7, r * 1.16, r * 1.16, WALL], [h - 2.6, r, r, SHADE], [h - 2, r * 1.04, r * 1.04, WALL], [h, r * 1.04, r * 1.04, SAND], [h, r * 0.84, r * 0.84, SHADE], [h - 1, r * 0.84, r * 0.84, '#7fb35a'], [h - 1, 0, 0]], { seg: 20, at: [x, 0, z] });
-        for (let i = 0; i < 5; i++) { const a = 0.5 + i * 0.54; land.box(1.3, 1.6, 0.6, { color: DARK, at: [x + Math.cos(a) * r * 1.04, h - 5.4, z + Math.sin(a) * r * 1.04], rot: [0, Math.PI / 2 - a, 0] }); }
       }
       // the tower
-      tower(land, { at: [-5, 0], y: 18, seg: 18, parts: [[2, 7, WALL], [20, 6, STONE, 5.6], [1, 5.7, SHADE, 6.7], [2, 6.7, STONE]], roof: { kind: 'crown', h: 1.8, color: STONE } });
-      tower(land, { at: [-3.5, -1], y: 42.6, seg: 10, parts: [[4, 2.4, STONE], [0.8, 2.9, SHADE]], roof: { kind: 'crown', h: 1.2, color: STONE } });
-      flagpole(land, -3.5, -1, { y: 47, h: 7, w: 5, d: 2.8, colors: [RED, WHITE] });
-      for (const [a, y] of [[1.2, 24], [1.9, 30], [1.2, 35]]) land.box(1.1, 2.6, 0.7, { color: DARK, at: [-5 + Math.cos(a) * 5.85, y, Math.sin(a) * 5.85], rot: [0, Math.PI / 2 - a, 0] });
+      tower(land, { at: [-5, 0], y: 18, seg: 18, parts: [[24, 6.6, STONE, 6.2], [0.6, 6.6, SHADE], [1.2, 6.4, STONE]], roof: { kind: 'crown', h: 1.8, color: DARK } });
+      flagpole(land, -5, 0, { y: 43, h: 9, w: 5, d: 2.8, colors: [RED, WHITE] });
+      for (const [a, y] of [[1.2, 24], [1.9, 30], [1.2, 35]]) land.box(1.1, 2.6, 0.7, { color: DARK, at: [-5 + Math.cos(a) * 6.3, y, Math.sin(a) * 6.3], rot: [0, Math.PI / 2 - a, 0] });
       // the house beside it
       block(land, 2, 18, -7, 17, 27, 2, '#dcc8a0'); gableRoof(land, [2, -7, 17, 2], { y: 27, h: 7, color: '#a5483c', ends: '#dcc8a0', rim: SAND }); windows(land, [[2, 2], [17, 2]], { n: 4, y: 21.5, w: 1.6, h: 3.4, round: 'point', color: DARK });
       spread(rnd, 60, [-60, -56, 60, 56], (x, z) => { const q = Math.hypot(x / 62, z / 58); return q > 0.6 && q < 0.96; }, (x, z, i) => { const y = Math.max(0, 17 * (1 - Math.hypot(x / 62, z / 58)) + 0.5); i % 3 ? tree(land, x, z, rnd(0.9, 1.3), ['#3f8a44', '#57a04c'], '#6b4a34', y) : fir(land, x, z, rnd(0.9, 1.2), '#2f7448', '', y); });
@@ -115,10 +112,9 @@ export default {
     const low = tier({ ...o, rows, run: 1, rise: 0.58, sides: size > 1 ? 'all' : both, corner: 'cut', gap: (u, r, side) => side === 'corner' });
     for (let i = 0; i < rows; i++) edge(i, 0.6 + i * 0.58, size > 1 ? 'all' : both);
     if (size > 2) { const at = low.d + 0.7, y = low.y + 2.8; tier({ ...o, at, rows: 5, y, rise: 0.72, sides: both, float: 1 }); for (let i = 0; i < 5; i++) edge(at + i * 0.95, y + i * 0.72, both); }
-    // two chairs and a lamp float in the corners
-    corners((x, z, q) => put([solid, glow], { at: [x + 3, 3, z + q * 3], turn: -Math.PI / 2 - q * 0.8, scale: pick(0.9, 1.2, 1.3) }, ([b, g]) => {
-      for (const s of [-1, 1]) put(b, { at: [s * 2, s * 0.5, 0], turn: -s * 0.3 }, (c) => { block(c, -1, 0.9, -0.9, 1, 1.2, 0.9, RED); block(c, -1, 1.2, -0.9, 1, 3, -0.6, RED); for (const u of [-0.85, 0.85]) for (const v of [-0.75, 0.75]) block(c, u - 0.12, 0, v - 0.12, u + 0.12, 0.9, v + 0.12, INK); });
-      post(b, 0, 0, -1, 0.12, 4, INK); post(b, 0, 0, -1, 0.8, 0.2, INK); loft(g, [[3.6, 1.3, 1.3, WARM], [5, 0.7, 0.7]], { seg: 10, at: [0, 0, -1] });
+    // a large lamp floats in the corners
+    corners((x, z, q) => put([solid, glow], { at: [x + 3, 2.4, z + q * 3], turn: -Math.PI / 2 - q * 0.8, scale: pick(0.9, 1.1, 1.1) }, ([b, g]) => {
+      post(b, 0, 0, 0, 0.25, 4, INK); post(b, 0, 0, 0, 1.5, 0.4, RED, 1.2); loft(g, [[3.4, 2.6, 2.6, RED], [3.9, 2.4, 2.4, WARM], [6, 1.5, 1.5, RED], [6.4, 1.3, 1.3]], { seg: 14 });
     }));
   },
 
@@ -146,7 +142,7 @@ export default {
       e(WOOD, 512, 262, 420, 112); e('#63ad52', 512, 270, 300, 92);
       for (const [x, a] of [[380, 74], [640, 80]]) { p(WALL, [[x - a, 130], [x + a, 130], [x + a * 1.15, 212], [x - a * 1.15, 212]]); b(SHADE, x - a - 5, 122, a * 2 + 10, 12); for (const q of [-40, 0, 40]) e(DARK, x + q, 168, 8, 11); }
       b(WALL, 440, 146, 130, 62); b('#dcc8a0', 548, 92, 84, 54); p('#a5483c', [[540, 92], [566, 62], [618, 62], [642, 92]]);
-      b(STONE, 476, 40, 62, 110); b(SHADE, 468, 34, 78, 10); for (let i = 0; i < 5; i++) b(STONE, 468 + i * 16.5, 22, 11, 13); b(STONE, 500, 8, 22, 26); for (const y of [62, 98]) b(DARK, 502, y, 9, 20);
+      b(STONE, 476, 34, 62, 116); b(SHADE, 473, 34, 68, 6); for (let i = 0; i < 5; i++) b(DARK, 473 + i * 14.2, 24, 11, 10); b(INK, 505, 2, 3, 24); b(RED, 508, 2, 26, 13); for (const y of [62, 98]) b(DARK, 502, y, 9, 20);
       for (let i = 0; i < 13; i++) { const x = 14 + i * 82, y = 218 + (i % 2) * 8; b(i % 2 ? WHITE : '#f4dfb8', x, y, 56, 50); p(RED, [[x - 6, y], [x + 28, y - 28], [x + 62, y]]); b(DARK, x + 22, y + 10, 12, 14); }
     };
     g.save(); g.beginPath(); g.moveTo(0, 0); g.lineTo(560, 0); g.lineTo(480, h); g.lineTo(0, h); g.clip(); sky(w, h, '#3f9ae4', '#d4effd'); disk('#fff0a0', 120, 56, 28); for (const x of [250, 390]) for (const q of [-28, 0, 28]) disk(WHITE, x + q, 48, q ? 14 : 21); scene(1); g.restore();

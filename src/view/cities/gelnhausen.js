@@ -30,16 +30,16 @@ const crown = (b, l, R, n = 8) => {
 
 export default {
   id: 'gelnhausen',
-  name: { de: 'Bart-Palast', en: 'Beard Palace' }, hello: { de: 'BART AB!', en: 'HAIR WE GO!' }, colors: [WINE, WHITE],
+  name: { de: 'Bart-Palast', en: 'Beard Palace' }, hello: { de: 'SCHÖNER BART!', en: 'HAIR WE GO!' }, colors: [WINE, WHITE],
   look: { out: WINE, wood: '#efc88e', area: '#e8703a' },
-  mood: { like: 'gold', top: '#3a74c4', low: '#ffe0bc', mist: ['#ffd8b4', 0.003, 6, 0.0004] }, light: 'warm', floor: 'warm',
+  mood: { like: 'day', top: '#3a7ccc', low: '#cfe3f5', mist: ['#dbe7f2', 0.003, 6, 0.0004] }, light: 'warm', floor: 'warm',
   hall: ({ pick }) => ({ x: pick(31, 35, 43), z: pick(21, 25, 33), h: pick(13.5, 15, 19) }),
 
   // The valley of the Kinzig: meadows, the river in two arms around the palace, woods on the hills
   ground({ ground, land, rnd, free }) {
     disc(ground, 0, 0, 720, 720, '#8dbd5c'); for (let i = 0; i < 20; i++) disc(ground, rnd(-400, 460), rnd(-420, 330), rnd(24, 80), rnd(8, 20), i % 2 ? '#a2c964' : LAWN);
     for (const [w, c] of [[16, '#d9cf98'], [12, RIVER]]) { road(ground, [[300, 20], [110, 40], [60, 78], [-60, 84], [-130, 60], [-300, 70]], w, c); road(ground, [[110, 40], [88, -40], [40, -66], [-70, -62], [-130, 60]], w * 0.7, c); }
-    road(ground, [[-170, 0], [-40, 0]], 15, '#ecd9a8');
+    road(ground, [[-170, 0], [-40, 0]], 15, '#d6cdbd');
     for (const [x, h] of [[240, 42], [70, 30], [-120, 38]]) hill(land, x, -290, { rx: 160, h, color: '#5f9a4c', cap: '#4c8a48' });
     spread(rnd, 52, [-190, -210, 280, 170], (x, z) => free(x, z, 22) && Math.hypot(x - 104, z + 126) > 58 && Math.abs(z) > 14 && !(z > 28 && z < 96), (x, z, i) => tree(land, x, z, rnd(1.4, 2.3), i % 4 ? ['#4f9a48', '#6bb052'] : ['#d98a34', '#e8a440']));
     // the old town on the slope below the church
@@ -49,8 +49,10 @@ export default {
 
   house({ ground, shell, lamp, pick, size, sign }) {
     const x1 = pick(33, 41, 51), Z = pick(24, 30, 35.5), T = pick(15.5, 20, 25.5), s = T / 24, M = T * 0.48, walls = wallsOf(-37, -Z, x1, Z), out = pick(1.6, 2.1, 2.7);
-    field(ground, -46, -Z - 9, x1 + 9, Z + 9, '#e6d2a0');
-    block(shell, -37, 0, -Z, x1, T, Z, STONE); field(shell, -37, -Z, x1, Z, WINE, T + 0.05);
+    field(ground, -46, -Z - 9, x1 + 9, Z + 9, '#c4c5c8');
+    block(shell, -37, 0, -Z, x1, T, Z, STONE); 
+    // the hipped roof in rows of red tiles, it stands above the crown
+    const rx = (x1 + 37) / 2 - 1, rz = Z - 1, up = pick(11, 13, 14); loft(shell, Array.from({ length: 15 }, (_, i) => [T + up * i / 14, rx - rz * i / 15, rz * (1 - i / 14) + 0.05, i % 2 ? '#c2553a' : '#a84330']), { e: 0, seg: 8, at: [(x1 - 37) / 2, 0, 0] });
     for (const k in walls) onWall([shell, lamp], walls[k], ([b, l], len) => {
       const mid = len / 2, front = k === 'front', face = front || k === 'side', wide = 15.5 * s;
       // windows with round arches beside the face
@@ -60,7 +62,7 @@ export default {
       // the beard: two layers of strands, longest below the face
       const step = pick(2.5, 2.7, 3), reach = pick(15, 99, 99);
       for (let j = face ? 2 : 1; j--;) for (let u = step * (0.4 + j * 0.5), i = j; u < len; u += step, i += 1) {
-        const d = Math.abs(u - mid), h = Math.max(0, d - pick(4, 14, 18)) * pick(0.5, 0.2, 0.13); if (d > reach || (front && d < 8)) continue;
+        const d = Math.abs(u - mid), h = Math.max(0, d - pick(9, 14, 18)) * pick(0.3, 0.2, 0.13); if (d > reach || (front && d < 8)) continue;
         lock(b, u, M + (d > wide ? 1.8 : 0.5) * s, Math.min(h + j * M * 0.3, M * 0.7), step * 0.62, out * (face ? 1 : 0.5) + j * 1.2, i * 7 % 5 + i, j || h || !face ? 0 : pick(1, 2, 2.5));
       }
       if (size < 2 && !front) arcade(b, [[0, 0], [len, 0]], { n: 11, h: M - 0.5, depth: 0.7, color: STONE, edge: SHADE, pane: [b, DEEP] });

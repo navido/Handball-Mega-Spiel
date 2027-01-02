@@ -1,4 +1,4 @@
-// Aurich: the Teekanne. The building IS a giant East Frisian teapot of white porcelain with a blue zigzag and red roses, and it is always teatime.
+// Aurich: the Kluntje-Kanne (Kluntje = the big sugar crystals of East Frisian tea). The building IS a giant East Frisian teapot of white porcelain with a blue zigzag and red roses, and it is always teatime.
 // Tea runs out of the spout into a cup. The small pot stands on the meadow, the larger ones on a warmer, and the candle light in its arches is the way in.
 // A cup with a cloud of cream for every size, and for the big one a spoon and a bowl of sugar crystals. Inside one sits below the lid, between two towers of cups.
 import { arcade, beam, beast, blob, block, brush, copies, disc, extrude, gabled, hipRoof, loft, onWall, path, post, put, ringOf, road, sails, sidesOf, smoke, spread, starOf, tower, tree, tube, windows } from '../kit/parts.js';
@@ -25,7 +25,7 @@ const cup = (b, x, y, z, r, turn = 0, n = 12) => put(b, { at: [x, y, z], turn, s
 
 export default {
   id: 'aurich',
-  name: { de: 'Teekanne', en: 'The Teapot' }, hello: { de: 'MOIN MOIN!', en: 'TEA TIME!' }, colors: [BLUE, WHITE],
+  name: { de: 'Kluntje-Kanne', en: 'Sugar Rock Pot' }, hello: { de: 'MOIN MOIN!', en: 'TEA TIME!' }, colors: [BLUE, WHITE],
   look: { out: '#2a62c8', wood: '#efcb96', area: '#e2553f' },
   mood: { like: 'morning', top: '#3f84dc', low: '#a9d0f6', mist: ['#dcebfa', 0.004, 5, 0.0008] }, light: 'sunny', floor: 'warm',
   hall: ({ pick }) => ({ x: pick(31, 35, 43), z: pick(21, 25, 33), h: pick(13.5, 15, 19) }),
@@ -45,7 +45,7 @@ export default {
   },
 
   house({ ground, shell, lamp, pick, size, sign }) {
-    const rx = pick(32.5, 36, 39), rz = pick(23, 28, 34), cx = rx - 37.5, foot = pick(1.5, 7.5, 10.5), hh = pick(9.6, 10.5, 14.6), cy = foot + hh * 0.84, E = 2.3;
+    const rx = pick(32.5, 36, 39), rz = pick(23, 28, 34), cx = rx - 37.5, foot = pick(1.5, 7.5, 10.5), hh = pick(11.6, 10.5, 13.2), cy = foot + hh * 0.84, E = 2.3;
     // a place on the belly: a = angle from +x to +z, t = height -1 to 1, off = metres in front of it
     const on = (a, t, off = 0) => { const c = Math.cos(a), s = Math.sin(a), m = ((1 - Math.abs(t) ** E) / (Math.abs(c) ** E + Math.abs(s) ** E)) ** (1 / E); return [cx + c * (m * rx + off), cy + t * hh, s * (m * rz + off)]; };
     const round = (rows, e = 3, b = shell, seg = 48) => loft(b, rows.map(([y, k, c]) => [y, rx * k, rz * k, c]), { seg, e, at: [cx, 0, 0] });
@@ -61,14 +61,14 @@ export default {
     blob(shell, [cx, cy, 0], [rx, hh, rz], CHINA, { e: E, seg: 52, rows: 28, low: foot - 0.2 });
     for (const [t, r, c] of [[0.42, 0.5, BLUE], [0.78, 0.5, BLUE], [-0.66, 0.4, GOLD]]) tube(shell, Array.from({ length: 49 }, (_, i) => on(i / 24 * PI, t, 0.1)), r, c, { seg: 5 });
     zig(shell, (a, i) => on(a, 0.49 + i * 0.22, 0.15), pick(16, 18, 20), pick(0.6, 0.7, 0.8));
-    const top = cy + hh * 0.9, lid = pick(4.3, 4.2, 5); round([[top - 1, 0.56, BLUE], [top + 0.7, 0.56, GOLD], [top + 1, 0.52]], 2);
-    blob(shell, [cx, top + 0.5, 0], [rx * 0.52, lid, rz * 0.52], CHINA, { seg: 32, rows: 14 }); const tip = top + lid, R = pick(2, 2.5, 2.9);
+    const top = cy + hh * 0.9, lid = pick(3.2, 4.2, 4.5); round([[top - 1, 0.56, BLUE], [top + 0.7, 0.56, GOLD], [top + 1, 0.52]], 2);
+    blob(shell, [cx, top + 0.5, 0], [rx * 0.52, lid, rz * 0.52], CHINA, { seg: 32, rows: 14 }); const tip = top + lid, R = pick(1.5, 2.5, 2.9);
     post(shell, cx, tip - 0.4, 0, R * 0.6, 1.8, GOLD, R * 0.5, 12); shell.ball(R, { color: BLUE, at: [cx, tip + R + 0.7, 0] }, 18, 12);
-    smoke(shell, cx + rx * 0.28, tip - 1, rz * 0.2, { h: pick(5, 6, 6), r: pick(2, 2.4, 3), drift: 8 });
+    smoke(shell, cx + rx * 0.28, tip - 1, rz * 0.2, { h: pick(3, 6, 6), r: pick(1.6, 2.4, 3), drift: 8 });
     // roses on the belly
     for (const [a, t, s] of [[1.45, -0.1, pick(4.6, 5.4, 7.2)], [0.55, -0.1, pick(3, 3.6, 4.8)], [3.75, 0, pick(3, 3.6, 5)]]) put(shell, { at: on(a, t, -0.1), turn: Math.atan2(Math.cos(a) / rx, Math.sin(a) / rz), scale: s }, (b) => rose(b));
     // the spout to the front right, and the handle at the back
-    const [x, z] = pick([-42.4, 25.4], [-42, 29.8], [-41.6, 34]), r = pick(3.7, 4.6, 5.4), y = cy + hh * 0.5, w = pick(1.6, 2, 2.5);
+    const [x, z] = pick([-42.4, 25.4], [-42, 29.8], [-41.6, 34]), r = pick(3.7, 4.6, 5.4), y = cy + hh * 0.5, w = pick(2.5, 2, 2.5);
     tube(shell, [[-19, cy - hh * 0.5, z * 0.5], [-25, cy - hh * 0.4, z * 0.63], [-31, cy - hh * 0.1, z * 0.77], [-35, cy + hh * 0.28, z * 0.86], [-38.5, y, z * 0.93]], [w * 2.6, w * 2, w * 1.4, w * 1.1, w * 0.95], [CHINA, CHINA, BLUE, CHINA], { seg: 14 });
     tube(lamp, [[-38, y, z * 0.92], [x + 0.9, y - 0.4, z - 0.5], [x, y - 3, z], [x, r, z]], w * 0.5, TEA);
     const back = cx + rx * 0.84, out = pick(39.2, 47, 54) - back; tube(shell, Array.from({ length: 13 }, (_, i) => [back + out * Math.sin(i / 12 * PI) ** 0.6, cy + hh * (0.12 + 0.56 * Math.cos(i / 12 * PI)), 0]), pick(1.7, 2, 2.6), BLUE, { seg: 12 });
@@ -122,8 +122,8 @@ export default {
     const line = []; plan.slice(1).forEach(([x, z], k) => { const [a, c] = plan[k], n = Math.max(1, Math.round(Math.hypot(x - a, z - c) / 2.4)); for (let i = 0; i < n; i++) line.push([(a + (x - a) * i / n) * 0.995, H - 3.2 + line.length % 2 * 2, (c + (z - c) * i / n) * 0.993]); });
     path(walls, line, 0.45, BLUE);
     r.niche(walls, (b, q) => { let y = 0; for (const k of [1, 0.82, 0.66]) { const s = k * pick(2.05, 3, 3.9); cup(b, 0, y, 0, s, q * (k * 9), 9); y += s * 1.25; if (k === 0.82) put(b, { at: [0, y - s * 0.45, s * 0.98], scale: s * 0.36 }, (c) => rose(c, 0.2, 7)); } });
-    r.shell((u, v) => Math.max(0, Math.sin(u * PI) * Math.sin(v * PI)) ** 0.5 * pick(4, 5, 7), { y: H, nx: 24, nz: 18, color: (i, k) => (Math.hypot((i - 11.5) / 12, (k - 8.5) / 9) < 0.86 ? CHINA : BLUE), end: PALE });
-    const a = pick(14, 17, 22), y = H + pick(1.6, 2, 3); r.ring({ rx: a, rz: a * 0.64, y, color: BLUE }); loft(lamps, [[0.1, a, a * 0.64, '#e6effc'], [0.1, 0, 0]], { at: [4, y, 0] });
+    r.shell((u, v) => Math.max(0, Math.sin(u * PI) * Math.sin(v * PI)) ** 0.5 * pick(4, 5, 7), { y: H, nx: 24, nz: 18, color: '#5b8eea', end: PALE });
+    const a = pick(17, 20, 26), y = H + pick(1.6, 2, 3); r.ring({ rx: a, rz: a * 0.64, y, color: BLUE }); loft(lamps, [[0.1, a, a * 0.64, '#e6effc'], [0.1, 0, 0]], { at: [4, y, 0] });
     lamps.ball(3, { color: '#ffd98a', at: [4, y + 1, 0] }, 16, 8); for (let i = 0; i < 6; i++) put(lamps, { at: [4 + Math.cos(i * PI / 3) * a * 0.66, y - 0.1, Math.sin(i * PI / 3) * a * 0.42], rot: [PI / 2, 0, 0], scale: pick(1.8, 2.2, 2.8) }, (b) => rose(b, 0.2, 7));
   },
 
@@ -134,6 +134,7 @@ export default {
     box('#5aa9de', 0, 138, w, 30); disk('#6ab050', 512, 250, 800, 104); for (let i = 0; i < 12; i++) { const x = (i * 283 + 60) % w, y = 166 + i % 3 * 7; if (Math.abs(x - 512) > 80) { disk(WHITE, x, y, 12, 8); disk(INK, x + 12, y - 4, 5); } }
     poly(BRICK, [[476, 190], [492, 62], [532, 62], [548, 190]]); for (let i = 0; i < 6; i++) box(WHITE, 498 + i % 2 * 19, 76 + (i >> 1) * 40, 9, 15); box('#6b4630', 454, 120, 116, 8); disk('#4c4f58', 512, 62, 24, 18);
     for (const [x, y] of [[32, -52], [52, 32], [-32, 52], [-52, -32]]) { poly('#fff3dc', [[512 + x * 0.3, 58 + y * 0.3], [512 + x, 58 + y]], 15); poly('#4a2c20', [[512, 58], [512 + x, 58 + y]], 4); }
+    [[298, RED, '#6b4630', '#f2c49c'], [416, GOLD, '#e8b04a', '#ffdcbc'], [608, GREEN, INK, '#a86c44'], [724, BLUE, '#c8602c', '#ffdcbc']].forEach(([x, c, hair, skin]) => { disk(c, x, 212, 26, 34); disk(hair, x, 154, 23); disk(skin, x, 160, 20); disk(INK, x - 7, 157, 2.5); disk(INK, x + 7, 157, 2.5); poly(INK, [[x - 8, 166], [x, 170], [x + 8, 166]], 2); });
     box(WHITE, 0, 212, w, 44); for (let x = 0; x < w; x += 32) poly(BLUE, [[x, 232], [x + 16, 246], [x + 32, 232]], 6);
     for (let i = 0; i < 8; i++) { const x = 64 + i * 128, y = 212; if (i % 5 === 1) { poly(BLUE, [[x + 40, y - 52], [x + 66, y - 40], [x + 36, y - 16]], 7); poly(WHITE, [[x - 30, y - 20], [x - 56, y - 50]], 13); disk(WHITE, x, y - 28, 42, 28); disk(BLUE, x, y - 60, 8); disk(RED, x, y - 28, 14); disk(GOLD, x, y - 28, 5); } else { disk(BLUE, x + 20, y - 18, 12, 9); disk(WHITE, x + 20, y - 18, 6, 4); poly(WHITE, [[x - 24, y - 30], [x + 24, y - 30], [x + 12, y], [x - 12, y]]); disk(TEA, x, y - 30, 24, 5); disk(RED, x, y - 15, 7); } }
   },

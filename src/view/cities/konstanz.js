@@ -4,19 +4,19 @@
 // portholes show the fish of the lake, and light from the water dances on the ceiling. The landmark is the council building (Konzil) at the harbour.
 import { blob, block, boat, brush, cone, copies, disc, extrude, field, gabled, hipRoof, loft, path, post, put, ringOf, road, spread, tower, tree, tube, windows } from '../kit/parts.js';
 
-const PI = Math.PI, ORANGE = '#ff8a2a', LEAVES = ['#4f9a48', '#63ad52'], YELLOW = '#ffcb1f', BLUE = '#0a78c2', WHITE = '#ffffff', RED = '#e2332d', RUBBER = '#2a3040', SEA = '#2a9fd8', DEEP = '#1b86c6', PALE = '#bfeaff', LAMP = '#ff4a38', LIGHT = '#ffe48a', WOOD = '#b9824c', BARK = '#7d5130', GREEN = '#6fae54', LIME = '#f6eedb', TILE = '#8a4636', STONE = '#c9bda6', NAVY = '#24456e';
+const PI = Math.PI, ORANGE = '#ff8a2a', LEAVES = ['#4f9a48', '#63ad52'], YELLOW = '#ffcb1f', BLUE = '#0a78c2', WHITE = '#ffffff', RED = '#d4231f', RUBBER = '#2a3040', SEA = '#2a9fd8', DEEP = '#1b86c6', PALE = '#bfeaff', LAMP = '#f5301f', LIGHT = '#ffe48a', WOOD = '#b9824c', BARK = '#7d5130', GREEN = '#6fae54', LIME = '#f6eedb', TILE = '#8a4636', STONE = '#c9bda6', NAVY = '#24456e';
 
 const round = (rx, rz, y, n) => { const p = ringOf(n, { rx, rz }).map(([x, z]) => [x, y, z]); return [...p, p[0]]; };
 // a ring that stands upright and looks to +z: lifebelt, porthole
 const hoop = (b, r, t, colors, n = 16, seg = 7) => tube(b, Array.from({ length: n + 1 }, (_, i) => [Math.cos(i / n * PI * 2) * r, Math.sin(i / n * PI * 2) * r, 0]), t, colors, { seg });
 const BELT = [RED, RED, WHITE, WHITE];
-// A buoy. R, Q = half width along x and z, f = height of the float, h = height of the cone, k = number of its rings
-const buoy = ([b, l], R, Q, f, h, k, n = 14) => {
-  const y = f * 1.2, up = y + h, t = R * 0.032 + 0.05, at = (i, v) => { const a = (i + 0.5) * PI / 2, r = 0.5 - v * 0.38; return [Math.cos(a) * R * r, y + h * v, Math.sin(a) * Q * r]; };
-  loft(b, [[0, 0.93, YELLOW], [0.1, 1, YELLOW], [0.56, 1, WHITE], [0.6, 1, BLUE], [0.86, 1, WHITE], [0.9, 1, YELLOW], [1, 0.95, YELLOW], [1.17, 0.58, WHITE], [1.2, 0.56, BLUE], [1.2, 0, BLUE]].map(([v, q, c]) => [v * f, q * R, q * Q, c]), { seg: n * 2 });
+// A buoy. R, Q = half width along x and z, f = height of the float, h = height of the cone, c = its width at the foot, k = number of its rings
+const buoy = ([b, l], R, Q, f, h, k, n = 14, c = 0.5) => {
+  const y = f * 1.2, up = y + h, t = R * 0.032 + 0.05, at = (i, v) => { const a = (i + 0.5) * PI / 2, r = c - v * (c - 0.12); return [Math.cos(a) * R * r, y + h * v, Math.sin(a) * Q * r]; };
+  loft(b, [[0, 0.93, YELLOW], [0.1, 1, YELLOW], [0.56, 1, WHITE], [0.6, 1, BLUE], [0.86, 1, WHITE], [0.9, 1, YELLOW], [1, 0.95, YELLOW], [1.17, c + 0.08, WHITE], [1.2, c + 0.06, BLUE], [1.2, 0, BLUE]].map(([v, q, c]) => [v * f, q * R, q * Q, c]), { seg: n * 2 });
   tube(b, round(R * 1.02, Q * 1.02, f * 0.32, n * 2), f * 0.13, RUBBER, { seg: 7 });
   for (let i = 0; i < 4; i++) tube(b, [at(i, 0), at(i, 1)], t * 1.9, RED, { top: t });
-  for (let j = 1; j <= k; j++) { const r = 0.51 - j / k * 0.37; tube(b, round(R * r, Q * r, y + h * j / k, n), t, j < k ? WHITE : YELLOW, { seg: 6 }); }
+  for (let j = 1; j <= k; j++) { const r = c + 0.01 - j / k * (c - 0.13); tube(b, round(R * r, Q * r, y + h * j / k, n), t, j < k ? WHITE : YELLOW, { seg: 6 }); }
   const q = R * 0.085; post(b, 0, up - t, 0, R * 0.13, t * 2, WHITE, R * 0.13, 12); loft(l, [[0, q * 0.8, q * 0.8, LAMP], [q * 0.5, q, q, '#ff9a7a'], [q * 1.3, q, q, LAMP], [q * 2, 0, 0]], { seg: 12, at: [0, up + t, 0] });
 };
 // A pedal boat in the form of a swan, looks to +z
@@ -51,17 +51,18 @@ export default {
   },
 
   house({ ground, shell, lamp, pick, size, sign }) {
-    const R = pick(33, 37, 42), Q = pick(27, 31, 34.2), cx = R - 37, f = pick(7.6, 10.5, 13.4), h = pick(11.8, 15.1, 19.5), low = pick(2, 2.4, 2.8), both = [shell, lamp];
+    const R = pick(33, 37, 42), Q = pick(26, 31, 34.2), cx = R - 37, f = pick(5.6, 10.5, 13), h = pick(14.4, 15.1, 17.8), low = pick(2, 2.4, 2.8), both = [shell, lamp];
     for (const [m, c] of [[16, WHITE], [14.8, SEA], [9.5, WHITE], [8, DEEP]]) disc(ground, cx, 0, R + m, Q + m, c); field(ground, -60, -7.5, -36, 7.5, WOOD);
     loft(shell, [[-0.5, R * 0.95, Q * 0.95, '#3f9a5c'], [1.4, R * 0.95, Q * 0.95, YELLOW], [low + 5, R * 0.95, Q * 0.95]], { seg: 32, at: [cx, 0, 0] });
     put(both, { at: [cx, low, 0], rot: [0.05, 0, -0.065] }, () => {
-      buoy(both, R, Q, f, h, size, 18);
+      buoy(both, R, Q, f, h, pick(2, 2, 3), 18, pick(0.66, 0.5, 0.5));
       const n = pick(18, 22, 26); ringOf(n, { rx: R, rz: Q }).forEach(([x, z], i) => put(both, { at: [x, f * 0.73, z], turn: Math.atan2(x / R / R, z / Q / Q), scale: f * 0.088 }, () => {
         if (size > 1 && i % 2) return hoop(shell, 1, 0.3, BELT); hoop(shell, 1, 0.16, WHITE, 12, 5); extrude(lamp, ringOf(12, { rx: 1 }), { to: 0.1, color: LIGHT });
       }));
       // the bell in the cone
       const s = pick(0, 2.6, 3.6); if (s) loft(shell, [[-1.1, 1, 1, ORANGE], [-0.8, 0.8, 0.8, YELLOW], [0.2, 0.6, 0.6, YELLOW], [0.6, 0, 0]].map(([y, a, e, c]) => [y * s, a * s, e * s, c]), { seg: 14, at: [0, f * 1.2 + h * 0.42, 0] });
     });
+    if (size < 2) sign({ text: '1', at: [cx, 17, Q * 0.33], turn: 0, w: 7, h: 7, back: WHITE, ink: NAVY }); // the number of the buoy
     // three little buoys
     if (size > 2) for (const [x, z] of [[40, 30], [-12, 34.6], [-20, -34.6]]) put(both, { at: [x, 0, z], rot: [-0.05, 0, 0.07] }, () => buoy(both, 7, 7, 7, 11, 2));
     // the gate: a lifebelt in front of a round tunnel
@@ -111,15 +112,14 @@ export default {
       put([b, g], { at: [x, y, 0.1], scale: 2.5 }, ([q, e]) => { extrude(e, ringOf(16, { rx: 1 }), { to: 0.04, color: '#38a8e0' }); hoop(q, 1, 0.13, WHITE, 16, 6); blob(e, [0, -0.05, 0.1], [0.5, 0.27, 0.05], ORANGE, { seg: 10, rows: 6 }); extrude(e, [[-0.4, -0.05], [-0.78, 0.2], [-0.78, -0.3]], { from: 0.05, to: 0.12, color: ORANGE }); e.ball(0.06, { color: RUBBER, at: [0.26, 0.02, 0.16] }, 6, 4); });
     } }, both);
     // the corners: water with waves, and a buoy that leans to the court
-    const m = pick(2.6, 3.8, 5.6), R = pick(2, 2.7, 3.6);
-    for (const q of [-1, 1]) { extrude(glow, [[25.2, 15.2], [X, 15.2], [X, Z], [25.2, Z]].map(([x, z]) => [x, z * q]), { axis: 'y', from: 0, to: 0.7, color: '#0a94dc' }); }
-    r.niche(both, (b) => { path(glow, round(R * 1.24, R * 1.24, 0.1, 20), 0.2, WHITE); put(b, { rot: [0.06, 0, 0.07] }, () => buoy(b, R, R, R * 0.8, R * 1.35, 2)); }, { m, y: 0.7 });
-    // the ceiling: nets of light from the water, and in the middle one looks up into the red cone
+    const m = pick(2.6, 3.8, 5.6), up = pick(1.1, 3, 3), R = pick(2, 2.7, 3.6);
+    for (const q of [-1, 1]) { extrude(glow, [[25.2, 15.2], [X, 15.2], [X, Z], [25.2, Z]].map(([x, z]) => [x, z * q]), { axis: 'y', from: 0, to: up, color: '#0a94dc' }); }
+    r.niche(both, (b) => { path(glow, round(R * 1.24, R * 1.24, 0.1, 20), 0.2, WHITE); put(b, { rot: [0.06, 0, 0.07] }, () => buoy(b, R, R, R * 0.8, R * 1.35, 2)); }, { m, y: up });
+    // the ceiling: closed rings of light from the water, and in the middle one looks up into the red cone
     const cx = 6, q = Z * 0.42, hole = ringOf(24, { x: cx, rx: q }); extrude(beams, [[-45, -Z], [X, -Z], [X, Z], [-45, Z]], { axis: 'y', from: H, to: H + 0.3, color: '#86d8fa', holes: [hole] });
     loft(beams, [[0, q, q, YELLOW], [1.5, q, q, BLUE], [11, q * 0.3, q * 0.3, BLUE], [11, 0, 0]], { seg: 24, at: [cx, H, 0] }); for (let i = 0; i < 4; i++) { const a = (i + 0.5) * PI / 2, p = (k, y) => [cx + Math.cos(a) * q * k, H + y, Math.sin(a) * q * k]; tube(beams, [p(0.95, 1), p(0.27, 10.6)], 0.5, RED); }
     r.ring({ x: cx, rx: q, y: H - 0.2, w: 1, color: '#fff8dc', seg: 24 }); lamps.ball(q * 0.22, { color: LAMP, at: [cx, H + 9.5, 0] }, 10, 6);
-    const n = 13, j = 8, net = Array.from({ length: n * j }, (_, i) => [-30 + (i % n + (Math.floor(i / n) % 2) * 0.5 + rnd(-0.28, 0.28)) * (X + 29) / n, H - 0.12, (Math.floor(i / n) + 0.5 + rnd(-0.3, 0.3)) * 2 * Z / j - Z]);
-    net.forEach((p, i) => { for (const e of [i % n < n - 1 ? 1 : 0, (i % n + i / n | 0) % 2 ? n : 0]) { const s = net[i + e]; if (e && s && [p, s].every(([x, , z]) => Math.hypot(x - cx, z) > q + 0.6)) path(lamps, [p, s], 0.3, WHITE); } });
+    for (let i = 0; i < 45; i++) { const s = Z / 2.6, x = (i % 9 + (i / 9 & 1) / 2) * s * 1.15 - 30, z = ((i / 9 | 0) - 2) * s; if (Math.hypot(x - cx, z) > q + s / 2 && x < X - s / 2) path(lamps, ringOf(9, { x, z, rx: s * 0.5, rz: s * 0.44 }).map(([u, v]) => [u + rnd(-0.5, 0.5), H - 0.12, v + rnd(-0.5, 0.5)]), 0.3, WHITE, true); }
     copies(lamps, [-16, -6, 18, 28].flatMap((x) => [-0.62, 0.62].map((z) => ({ at: [Math.min(x, X - 6), Math.max(H - 2.4, 11.9), z * Z] }))), (b) => loft(b, [[0, 0, 0], [0, 1.1, 1.1, LIGHT], [0.5, 1.1, 1.1, YELLOW], [0.7, 0.6, 0.6, YELLOW], [1.9, 0.14, 0.14, LAMP], [2.5, 0, 0]], { seg: 10 }));
   },
 

@@ -1,7 +1,7 @@
 // Saarlouis: the Schwenkgrill. The building IS a schwenker, the swinging grill of the Saarland: three long steel legs meet high above the roof,
 // a chain hangs from their top and holds a round grate with sausages, corn and peppers over a bowl of glowing coal. The bowl is the hall.
 // A taller tripod, a wider grate and more food for every size. Inside one stands in the bowl and looks up through the grate, and two small schwenkers cook in the corners.
-import { arcade, arcOf, battlement, beam, blob, block, brush, cone, copies, disc, extrude, field, gabled, hill, onWall, loft, path, post, put, ringOf, road, sidesOf, smoke, spread, starOf, tent, tree, tube, windows } from '../kit/parts.js';
+import { arcade, beam, blob, block, brush, copies, disc, extrude, gabled, hill, loft, path, post, put, ringOf, road, sidesOf, smoke, spread, starOf, tent, tree, tube, windows } from '../kit/parts.js';
 
 const PI = Math.PI, RED = '#f0442e', BLUE = '#2450c8', WHITE = '#ffffff', STEEL = '#454e60', DARK = '#2b303d', SILVER = '#c9d1de', EMBER = '#ff7a1c', GOLD = '#ffc23c', GREEN = '#5fa04e', LAWN = '#7ab55c', STONE = '#dcc394', SHADE = '#a98c62', BROWN = '#dc6238', CORN = '#ffd23e', LEAF = '#4fae48', NIGHT = '#33406e';
 
@@ -44,9 +44,9 @@ const SMALL = { fx: 16, fz: 14, y0: 1, up: 42, g: 21, r: 11, t: 0.9 };
 
 export default {
   id: 'saarlouis',
-  name: { de: 'Schwenkgrill', en: 'The Swing Grill' }, hello: { de: 'UNN? GUDD?', en: 'HOT AND READY!' }, colors: [RED, BLUE],
+  name: { de: 'Schwenkgrill', en: 'The Swing Grill' }, hello: { de: 'UNN? GUDD?', en: 'TIME TO GRILL!' }, colors: [RED, BLUE],
   look: { out: '#2c4cac', wood: '#efc58c', area: '#e8582f' },
-  mood: { like: 'dusk', land: '#e0d0ec', mist: ['#e8a4b0', 0.005, 7, 0.0008] }, light: 'warm', floor: 'gold',
+  mood: { like: 'dusk', top: '#3a4fc0', low: '#a9a4ee', light: '#ffdcb8', power: 1.1, land: '#eee6f2', mist: ['#ffc896', 0.004, 7, 0.0005] }, light: 'warm', floor: 'gold',
   hall: ({ pick }) => ({ x: pick(31, 35, 43), z: pick(21, 25, 33), h: pick(13.5, 15, 19) }),
 
   // The valley of the Saar in the evening: the river makes a bend, villages with lit windows, and tables for a garden party
@@ -66,11 +66,11 @@ export default {
     disc(ground, cx, 0, rx + 15, rz + 13, '#c79a80'); disc(ground, cx, 0, rx + 11, rz + 9, '#8d6f78'); disc(ground, cx, 0, rx + 5, rz + 4, '#ffa04a');
     // the bowl of dark steel with glowing slots
     round(shell, [[0, 0.96, DARK], [1.6, 1, STEEL], [h - 2.4, 1, SILVER], [h - 2.2, 1.03, RED], [h - 0.6, 1.03, SILVER], [h, 1.05, SILVER], [h, 0.95, DARK], [h - 1.6, 0.93]]);
-    sidesOf(ringOf(pick(24, 28, 32), { x: cx, rx, rz })).forEach((w, i) => windows(lamp, w, { n: 2, y: 2.2, w: 1.7, h: h - 5.2, round: true, off: 0.2, color: i % 2 ? GOLD : EMBER, frame: [shell, DARK] }));
+    sidesOf(ringOf(pick(24, 28, 32), { x: cx, rx, rz })).forEach((w, i) => windows(lamp, w, { n: 1, rows: size + 1, y: 2.4, gap: 2, w: 5.4, h: 0.9, off: 0.2, color: (_, k) => ((i + k) % 2 ? GOLD : EMBER), frame: [shell, DARK] }));
     put([shell, lamp], { at: [cx, 0, 0] }, ([b, l]) => {
       coals(b, l, rx * 0.94, rz * 0.94, h - 1.4, h + 1, pick(80, 100, 120), 1.7);
-      grill(b, { fx: pick(42, 45, 48.5), fz: pick(28.5, 34, 40), y0: pick(2, 2.5, 3), up: pick(28, 35.5, 47), g: pick(14.5, 19, 25), r: pick(16.5, 19.5, 22), t: pick(0.95, 1.1, 1.3), f: pick(1.1, 1.1, 1.2),
-        list: around(pick([0, 0, 2, 1], [0, 0, 1, 2, 0, 3], [0, 0, 1, 2, 3, 0, 4])).concat(size > 2 ? [[5, 0, 0, 2], [4, 0, 0, 0]] : []) });
+      grill(b, { fx: pick(42, 45, 48.5), fz: pick(28.5, 34, 40), y0: pick(2, 2.5, 3), up: pick(28, 35.5, 43), g: pick(14.5, 19, 23), r: pick(16.5, 19.5, 22), t: pick(0.95, 1.1, 1.3), f: pick([2.3, 1.6, 1.6], 1.1, 1.2),
+        list: (size < 2 ? [[0, 0, 0.3, 0.1], [1, 0.05, -0.42, 0.2]] : around(pick(0, [0, 0, 1, 2, 0, 3], [0, 0, 1, 2, 3, 0, 4]))).concat(size > 2 ? [[5, 0, 0, 2], [4, 0, 0, 0]] : []) });
       smoke(air, 3, pick(17, 22, 30), 0, { h: 10, r: 3.6, drift: 14, color: '#ffe6de' });
     });
     // the door is the ash flap of the bowl
@@ -78,7 +78,7 @@ export default {
     arcade(shell, [[-37, -w], [-37, w]], { n: 1, h: y, depth: 5, pier: 1 - o / w, spring: 0.3, color: STEEL, edge: EMBER, pane: [lamp, '#ffd27a'] });
     block(shell, -42.6, y, -w - 0.6, -34, y + 0.8, w + 0.6, SILVER); sign({ at: [-42.6, y + 2.5, 0], w: w * 1.7, h: 3.2, back: RED });
     // a bottle of ketchup and one of mustard
-    if (size > 1) for (const s of size > 2 ? [-1, 1] : [1]) { const c = s > 0 ? RED : CORN, k = pick(1, 1, 1.2); loft(shell, [[0, 4, c], [4, 4.1, WHITE], [10, 4.1, c], [13, 4, c], [15, 2.8, WHITE], [16.6, 2.8, c], [16.6, 1.4, c], [21, 0.5, c], [21, 0]].map(([v, q, e]) => [v * k, q * k, q * k, e]), { seg: 14, at: [pick(0, -34, -36), 0, s * pick(0, 23, 29)] }); }
+    if (size > 1) for (const s of size > 2 ? [-1, 1] : [1]) { const c = s > 0 ? RED : CORN, k = pick(1, 1, 1.2); loft(shell, [[0, 4, c], [1, 4.8, c], [4, 5, WHITE], [10, 5, c], [13, 4.4, c], [15, 2.8, WHITE], [16.6, 2.8, c], [16.6, 1.4, c], [21, 0.5, c], [21, 0]].map(([v, q, e]) => [v * k, q * k, q * k, e]), { seg: 18, at: [s > 0 ? pick(0, 41, 48) : -36, 0, s * pick(0, 27, 31)] }); }
   },
 
   landmark: {

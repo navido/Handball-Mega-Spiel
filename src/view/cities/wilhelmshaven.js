@@ -1,9 +1,9 @@
-// Wilhelmshaven: Willis Kran-Hafen. The stadium is a pile of colourful containers, and captain Willi's yellow crane is just putting the last one on top.
+// Wilhelmshaven: Willis Kran-Hafen. The stadium is a pile of colourful containers, and Willi's yellow crane is just putting the last one on top.
 // That last container hangs over the door and carries the name. A turning crane on a small pile, then a crane on four legs over the hall, then both.
 // Inside the walls are containers too, two of them stand on end beside the goal, and fans sit in them.
 import { beam, blob, block, boat, brush, copies, disc, field, flagpole, gabled, onWall, path, post, put, quad, road, spread, tree } from '../kit/parts.js';
 
-const PI = Math.PI, WEST = -PI / 2, YELLOW = '#ffc91f', BLACK = '#2b2b33', WHITE = '#ffffff', NAVY = '#24407a', SKIN = '#f2bd94', LIT = '#ffe08a', SEA = '#3a86b8', QUAY = '#b4b6b4', STEEL = '#5f8cb0', DEEP = '#35566f', BRICK = '#a8523e', STONE = '#b9ab94', ROOF = '#8a3a30', RED = '#c23a2c';
+const PI = Math.PI, WEST = -PI / 2, YELLOW = '#ffc91f', BLACK = '#2b2b33', WHITE = '#ffffff', NAVY = '#24407a', SKIN = '#f2bd94', LIT = '#ffe08a', SEA = '#3a86b8', QUAY = '#b4b6b4', STEEL = '#41698c', DEEP = '#27455c', BRICK = '#a8523e', STONE = '#b9ab94', ROOF = '#8a3a30', RED = '#c23a2c', COAT = '#ffb000', HAT = '#2fa05a', HAIR = '#8a4a24';
 const CRATES = [['#e2452f', '#97281e'], ['#2a7fd0', '#184c88'], ['#2fa05a', '#1b6238'], [YELLOW, '#b07c10'], ['#f07c28', '#a04a12']];
 const hoop = (i) => (i % 2 ? BLACK : YELLOW);
 
@@ -23,13 +23,13 @@ const crate = (to, px, py, pz, turn, l, h, w, k) => set(to, px, py, pz, turn, 1,
 const striped = (b, x, y0, z, y1, r, step = 1.6) => { for (let i = 0, n = Math.round((y1 - y0) / step), h = (y1 - y0) / n; i < n; i++) block(b, x - r, y0 + i * h, z - r, x + r, y0 + (i + 1) * h, z + r, hoop(i)); };
 // An arm of steel from p to q: two or four bars with a zigzag between them
 const truss = (b, p, q, h, w, n) => { const at = (t, v, s) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t + v * h, p[2] + (q[2] - p[2]) * t + s * w]; for (const s of [-1, 1]) { for (const v of [0, 1]) beam(b, at(0, v, s), at(1, v, s), 0.95, YELLOW); path(b, Array.from({ length: n + 1 }, (_, i) => at(i / n, i % 2, s)), 0.5, YELLOW); } };
-// Captain Willi in the cab of his crane, looks to +z
+// Willi in the cab of the crane: a young crane driver in a yellow raincoat and a green woolly hat, looks to +z
 const willi = (b) => {
   block(b, -2.6, -0.5, -2.4, 2.6, 2.4, 2.4, YELLOW); block(b, -2.7, 1.3, -2.5, 2.7, 2.1, 2.5, BLACK);
-  blob(b, [0, 2.8, 0], [1.9, 2, 1.4], NAVY, { seg: 12, rows: 8 }); blob(b, [0, 5.6, 0], 1.7, SKIN, { seg: 14, rows: 10 }); blob(b, [0, 4.8, 0.35], [1.75, 1.3, 1.5], WHITE, { seg: 14, rows: 8 });
-  b.ball(0.42, { color: '#e89a78', at: [0, 5.6, 1.7] }, 8, 6); for (const s of [-1, 1]) b.ball(0.25, { color: BLACK, at: [s * 0.6, 6.05, 1.5] }, 7, 5);
-  path(b, [[1.3, 3.5, 0], [3.2, 4.6, 0.4], [3.5, 6.6, 0.6]], 1, NAVY); b.ball(0.65, { color: SKIN, at: [3.5, 7, 0.6] }, 8, 6);
-  post(b, 0, 6.5, 0, 1.75, 0.9, BLACK, 1.8, 14); blob(b, [0, 7.8, 0], [2.5, 0.75, 2.4], WHITE, { seg: 16, rows: 8 }); block(b, -1.3, 6.5, 1, 1.3, 6.8, 2.6, BLACK);
+  blob(b, [0, 2.8, 0], [1.9, 2, 1.4], COAT, { seg: 12, rows: 8 }); blob(b, [0, 5.6, 0], 1.7, SKIN, { seg: 14, rows: 10 }); blob(b, [0, 5.3, -0.4], [1.9, 1.9, 1.6], HAIR, { seg: 14, rows: 8 });
+  path(b, [[-0.6, 5, 1.6], [0, 4.75, 1.65], [0.6, 5, 1.6]], 0.2, RED); for (const s of [-1, 1]) b.ball(0.25, { color: BLACK, at: [s * 0.6, 6.05, 1.5] }, 7, 5);
+  path(b, [[1.3, 3.5, 0], [3.2, 4.6, 0.4], [3.5, 6.6, 0.6]], 1, COAT); b.ball(0.65, { color: SKIN, at: [3.5, 7, 0.6] }, 8, 6);
+  blob(b, [0, 6.5, -0.1], [1.9, 1.8, 1.9], HAT, { seg: 14, rows: 8, low: 6.4 }); post(b, 0, 6.3, -0.1, 2.05, 0.7, WHITE, 2.05, 14); b.ball(0.7, { color: WHITE, at: [0, 8.5, -0.1] }, 8, 6);
 };
 // A hook on ropes
 const hook = (b, y0, y1, s) => { for (const q of [-1, 1]) beam(b, [q * s * 0.5, y0 + s * 2, 0], [q * s * 0.5, y1, 0], s * 0.16, BLACK); block(b, -s, y0 + s, -s * 0.5, s, y0 + s * 2.2, s * 0.5, YELLOW); path(b, [[0, 1], [0, 0.4], [0.45, 0], [0, -0.45], [-0.45, -0.1]].map(([x, y]) => [x * s, y0 + y * s, 0]), s * 0.3, BLACK); };
@@ -97,8 +97,8 @@ export default {
       block(shell, x - r, T - 0.4, -zl - r, x + r, T + 2.4, zl + r, YELLOW);
     }
     truss(shell, [xe + 6, T, 0], [-49, T, 0], 2.8, 4.4, 24); block(shell, -46, T - 0.9, -5, -42, T - 0.1, 5, BLACK);
-    const peak = [xa + 2, pick(0, 37, 44), 0]; for (const s of [-1, 1]) { for (const x of [-4, 6]) beam(shell, [xa + x, T + 2.6, s * 4.4], peak, 1, YELLOW); for (const x of [-48, xe]) beam(shell, peak, [x, T + 2.8, s * 4.4], 0.35, BLACK); }
-    flagpole(shell, peak[0], 0, { y: peak[1] - 3, h: pick(0, 3.6, 5), w: 6, d: 3, colors: [YELLOW, BLACK] });
+    const peak = [xa + 2, pick(0, 36, 40.5), 0]; for (const s of [-1, 1]) { for (const x of [-4, 6]) beam(shell, [xa + x, T + 2.6, s * 4.4], peak, 1, YELLOW); for (const x of [-48, xe]) beam(shell, peak, [x, T + 2.8, s * 4.4], 0.35, BLACK); }
+    flagpole(shell, peak[0], 0, { y: peak[1] - 3, h: 4, w: 6, d: 3, colors: [YELLOW, BLACK] });
     set(shell, -33, T - 8, 8, -1.2, pick(0, 1, 1.25), willi); block(shell, -34, T - 7, 4, -32, T, 6.4, BLACK);
     if (size > 2) set(shell, 53, 0, 15, 0, 1, (b) => { turning(b, 16, 23, 40); crate(b, 0, 25, 23, PI / 2, 9, 4.4, 4.4, 2); beam(b, [0, 29, 23], [0, 39, 23], 0.4, BLACK); });
   },
@@ -143,14 +143,15 @@ export default {
     for (const s of ['far', 'left', 'right']) r.on(s, (b, l) => { const k = Math.round(l / 9), w = l / k; for (let y = 0; y < n; y++) for (let i = 0; i < k; i++) ribs(b, i * w + 0.15, (i + 1) * w - 0.15, y * h + 0.15, (y + 1) * h - 0.15, 5, CRATES[(i * 3 + y * 7 + (i >> 2)) % 5][0]); });
     r.mural({ from: m, to: 2 * Z - m, y0: low, y1: low + pick(6.8, 7.4, 9.4), frame: YELLOW, out: 0.7 });
     r.ceiling('#c3d0da');
-    for (let x = -26, i = 0; x < X - 4; x += pick(13, 12, 11), i++) {
+    const gap = pick(13, 12, 11); for (let x = -26, i = 0; x < X - 4; x += gap, i++) {
+      for (let j = 0, l = Z / 3; j < 6; j++) block(beams, x + 0.7, H - 0.3, j * l - Z + 0.2, x + gap - 0.7, H - 0.1, (j + 1) * l - Z - 0.2, CRATES[(i * 3 + j) % 5][0]);
       for (let j = 0, l = Z * 2 / 14; j < 14; j++) block(beams, x - 0.6, H - 1.6, j * l - Z, x + 0.6, H - 0.4, (j + 1) * l - Z, j > 1 && j < 12 ? YELLOW : hoop(j));
       const z = (i % 3 - 1) * Z * 0.4; block(beams, x - 1, H - 1.9, z - 1.2, x + 1, H - 1.5, z + 1.2, BLACK); if (r.size > 1) set(beams, x, 0, z, PI / 2, 1, (b) => hook(b, 12.2, H - 1.7, 0.6));
       r.strips({ rows: pick([-8, 0, 8], [-15, -5, 5, 15], [-20, -10, 0, 10, 20]), from: x + 4, step: 99, l: 4, w: 1, y: H - 0.5, color: '#fffbe8' });
     }
   },
 
-  // The harbour with the bridge, a ship, seagulls and captain Willi
+  // The harbour with the bridge, a ship, seagulls and Willi
   mural(g, w, h) {
     const { box, disk, poly, sky } = brush(g);
     sky(w, h, '#4fa4e4', '#e4f4fb'); for (const x of [110, 420, 640, 930]) for (const q of [-28, 0, 28]) disk(WHITE, x + q, 40, q ? 15 : 22);
@@ -161,8 +162,8 @@ export default {
     for (const x of [70, 190]) box(YELLOW, x, 60, 12, 130); box(YELLOW, 30, 52, 260, 14); poly(BLACK, [[250, 66], [250, 104]], 4); box(CRATES[0][0], 222, 104, 56, 26);
     poly(NAVY, [[50, 196], [330, 196], [308, 236], [74, 236]]); for (let i = 0; i < 12; i++) box(CRATES[(i * 3 + (i >> 2)) % 5][0], 92 + (i % 6) * 32, i < 6 ? 174 : 152, 30, 20); box(WHITE, 290, 150, 28, 46);
     // Willi waves
-    disk(NAVY, 850, 262, 78, 66); poly(NAVY, [[910, 228], [958, 190], [962, 140]], 30); disk(SKIN, 962, 122, 19); disk(SKIN, 850, 142, 52); disk(WHITE, 850, 176, 54, 38); disk('#e89a78', 850, 150, 13, 11); for (const q of [-20, 20]) disk(BLACK, 850 + q, 132, 6, 8); poly('#c04a3c', [[834, 170], [850, 177], [866, 170]], 6);
-    box(BLACK, 798, 92, 104, 22); disk(WHITE, 850, 78, 74, 26); disk(BLACK, 850, 116, 46, 9); disk(YELLOW, 850, 100, 10);
-    for (const [x, y] of [[330, 60], [512, 84], [548, 50], [730, 66], [700, 118]]) poly(WHITE, [[x - 22, y - 9], [x - 8, y - 11], [x, y], [x + 8, y - 11], [x + 22, y - 9]], 6);
+    g.translate(-45, 0); disk(HAIR, 850, 156, 62, 58); disk(COAT, 850, 262, 78, 66); poly(COAT, [[910, 228], [958, 190], [962, 140]], 30); disk(SKIN, 962, 122, 19); disk(SKIN, 850, 142, 52); for (const q of [-20, 20]) disk(BLACK, 850 + q, 138, 6, 8); poly(RED, [[830, 160], [850, 170], [870, 160]], 6);
+    disk(HAT, 850, 92, 56, 40); poly(WHITE, [[796, 106], [904, 106]], 22); disk(WHITE, 850, 46, 15);
+    for (const [x, y] of [[375, 60], [557, 84], [593, 50], [745, 66]]) poly(WHITE, [[x - 22, y - 9], [x - 8, y - 11], [x, y], [x + 8, y - 11], [x + 22, y - 9]], 6);
   },
 };
