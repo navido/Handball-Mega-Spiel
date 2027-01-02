@@ -56,6 +56,14 @@ async function open(page, { query = 'intro=0', world = WORLD, careers, half = 2 
   await page.goto(`/?seed=5&half=${half}&quality=low&replay=0&welcome=0&${query}`);
   await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
 }
+/** The league on the table or on the list of top scorers: one tap opens the choice, one tap chooses. */
+async function pickLeague(screen, n) {
+  await expect(screen.locator('[data-league]').first()).toBeHidden();
+  await screen.locator('[data-leagues]').tap();
+  await screen.locator(`[data-league="${n}"]`).tap();
+  await expect(screen.locator('[data-league]').first()).toBeHidden();
+  await expect(screen.locator('[data-leagues]')).toHaveText(`${n}. Liga`);
+}
 const openSaves = (page) => page.locator('[data-screen=menu] [data-act=career]').tap();
 /** From the saves to the table of a new career. */
 async function create(page, slot, team, league = 1) {
@@ -287,7 +295,7 @@ test('the goals of the match reach the list of top scorers, one tap from the tab
   for (const row of await list.locator('li.me').all()) names.push([await row.locator('u').first().textContent(), Number(await row.locator('b').textContent())]);
   expect(Object.fromEntries(names)).toEqual(Object.fromEntries(goals[0].map((n, i) => [opponent[0][i], n]).filter(([, n]) => n)));
   // the other leagues, and back: the table still waits with the results and then moves
-  await list.locator('[data-league="1"]').tap();
+  await pickLeague(list, 1);
   await expect(list.locator('li.me')).toHaveCount(0);
   await expect(list.locator('li').first()).toBeVisible();
   await list.locator('[data-do=back]').tap();
@@ -303,13 +311,13 @@ test('the way from the table to the top scorers and back: every league, the same
   await page.locator('[data-slot="0"] [data-do=open]').tap();
   const table = page.locator('[data-screen=careerTable]'), list = page.locator('[data-screen=careerScorers]');
   for (const n of [1, 2, 3]) {
-    await table.locator(`[data-league="${n}"]`).tap();
+    await pickLeague(table, n);
     const before = await table.locator('ol').innerText();
     await table.locator('[data-do=scorers]').tap();
     await expect(list.locator(`[data-league="${n}"]`)).toHaveAttribute('aria-checked', 'true'); // the league of the table
     await expect(list.locator('.top h3')).toHaveText(`${n}. Liga`);
     expect((await list.locator('li b').allTextContents()).slice(0, 3)).toEqual(rows(n));
-    await list.locator(`[data-league="${n % 3 + 1}"]`).tap(); // another one does not change the table
+    await pickLeague(list, n % 3 + 1); // another one does not change the table
     await list.locator('[data-do=back]').tap();
     await expect(table.locator('[data-do=scorers]')).toBeFocused();
     await expect(table.locator(`[data-league="${n}"]`)).toHaveAttribute('aria-checked', 'true');
@@ -336,6 +344,41 @@ test('the longest names of clubs fit into the results on a small phone', async (
   }, names);
   expect(names.length).toBeGreaterThan(5);
   expect(cut).toEqual([]);
+});
+
+test('the choice of the league is small, opens from the own league, and works with the keyboard', async ({ page }) => {
+  await open(page, { careers: playedCareers(3) });
+  await openSaves(page);
+  await page.locator('[data-slot="0"] [data-do=open]').tap();
+  const table = page.locator('[data-screen=careerTable]'), list = page.locator('[data-screen=careerScorers]');
+  for (const screen of [table, list]) {
+    const now = screen.locator('[data-leagues]'), all = screen.locator('.hms-cleague [role=radiogroup]');
+    await expect(now).toHaveAccessibleName('3. Liga, deine Liga. Welche Liga?');
+    for (const [width, height] of [[844, 390], [568, 320]]) { // open it is inside of the picture, and every button is large enough
+      await page.setViewportSize({ width, height });
+      await now.tap();
+      await expect(now).toHaveAttribute('aria-expanded', 'true');
+      for (const b of await all.locator('button').all()) { const r = await b.boundingBox(); expect(r.x >= 0 && r.x + r.width <= width && r.height >= 48 && r.width >= 48, `${width}`).toBe(true); }
+      await screen.locator('.list').tap({ position: { x: 20, y: 120 } }); // a tap beside it closes it
+      await expect(all).toBeHidden();
+    }
+    await now.focus();
+    await page.keyboard.press('Enter');
+    await expect(screen.locator('[data-league="3"]')).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(screen.locator('.top h3')).toHaveText('2. Liga');
+    await expect(all).toBeVisible(); // the arrow keys may try several
+    await page.keyboard.press('Enter');
+    await expect(all).toBeHidden();
+    await expect(now).toBeFocused();
+    await expect(now).toHaveAccessibleName('2. Liga. Welche Liga?');
+    await page.keyboard.press('Space');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Escape');
+    await expect(all).toBeHidden();
+    await expect(now).toBeFocused();
+    if (screen === table) await table.locator('[data-do=scorers]').tap();
+  }
 });
 
 test('the results and the climb in the table are not shown again after a look at the top scorers', async ({ page }) => {
@@ -369,7 +412,7 @@ test('a new season: resting clubs come back in every league, others rest, and th
   await page.locator('[data-screen=careerSeason] [data-do=next]').tap();
   await expect(table.locator('h2')).toHaveText('Saison 2');
   for (const n of [1, 2, 3]) {
-    await table.locator(`[data-league="${n}"]`).tap();
+    await pickLeague(table, n);
     await expect(table.locator('li.row')).toHaveCount(10);
     const names = await table.locator('li.row u').allTextContents();
     for (const id of back[n]) expect(names).toContain(clubOf(id).name);

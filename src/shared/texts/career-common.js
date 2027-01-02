@@ -7,6 +7,7 @@ const cities = (names = {}) => Object.fromEntries(CLUBS.map((c) => [`career.city
 export default {
   de: {
     ...cities(),
+    'career.leagues': 'Welche Liga?', 'career.leagueMine': '{league}, deine Liga',
     'career.menu': 'Karriere', 'career.back': 'Zurück',
     'career.league.1': '1. Liga', 'career.league.2': '2. Liga', 'career.league.3': '3. Liga',
     'career.place': 'Platz {n}', 'career.points': '{n} Punkte', 'career.seasonNr': 'Saison {n}', 'career.day': 'Spieltag {n} von {of}',
@@ -17,6 +18,7 @@ export default {
   },
   en: {
     ...cities(ENGLISH),
+    'career.leagues': 'Which league?', 'career.leagueMine': '{league}, your league',
     'career.menu': 'Career', 'career.back': 'Back',
     'career.league.1': 'League 1', 'career.league.2': 'League 2', 'career.league.3': 'League 3',
     'career.place': 'Place {n}', 'career.points': '{n} points', 'career.seasonNr': 'Season {n}', 'career.day': 'Matchday {n} of {of}',

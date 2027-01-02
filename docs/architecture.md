@@ -273,7 +273,11 @@ Rules for the screens:
     cityOf(id) -> text                        // 'own' -> "Your team"
     fillTeam(node, team) -> node              // crest and name
     lengthHtml, levelHtml                     // rows of buttons for the html string: length of the season, difficulty
+    leaguesHtml                               // the small button for the league, for the html string
+    createLeagues(node, { pick(league), open()? }) -> { render({ career, own }, league), close() }
     createChoice(node, onChange) -> { value: { teams, legs, difficulty }, set(value), render() }   // brings them to life
+
+The league is a quiet choice, the same on the table and on the top scorers. Both open on the league of the child. One small button in the head (`[data-leagues]`) says which league is shown and opens the three leagues (`[data-league]`). It is yellow when it is not the league of the child. A tap on a league or beside them closes the choice, Enter and Escape as well. The arrow keys try the leagues and leave it open.
 
 `createChoice()` writes into the first two children of each `[data-length]` button: the number of matches, and the number of teams with "once" or "home and away". A screen may replace these rows with its own, but every button needs these two children. More children stay as they are.
 

@@ -2,7 +2,7 @@
 
 The 14 invented teams that play against two German clubs in the Eurotops, the cup in `career-goal.md`. The German teams are in `career-teams.md`.
 
-**Status: proposal. The user chose HC Briefmarke instead of Ajvar Ameisen and asked for a mythical Greek spare name. The rest is not yet approved.**
+**Status: the user approved HC Briefmarke (instead of Ajvar Ameisen) and HC Donnerkeil. HC Donnerkeil took the place of Honig Hummeln, whose joke fitted the city least. The other 12 names are a proposal.**
 
 All 14 teams get their own stadiums, like the German clubs. The halls in the table are only for the time before that.
 
@@ -32,7 +32,7 @@ All 14 teams get their own stadiums, like the German clubs. The halls in the tab
 | 9 | **HC Thronheim** | Kolstad | Norway | Trondheim | red, blue | Nidaros cathedral | Trondheim and "Thron", throne. Kings were crowned here | Norway |
 | 10 | **Bücherwürmer** | Dinamo București | Romania | Bucharest | red, white | Romanian Athenaeum, the old concert hall | Bookworms. In German the city is "Bukarest", which starts like "Buch", book | France |
 | 11 | **Krawatten Kater** | RK Zagreb | Croatia | Zagreb | blue, white | Lotrščak tower with the noon cannon | Tomcats with neckties. The word "Krawatte" comes from "Croat" | France |
-| 12 | **Honig Hummeln** | RK Celje | Slovenia | Celje | yellow, navy | Castle above the city | Honey bumblebees. Slovenia is a country of beekeepers | Norway |
+| 12 | **HC Donnerkeil** | AEK Athens | Greece | Athens | yellow, black | Parthenon | The thunderbolt of Zeus, from the Greek myths | France |
 | 13 | **HC Briefmarke** | FC Porto | Portugal | Porto | blue, white | Clérigos tower | "Porto" means postage, so the team is a stamp | France |
 | 14 | **Zimt Elche** | IK Sävehof | Sweden | Gothenburg | yellow, black | Skansen Kronan, a fort with a crown on its roof | Cinnamon moose. The old quarter Haga is famous for giant cinnamon buns | Denmark |
 
@@ -59,7 +59,7 @@ They replace a name that the user rejects. Keep the limit of two teams from one 
 | **HC Reinfall** | Kadetten Schaffhausen | Switzerland | Schaffhausen | orange, black | Rhine Falls with Laufen castle | The Rhine Falls are the "Rheinfall", and "Reinfall" means a flop | Norway |
 | **Blockflöten** | Wisła Płock | Poland | Płock | blue, white | Cathedral hill above the Vistula | Recorders. Płock sounds like "Block", and handball players block shots | Norway |
 | **HC Anders** | GOG | Denmark | Odense | yellow, red | Old half-timbered houses | "Different". The writer H. C. Andersen was born here, and HC stands for handball club | Denmark |
-| **HC Donnerkeil** | AEK Athens | Greece | Athens | yellow, black | Parthenon | The thunderbolt of Zeus, from the Greek myths. The user asked for a mythical name instead of "Feta Feger" | France |
+| **Honig Hummeln** | RK Celje | Slovenia | Celje | yellow, navy | Castle above the city | Honey bumblebees. Slovenia is a country of beekeepers | Norway |
 | **Geysir Geister** | Valur | Iceland | Reykjavík | red, white | Old harbour with the mountain Esja | Ghosts of the hot springs | Iceland |
 
 GOG really plays in Gudme, on the same island as Odense.

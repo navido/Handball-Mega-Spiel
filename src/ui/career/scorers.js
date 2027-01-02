@@ -1,9 +1,9 @@
 // League career: the top scorers of each league. The list on the left. On the right the best of the league and the best of the child.
 import { inkOn } from '../../shared/color.js';
 import { t } from '../../shared/i18n.js';
-import { isOver, leagueOf, LEAGUES, played, scorerDays, scorersOf, topScorers } from '../../shared/league.js';
+import { isOver, leagueOf, played, scorerDays, scorersOf, topScorers } from '../../shared/league.js';
 import { ICONS } from '../icons.js';
-import { fillTeam, teamFor } from './parts.js';
+import { createLeagues, fillTeam, leaguesHtml, teamFor } from './parts.js';
 
 const SHOWN = 20; // so many rows, and after them the players of the child
 
@@ -47,7 +47,7 @@ export const rowText = (row, player, team) => [t('career.scorers.row', { n: row.
 // The only way on is back to the table. So this button is the main one: it gets the focus when the screen opens.
 export const scorersHtml = `<div class="hms-screen hms-career hms-cscorers" data-screen="careerScorers" role="dialog" data-l="career.scorers.title" hidden>
   <header><button type="button" class="go" data-do="back">${ICONS.back}<span data-t="career.scorers.back"></span></button><h2 data-t="career.scorers.title"></h2>
-    <div class="hms-seg" role="radiogroup" data-l="career.scorers.leagues">${LEAGUES.map((n) => `<button type="button" role="radio" data-league="${n}"><span class="cr"></span><span data-t="career.league.${n}"></span></button>`).join('')}</div></header>
+    ${leaguesHtml}</header>
   <div class="both">
     <div class="list"><div class="top"><h3></h3><em></em><span class="cols" data-t="career.scorers.goals" aria-hidden="true"></span></div>
       <div class="scroll" tabindex="0" role="region"><ol role="list"></ol></div></div>
@@ -61,8 +61,6 @@ export const scorersCss = `
 .hms-cscorers header{justify-content:space-between}
 .hms-cscorers header .go{min-height:44px;font-size:17px;padding:0 15px 0 8px;gap:3px;border-radius:14px;box-shadow:0 3px 0 var(--sunDeep);white-space:nowrap}
 .hms-cscorers header h2{flex:1;padding-left:5px;white-space:nowrap}
-.hms-cscorers header .hms-seg button{min-height:40px;min-width:0;padding:0 11px;font-weight:800;gap:5px;white-space:nowrap}
-.hms-cscorers header .cr{width:20px;height:20px}.hms-cscorers header .cr:empty{display:none}
 .hms-cscorers .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .hms-cscorers .both{flex:1;min-height:0;display:flex;gap:10px}
 .hms-cscorers .list,.hms-cscorers .side,.hms-cscorers .none{border-radius:20px;background:linear-gradient(165deg,rgba(42,60,140,.97),rgba(16,26,66,.97) 46%);box-shadow:inset 0 2px 0 rgba(255,255,255,.22),0 10px 26px rgba(5,12,40,.5)}
@@ -105,7 +103,7 @@ export const scorersCss = `
 .hms-cscorers .none svg{width:76px;height:76px;color:var(--sun)}
 @media (min-height:370px){.hms-cscorers .row{height:35px}.hms-cscorers .who{min-height:90px}.hms-cscorers .who .cr{width:56px;height:56px}}
 @media (max-width:900px){.hms-cscorers .row i{width:38px}.hms-cscorers .row>u{width:114px;padding:0 6px}.hms-cscorers .row>.wide{font-size:15px;letter-spacing:-.02em}.hms-cscorers .team{gap:5px}.hms-cscorers .row b{width:35px}.hms-cscorers .row .full u{font-size:15px}.hms-cscorers .who .wide{font-size:17px}.hms-cscorers .who{gap:7px;padding:8px}.hms-cscorers .who .cr{width:44px;height:44px}.hms-cscorers .who small{font-size:13px}.hms-cscorers .who b{font-size:26px}}
-@media (max-width:740px){.hms-cscorers header{gap:8px}.hms-cscorers header h2{font-size:19px}.hms-cscorers header .go{font-size:15px;padding:0 11px 0 5px}.hms-cscorers header .hms-seg{gap:1px}.hms-cscorers header .hms-seg button{padding:0 7px;font-size:15px}.hms-cscorers header .cr{width:17px;height:17px}
+@media (max-width:740px){.hms-cscorers header{gap:8px}.hms-cscorers header h2{font-size:19px}.hms-cscorers header .go{font-size:15px;padding:0 11px 0 5px}
 .hms-cscorers .list{padding:5px 6px 6px}.hms-cscorers .top{padding-right:6px;gap:8px}.hms-cscorers .top em{font-size:13px}.hms-cscorers .row{height:30px;padding-right:7px;font-size:13px}.hms-cscorers .row i{width:34px;font-size:14px}.hms-cscorers .medal{width:23px;height:23px}.hms-cscorers .nr{width:22px;height:19px;font-size:12px}.hms-cscorers .row>u{width:88px;padding:0 4px 0 5px;font-size:14px}.hms-cscorers .row>.wide{font-size:12px;letter-spacing:-.03em}.hms-cscorers .team{gap:5px}.hms-cscorers .row .cr{width:18px;height:18px}.hms-cscorers .row .full u{font-size:12px;letter-spacing:-.03em}.hms-cscorers .row b{width:33px;font-size:17px}
 .hms-cscorers .side{width:34.5%;padding:8px 9px 10px}.hms-cscorers .side h3{font-size:15px}.hms-cscorers .side h3 svg{width:18px;height:18px}.hms-cscorers .side h3{margin-bottom:5px}
 .hms-cscorers .who{display:grid;grid-template:auto auto auto/32px 1fr auto;gap:0 7px;min-height:0;padding:6px 8px}.hms-cscorers .who .cr{grid-area:1/1/3/2;width:32px;height:32px}.hms-cscorers .who div{display:contents}.hms-cscorers .who u{grid-area:1/2/2/4;font-size:17px}.hms-cscorers .who .wide{font-size:14px;line-height:19px;letter-spacing:-.03em}.hms-cscorers .who small{grid-area:2/2/3/4;font-size:12px;white-space:nowrap}.hms-cscorers .who small+small{grid-area:3/3/4/4;align-self:center}
@@ -117,7 +115,7 @@ export const scorersCss = `
 // on: { back() }   to the table, which stays as the child has left it
 export function createScorers(node, on) {
   const $ = (sel) => node.querySelector(sel), make = (tag) => node.ownerDocument.createElement(tag);
-  const box = $('.scroll');
+  const box = $('.scroll'), leagues = createLeagues(node, { pick(n) { league = n; render(); box.scrollTop = 0; } });
   let data = null, league = 3;
 
   function paint(el, team) { el.style.setProperty('--c', team.colors.shirt); el.style.setProperty('--ink', inkOn(team.colors.shirt)); }
@@ -154,12 +152,7 @@ export function createScorers(node, on) {
   function render() {
     if (!data) return;
     const { career, own } = data, home = leagueOf(career);
-    for (const b of node.querySelectorAll('[data-league]')) {
-      const n = Number(b.dataset.league), on_ = n === league, name = t(`career.league.${n}`), cr = b.firstElementChild;
-      b.setAttribute('aria-checked', String(on_)); b.tabIndex = on_ ? 0 : -1;
-      b.setAttribute('aria-label', n === home ? t('career.scorers.mine', { league: name }) : name);
-      if (n === home) cr.innerHTML = fillTeam(make('div'), teamFor(career.team, own)).firstChild.innerHTML; else cr.replaceChildren(); // the crest shows where the child plays
-    }
+    leagues.render(data, league);
     const all = topScorers(career, league), rows = shownRows(all), note = noteOf(career), text = note ? t(`career.scorers.${note[0]}`, note[1]) : '', empty = !rows.length;
     $('.list').hidden = $('.side').hidden = empty; $('.none').hidden = !empty;
     $('.none p').textContent = empty ? text || t('career.scorers.none') : '';
@@ -170,8 +163,7 @@ export function createScorers(node, on) {
     $('.side').replaceChildren(...cardsOf(all, league === home).map(card));
   }
   node.addEventListener('click', (e) => {
-    const b = e.target.closest('button');
-    if (b?.dataset.league) { league = Number(b.dataset.league); render(); box.scrollTop = 0; } else if (b?.dataset.do === 'back') on.back();
+    if (e.target.closest('[data-do=back]')) on.back();
   });
-  return { render, set(next) { data = next; league = next.league || leagueOf(next.career); render(); } };
+  return { render, set(next) { data = next; league = next.league || leagueOf(next.career); leagues.close(); render(); } };
 }

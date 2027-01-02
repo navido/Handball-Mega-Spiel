@@ -3,11 +3,11 @@
 import { inkOn } from '../../shared/color.js';
 import { dressPair } from '../../shared/team.js';
 import { t } from '../../shared/i18n.js';
-import { isOver, leagueOf, LEAGUES, matchday, nextMatch, overview, played, table } from '../../shared/league.js';
+import { isOver, leagueOf, matchday, nextMatch, overview, played, table } from '../../shared/league.js';
 import { STARS } from '../../shared/world.js';
 import { ICONS } from '../icons.js';
 import { starRow } from '../stars.js';
-import { cityOf, createChoice, fillTeam, levelHtml, teamFor } from './parts.js';
+import { cityOf, createChoice, createLeagues, fillTeam, leaguesHtml, levelHtml, teamFor } from './parts.js';
 
 const GAP = 2; // px between two rows, also in the CSS
 const BUS = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M4.500 4h13A3.500 3.500 0 0 1 21 7.500l1 5V17a1 1 0 0 1-1 1h-1.200a2.800 2.800 0 0 1-5.500 0H9.700a2.800 2.800 0 0 1-5.500 0H3a1 1 0 0 1-1-1V6.500A2.500 2.500 0 0 1 4.500 4zM4.500 7v4.500h4V7zm6 0v4.500h4V7zm6 0v4.500h3.200L19 7.800A1 1 0 0 0 18 7z"/></svg>';
@@ -69,7 +69,7 @@ const radio = (attr, value, body) => `<button type="button" role="radio" data-${
 export const tableHtml = `<div class="hms-screen hms-career hms-ctable" data-screen="careerTable" role="dialog" data-l="career.table.title" hidden>
   <header><button type="button" class="round" data-act="career" data-l="career.back">${ICONS.back}</button><h2></h2>
     <div class="hms-seg" role="radiogroup" data-l="career.table.views">${radio('view', 'table', '<span data-t="career.table.title"></span>')}${radio('view', 'results', '<span data-t="career.table.results"></span>')}</div>
-    <div class="hms-seg" role="radiogroup" data-l="career.table.leagues">${LEAGUES.map((n) => radio('league', n, `<span class="cr"></span><span data-t="career.league.${n}"></span>`)).join('')}</div>
+    ${leaguesHtml}
     <button type="button" class="round" data-do="scorers" data-l="career.scorers.title">${ICONS.ball}</button>
     <button type="button" class="round" data-act="quit" data-l="common.menu">${ICONS.home}</button></header>
   <div class="both">
@@ -91,7 +91,6 @@ export const tableCss = `
 .hms-ctable header{gap:8px;justify-content:space-between}
 .hms-ctable header .round{background:var(--panel)}
 .hms-ctable header .hms-seg button{min-height:40px;min-width:0;padding:0 11px;font-weight:800;gap:5px;white-space:nowrap}
-.hms-ctable header .cr{width:20px;height:20px}.hms-ctable header .cr:empty{display:none}
 .hms-ctable .both{flex:1;min-height:0;display:flex;gap:10px}
 .hms-ctable .list,.hms-ctable .next{border-radius:20px;background:linear-gradient(165deg,rgba(42,60,140,.97),rgba(16,26,66,.97) 46%);box-shadow:inset 0 2px 0 rgba(255,255,255,.22),0 10px 26px rgba(5,12,40,.5)}
 .hms-ctable .list{flex:1;min-width:0;display:flex;flex-direction:column;padding:6px 8px 8px}
@@ -173,7 +172,7 @@ export const tableCss = `
 .hms-ctable .levels button{flex:1;min-width:0;padding:.2em 0;font-size:14px}
 @media (min-height:370px){.hms-ctable .key:not(:empty){display:flex}.hms-ctable .row .cr{width:22px;height:22px}.hms-ctable .who .cr{width:60px;height:60px}}
 @media (max-width:900px){.hms-ctable header h2{font-size:20px;white-space:nowrap}.hms-ctable header .hms-seg button{padding:0 6px}}
-@media (max-width:740px){.hms-ctable header h2{display:none}.hms-ctable header{gap:5px}.hms-ctable header .hms-seg{gap:1px}.hms-ctable header .hms-seg button{padding:0 7px;font-size:15px}.hms-ctable header .cr{width:17px;height:17px}.hms-ctable .list{padding:5px 6px 6px}
+@media (max-width:740px){.hms-ctable header h2{display:none}.hms-ctable header{gap:5px}.hms-ctable header .hms-seg{gap:1px}.hms-ctable header .hms-seg button{padding:0 7px;font-size:15px}.hms-ctable .list{padding:5px 6px 6px}
 .hms-ctable .row,.hms-ctable .game{font-size:14px}.hms-ctable .cols{font-size:11.500px}.hms-ctable .row .cr{width:18px;height:18px;margin:0 6px 0 5px}
 .hms-ctable .row i{width:38px;padding-right:5px}.hms-ctable .row i svg{width:13px;height:13px}.hms-ctable .row div{padding-right:6px}.hms-ctable .top{padding-right:6px;gap:6px}
 .hms-ctable .cols span,.hms-ctable .num{width:46px}.hms-ctable .cols span:first-child,.hms-ctable .num:nth-child(3){width:38px}.hms-ctable .cols span:nth-child(2),.hms-ctable .num:nth-child(4){width:40px}
@@ -197,6 +196,7 @@ export const tableCss = `
 export function createTable(node, on) {
   const $ = (sel) => node.querySelector(sel), all = (sel) => [...node.querySelectorAll(sel)];
   const doc = node.ownerDocument, win = doc.defaultView;
+  const leagues = createLeagues(node, { pick: (n) => show(view, n), open: () => { if (timer) wait(); } }); // who chooses a league is not hurried by the table
   const box = $('.scroll'), list = $('ol'), level = $('.level'), levels = $('.levels'), status = $('[role=status]');
   // waiting: the move to the new places has not been shown yet. It comes as soon as the child's table is on the screen.
   let data = null, league = 3, view = 'table', waiting = false, timer = 0;
@@ -300,12 +300,8 @@ export function createTable(node, on) {
   // move: the teams go to their new places. fresh: the results come in one after the other
   function render({ move = false, fresh = false } = {}) {
     if (!data) return;
-    for (const [key, value] of [['view', view], ['league', String(league)]]) for (const b of all(`[data-${key}]`)) { const on_ = b.dataset[key] === value; b.setAttribute('aria-checked', String(on_)); b.tabIndex = on_ ? 0 : -1; }
-    for (const b of all('[data-league]')) { // the crest shows where the child plays
-      const n = Number(b.dataset.league), here = n === leagueOf(data.career), cr = b.firstElementChild;
-      if (here) cr.innerHTML = fillTeam(doc.createElement('div'), teamFor(data.career.team, data.own)).firstChild.innerHTML; else cr.replaceChildren();
-      b.setAttribute('aria-label', here ? t('career.table.mine', { league: t(`career.league.${n}`) }) : t(`career.league.${n}`));
-    }
+    for (const b of all('[data-view]')) { const on_ = b.dataset.view === view; b.setAttribute('aria-checked', String(on_)); b.tabIndex = on_ ? 0 : -1; }
+    leagues.render(data, league);
     box.setAttribute('aria-label', `${t(view === 'table' ? 'career.table.title' : 'career.table.results')}, ${t(`career.league.${league}`)}`);
     renderNext(move); renderLevel(); choice.render();
     if (view === 'table') renderTable(move); else renderResults(fresh);
@@ -324,7 +320,6 @@ export function createTable(node, on) {
     if (!levels.hidden && (!b || (b !== level && (!levels.contains(b) || e.detail > 0)))) openLevels(false); // the arrow keys may try several
     if (!b) { if (timer && e.target.closest('.list')) show('table'); return; } // a tap on the results goes on
     if (b.dataset.view) show(b.dataset.view);
-    else if (b.dataset.league) show(view, Number(b.dataset.league));
     else if (b === level) { openLevels(levels.hidden); if (!levels.hidden) levels.querySelector('[aria-checked=true]')?.focus({ preventScroll: true }); }
     else if (b.dataset.do) {
       win.clearTimeout(timer); timer = 0;
@@ -344,7 +339,7 @@ export function createTable(node, on) {
       view = firstView(next, win.matchMedia('(prefers-reduced-motion: reduce)').matches);
       waiting = view === 'results';
       status.textContent = '';
-      choice.set(next.career); openLevels(false);
+      choice.set(next.career); openLevels(false); leagues.close();
       render({ fresh: waiting });
       if (waiting) wait();
     },
