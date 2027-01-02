@@ -6,7 +6,7 @@ import { CLUBS, LEAGUE_LEVELS, OWN } from '../../src/shared/clubs.js';
 import { createRng } from '../../src/shared/rng.js';
 import { simulate } from '../../src/shared/league-sim.js';
 import {
-  cleanCareers, createCareer, fixtures, isOver, leagueOf, LEAGUES, LENGTHS, levelOf, matchday, matchdays, nextMatch, nextSeason, overview, pairing, played, putCareer, recordMatchday, seasonEnd, setDifficulty, SLOTS, table,
+  cleanCareers, createCareer, fixtures, isOver, leagueOf, LEAGUES, LENGTHS, levelOf, matchday, matchdays, nextMatch, nextSeason, overview, pairing, played, putCareer, recordMatchday, scorerDays, scorersOf, seasonEnd, setDifficulty, SLOTS, table, topScorers,
 } from '../../src/shared/league.js';
 import { createMatch } from '../../src/sim/index.js';
 
@@ -262,6 +262,80 @@ test('a broken day keeps the days before it', () => {
   assert.deepEqual(clean.season.lists, c.season.lists);
 });
 
+// ---- Scorers, and saves of version 5.5 ----
+
+const sum = (list) => list.reduce((a, b) => a + b, 0);
+function checkScorers(c, from = 1) {
+  for (const l of LEAGUES) {
+    for (let day = from; day <= played(c); day++) matchday(c, day, l).forEach((m, i) => assert.deepEqual(scorersOf(c, day, l)[i].map(sum), m.goals, `league ${l} day ${day}`));
+    const goals = Array.from({ length: played(c) - from + 1 }, (_, i) => matchday(c, from + i, l).flatMap((m) => m.goals)).flat();
+    assert.equal(sum(topScorers(c, l).map((r) => r.goals)), sum(goals), 'the list adds up to the results');
+  }
+}
+
+test('every goal has a scorer, and the scorers of the child come from its match', () => {
+  for (const { teams, legs } of LENGTHS) {
+    let c = create({ teams, legs });
+    for (let day = 1; day <= 4; day++) {
+      const real = [[0, 1, 2, 3, 2, 1, 0], [0, 0, 7, 0, 0, 0, 1]], { home } = nextMatch(c);
+      c = recordMatchday(c, [9, 8], real);
+      assert.deepEqual(scorersOf(c, day)[matchday(c, day).findIndex((m) => m.mine)], home ? real : [...real].reverse());
+    }
+    checkScorers(c);
+    assert.equal(scorerDays(c), 4);
+    assert.deepEqual(topScorers(c).filter((r) => r.mine && r.player === 3).map((r) => r.goals), [12]);
+    assert.equal(scorersOf(c, 5), null);
+    assert.deepEqual(scorersOf(nextSeason(finish(c)), 1), null); // a new season starts with an empty list
+  }
+});
+
+test('scorers that do not fit to the score are replaced, and never change a result', () => {
+  const c = create(), plain = recordMatchday(c, [9, 8]), good = [0, 0, 0, 9, 0, 0, 0];
+  for (const bad of [undefined, null, 5, [], [null, null], [[1, 2], [8]], [[0, 0, 0, 10, 0, 0, 0], [0, 0, 0, 0, 0, 0, 7]], [[-1, 10, 0, 0, 0, 0, 0], ['8', 0, 0, 0, 0, 0, 0]]]) assert.deepEqual(recordMatchday(c, [9, 8], bad), plain);
+  const half = recordMatchday(c, [9, 8], [good, null]), { home } = nextMatch(c);
+  assert.deepEqual(scorersOf(half, 1).find((_, i) => matchday(half, 1)[i].mine)[home ? 0 : 1], good);
+  assert.deepEqual(half.season.results, plain.season.results);
+  for (const score of [[0, 0], [99, 30]]) checkScorers(recordMatchday(c, score));
+});
+
+test('a career of version 5.5 goes on: its old days have no scorers, the new ones do', () => {
+  const raw = JSON.parse(readFileSync(new URL('./fixtures/careers-5.5.json', import.meta.url), 'utf8')), saves = cleanCareers(raw);
+  assert.deepEqual(cleanCareers(copy(saves)), saves);
+  let [c, , over] = saves.slots;
+  const old = raw.slots[0];
+  assert.deepEqual([c.team, c.season.nr, c.season.results, c.season.lists, c.season.plan, c.clubs, c.leagues, c.history], [old.team, 2, old.season.results, old.season.lists, old.season.plan, old.clubs, old.leagues, old.history]);
+  assert.deepEqual([played(c), scorerDays(c), scorersOf(c, 1), topScorers(c)], [4, 0, null, []]);
+  c = finish(c);
+  assert.deepEqual([played(c), scorerDays(c), scorersOf(c, 4)], [9, 5, null]);
+  checkScorers(c, 5);
+  assert.deepEqual(cleanCareers(copy(putCareer(saves, 0, c))).slots[0], c);
+  checkCareer(nextSeason(c));
+  assert.ok(isOver(over)); // a season that was over before
+  over = nextSeason(over);
+  checkCareer(over);
+  checkScorers(finish(over));
+});
+
+test('broken scorers cost only the scorers of their day', () => {
+  let c = create();
+  for (let i = 0; i < 4; i++) c = recordMatchday(c, [9, 5]);
+  const clean = (scorers) => cleanCareers({ slots: [{ ...copy(c), season: { ...copy(c.season), scorers } }] }).slots[0].season, days = c.season.scorers;
+  for (const bad of [null, 5, 'x', {}, [], [days[0][0]], ['', '', ''], [days[1][0], days[1][1], `${days[1][2]}A`]]) {
+    const season = clean([days[0], bad, days[2], days[3]]);
+    assert.deepEqual(season.results, c.season.results);
+    assert.deepEqual(season.scorers, [days[0], null, days[2], days[3]]);
+  }
+  for (const bad of [undefined, null, 7, 'abcd', {}]) assert.deepEqual(clean(bad).scorers, [null, null, null, null]);
+  assert.deepEqual(clean([...days, days[0]]).scorers, days);
+});
+
+test('the longest season stays small, also after many years', () => {
+  let c = finish(create({ teams: 18, legs: 2 }));
+  assert.ok(JSON.stringify(c.season.scorers).length < 5600, `${JSON.stringify(c.season.scorers).length}`);
+  for (let i = 0; i < 20; i++) c = finish(nextSeason(c));
+  assert.ok(JSON.stringify(c).length < 20000, `${JSON.stringify(c).length}`);
+});
+
 // The contract of league-sim.js. How good the results are is measured in a test of its own.
 test('simulated results look like played matches', () => {
   const play = (seed) => { const rng = createRng(seed); return Array.from({ length: 400 }, () => simulate({ home: 0.5, away: 0.5, rng, league: 2 })); };
@@ -273,7 +347,7 @@ test('simulated results look like played matches', () => {
 });
 
 test('the rules use no clock, no Math.random and nothing of the sim', () => {
-  for (const f of ['league', 'league-sim', 'clubs', 'club-looks', 'rng']) {
+  for (const f of ['league', 'league-sim', 'league-form', 'league-growth', 'league-pack', 'league-scorers', 'clubs', 'club-looks', 'rng']) {
     const code = readFileSync(new URL(`../../src/shared/${f}.js`, import.meta.url), 'utf8').replace(/\/\/.*/g, '');
     assert.ok(!/Math\.random|Date\b|performance|document|window|from '\.\.\//.test(code), f);
   }

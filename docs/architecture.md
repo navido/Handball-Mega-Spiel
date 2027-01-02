@@ -73,7 +73,7 @@ For tests: `?welcome=0` leaves out the question to new players.
 
 ## League career
 
-The second mode beside the world trip, see `career-goal.md`. Stage 1 (the league) is finished and can be played: three saves, all four lengths of a season, tables, promotion and relegation. The matches take place in the halls of the world trip until the clubs get their own.
+The second mode beside the world trip, see `career-goal.md`. Stage 1 (the league) is finished and can be played: three saves, all four lengths of a season, tables, promotion and relegation. The matches take place in the halls of the world trip until the clubs get their own. Stage 2 (top scorers, form, development) has its base: everything is connected, and the parts marked as stub work but are not finished.
 
 | File | What it does |
 |---|---|
@@ -82,13 +82,18 @@ The second mode beside the world trip, see `career-goal.md`. Stage 1 (the league
 | `src/shared/club-looks.js` | crests, kits, players and style of the clubs |
 | `src/shared/league.js` | the rules: fixtures, results, tables, promotion, saved form |
 | `src/shared/league-sim.js` | results of all matches that the child does not play |
+| `src/shared/league-form.js` | stage 2, stub: how the last matches change the strength of a team |
+| `src/shared/league-scorers.js` | stage 2, stub: who scores in simulated matches, order of the top scorers |
+| `src/shared/league-growth.js` | stage 2, stub: new strengths of the clubs after a season |
+| `src/shared/league-pack.js` | writes the goals of seven players in two or three letters |
 | `src/shared/texts/career-common.js` | texts that several parts use, also the end card, the pause and the TV intro |
-| `src/shared/texts/career-start.js`, `-pick.js`, `-table.js`, `-season.js` | texts of one screen each |
+| `src/shared/texts/career-start.js`, `-pick.js`, `-table.js`, `-season.js`, `-scorers.js` | texts of one screen each |
 | `src/ui/career/index.js`, `src/ui/career/parts.js` | connect the screens; shared parts |
 | `src/ui/career/start.js` | the 3 saves |
 | `src/ui/career/pick.js` | choice of team, length, difficulty |
 | `src/ui/career/table.js` | home screen of the career: tables, results, next match |
 | `src/ui/career/season.js` | end of a season |
+| `src/ui/career/scorers.js` | stage 2, stub: top scorers of each league |
 | `src/main.js` | the running career, its matches, storage |
 
 Each file has a unit test. `tests/e2e/career.spec.js` plays whole seasons in the real game.
@@ -119,8 +124,43 @@ The only export. Every club is made by hand: one block for each in `LOOKS`, with
 
     simulate({ home, away, rng, league }) -> [goals of home, goals of away]
 
-`home` and `away` are levels 0..1 from `levelOf()`; in one league they are at most 0.4 apart. `rng` is the only source of chance, and any number of draws is fine. The home advantage is inside of `simulate()`. A match is a row of attacks, each one a goal or not. `tests/unit/league-sim.test.js` measures the goals of `career-goal.md`: each team 5 to 14 goals, about 1 draw in 10, the best team wins the league in about half of the seasons. Measure whole seasons with `createCareer()`, `recordMatchday()` and `nextSeason()`.
-Stage 2 may add more fields to the argument and further exports, for example for the scorers.
+`home` and `away` are levels from `levelOf()`, 0..1 and in one league at most 0.4 apart. `league.js` has already put the form into them with `withForm()`. `rng` is the only source of chance, and any number of draws is fine. The home advantage is inside of `simulate()`. A match is a row of attacks, each one a goal or not. `tests/unit/league-sim.test.js` measures the goals of `career-goal.md`: each team 5 to 14 goals, about 1 draw in 10, the best team wins the league in about half of the seasons. Measure whole seasons with `createCareer()`, `recordMatchday()` and `nextSeason()`.
+`simulate()` knows nothing about form or scorers.
+
+### Form: `src/shared/league-form.js`
+
+    withForm(level, last) -> level
+    FORM_DAYS = 5
+      // last: the last matches of the team in this season, the newest first, at most FORM_DAYS:
+      //       [{ goals, against, home: bool, opponent: level }]
+
+- Form is never stored. `recordMatchday()` computes it from the stored results before every simulated match and passes the answer to `simulate()` as `home` or `away`.
+- Without matches the level stays as it is, so every season starts fresh.
+- The answer may leave 0..1, because only the difference counts. `opponent` is the strength of the other team without form.
+- Form counts only in simulated matches. `nextMatch().level` is the plain strength, so the child's matches are as hard as before.
+- The targets of `tests/unit/league-sim.test.js` must still be met with form.
+
+### Scorers: `src/shared/league-scorers.js`
+
+    drawScorers({ home: id, away: id, goals: [home, away], rng, league }) -> [[7 numbers], [7 numbers]]   // home first, each adds up to its goals
+    rankScorers({ matches: [{ home: id, away: id, scorers }], team }) -> [{ place, id, player: 0..6, goals, mine }]
+
+- `player` is the place in `players` of the team, the position is `ROLES[player]`, 0 is the keeper. Every player of a club is the same person for the whole career.
+- Every match has its own `rng`, made from the seed, the season, the day, the league and the match. So scorers never change a result.
+- The players of 'own' are not known here. Names come from `teamFor(id, own).players[player].name` in the UI.
+- The same number of goals gives the same place: 1, 2, 2, 4.
+- Screens and tests call `topScorers()` and `scorersOf()` of `league.js`, not these two.
+
+### Development: `src/shared/league-growth.js`
+
+    grow({ clubs, order, before, after, team, rng }) -> { id: strength }
+      // clubs: { id: { strength } } of the season that is over. order: [3 x [ids]], the final tables, only who has played
+      // before, after: [3 x [18 ids]], all seats of the old and the next season
+
+- `nextSeason()` calls it once. Then it puts every strength into the range of the new league (`LEAGUE_LEVELS`) and keeps three decimals. An id that is missing in the answer keeps its strength.
+- `levelOf()` stretches the clubs that play over the whole range. So inside of a league only the order and the distances count. A club that is pushed out of the range only stands at its edge.
+- The strength at the start of the career is `clubOf(id).strength`. The strength of the child's team counts nowhere.
+- Target: no club runs away, none falls without end, promoted clubs can stay, the champion changes. Without development one club won 8.6 of 20 titles in league 1.
 
 ### Rules: `src/shared/league.js`
 
@@ -130,7 +170,8 @@ All functions are pure: they return a new career and leave the old one alone. Da
     setDifficulty(career, difficulty) -> career        // allowed between two matches
     nextMatch(career) -> { day, of, opponent: id, home: bool, level, style, difficulty, help: false } | null   // null = the season is over
     pairing(career) -> { home: id, away: id, opponent: id }   // of the next match, or of the last one when the season is over
-    recordMatchday(career, [child, opponent]) -> career   // like state.score, also in an away match. Simulates and stores all other matches
+    recordMatchday(career, [child, opponent], scorers?) -> career   // like state.score, also in an away match. Simulates and stores all other matches
+                                                       // scorers: [[7 numbers], [7 numbers]], goals of each player, the child's team first
     nextSeason(career, { teams, legs, difficulty }) -> career   // only after the last matchday, otherwise nothing changes
 
     matchdays(career), played(career) -> number        // of this season
@@ -138,6 +179,9 @@ All functions are pure: they return a new career and leave the old one alone. Da
     leagueOf(career, id = the child) -> 1..3 | 0       // 0 = not in this career. Resting clubs have a league too
     matchday(career, day, league = of the child) -> [{ home: id, away: id, goals: [home, away] | null, mine: bool }]
     table(career, league = of the child, days = played) -> [{ place, id, mine, played, wins, draws, losses, goalsFor, goalsAgainst, diff, points, zone: 'up'|'down'|null }]
+    topScorers(career, league = of the child) -> [{ place, id, player: 0..6, goals, mine }]   // everybody with a goal, the best first
+    scorersOf(career, day, league = of the child) -> [match] = [[7 numbers], [7 numbers]] | null   // home first. null = not played or not known
+    scorerDays(career) -> number                       // so many days of this season have scorers. Less than played() in a season that began in version 5.5
     overview(career) -> { team, season, league, place, points, played, of, over }
     levelOf(career, id) -> 0..1
     seasonEnd(career) -> null | { season, league, place, mark, nextLeague, champion: id, up: { 2: [ids], 3: [ids] }, down: { 1: [ids], 2: [ids] }, rest: [ids], back: [ids] }
@@ -154,17 +198,25 @@ All functions are pure: they return a new career and leave the old one alone. Da
 - A win gives 2 points, a draw 1. Then count the difference, the goals scored and the seat.
 - League 3 has no zone 'down', because nobody can leave it.
 - `strength` is stored for every club. Who changes the league gets at least the lowest and at most the highest strength of the new one. `levelOf()` stretches the clubs that play over the whole range of `LEAGUE_LEVELS`.
+- Every goal has a scorer. When the scorers of the child's match are missing or do not add up to the score, `drawScorers()` decides them for this team.
 - The same seed and the same results of the child give the same career. But results and fixtures are stored and never computed again, so a new version of the game cannot change the past.
 
 Saved form of a career (the key is `CAREER_KEY`, `main.js` stores `{ version, slots }` on the device only):
 
     { team, seed, difficulty, teams, legs,
       leagues: [3 x [18 ids]],                          // the seats
-      clubs: { id: { strength } },                      // stage 2 can add form and development here
+      clubs: { id: { strength } },                      // changes after every season, see Development
       season: { nr, lists: [3 x [ids]],                 // who plays, in the order of the draw
                 plan: [day][match] = [home, away],      // places in lists, the same for all leagues
-                results: [day][league - 1][match] = [goals, goals] },   // stage 2 can add the scorers after the goals
+                results: [day][league - 1][match] = [goals, goals],
+                scorers: [day] = [3 x text] | null },   // one text for each league, see below. As long as results
       history: [{ season, league, place, teams, legs, difficulty, mark }] }   // for the trophy cabinet of stage 3
+
+The scorers stand beside the results, not inside of them, so the results look the same as in version 5.5. `pack()` turns the goals of seven players into the number of one way to share them, written in letters: two letters for up to 8 goals, three for up to 20. A text holds all teams of a league and day, in the order of `matchday()`. `unpack()` needs the results to read it and answers null when they do not fit. Read scorers only with `scorersOf()`.
+
+A day without known scorers is null: all days that were played in version 5.5, and days with broken data. Results are never lost because of scorers.
+
+Size: a career with 34 matchdays in its first season needs 17 KB, 5 KB of it for the scorers. Every later season adds about 0.1 KB. The scorers of a season are gone when the next one starts.
 
 New stages add fields, and `cleanCareers()` fills them in when they are missing. It drops every field that it does not know, so a new field must be added there too. Do not rename or remove a field, and never change the id of a club.
 
@@ -176,10 +228,11 @@ Each screen file exports three things: `<name>Html`, `<name>Css` and `create<Nam
 |---|---|---|---|
 | `start.js` | `careerStart` | `{ slots: [3 x career or null], own }` | `open(slot)`, `create(slot)`, `remove(slot)` after the question |
 | `pick.js` | `careerPick` | `{ slot, own, difficulty }` | `start(slot, { team, teams, legs, difficulty })` |
-| `table.js` | `careerTable` | `{ career, own, moved: bool }` | `play()`, `end()` when the season is over, `difficulty(d)` |
+| `table.js` | `careerTable` | `{ career, own, moved: bool }` | `play()`, `end()` when the season is over, `difficulty(d)`, `scorers(league)` |
 | `season.js` | `careerSeason` | `{ career, own }` | `next({ teams, legs, difficulty })` |
+| `scorers.js` | `careerScorers` | `{ career, own, league }`, the league that the table shows | `back()` |
 
-`own` is the child's own team as a ready team, in every screen. `slot` is 0..2. `moved` is true right after a matchday: show its results, then move the rows from `table(career, league, played(career) - 1)` to `table(career, league)`. On the first matchday there are no old places, so nothing moves. Before the first match of a season nobody has earned a place: the table shows the teams in the order of their names, and the saves show only the league. A screen computes what it shows with the functions of `league.js` and never changes a career.
+`own` is the child's own team as a ready team, in every screen. `slot` is 0..2. `moved` is true right after a matchday: show its results, then move the rows from `table(career, league, played(career) - 1)` to `table(career, league)`. On the first matchday there are no old places, so nothing moves. Before the first match of a season nobody has earned a place: the table shows the teams in the order of their names, and the saves show only the league. The list of top scorers opens from the table and leads back to it. `ui/career/index.js` does this alone, `main.js` does not notice. On the way back the table gets no `set()`, so it stands as the child has left it. A screen computes what it shows with the functions of `league.js` and never changes a career.
 
 Rules for the screens:
 
@@ -189,10 +242,10 @@ Rules for the screens:
 - Buttons of one choice stand directly in an element with `role="radiogroup"` and have `role="radio"`, `aria-checked` and `tabIndex`. Then the arrow keys work.
 - The main button has the class `go`. It gets the focus when the screen opens.
 - Names of teams go into the page as text, never as HTML. Use `fillTeam()`.
-- CSS: every rule starts with the class of the screen: `.hms-cstart`, `.hms-cpick`, `.hms-ctable`, `.hms-cseason`. `.hms-career` is on all four, see `partsCss`. The names of animations start with the same word and have no further hyphen, for example `hms-ctableClimb`. Animations run from another state to the normal style, because reduced motion switches them off.
+- CSS: every rule starts with the class of the screen: `.hms-cstart`, `.hms-cpick`, `.hms-ctable`, `.hms-cseason`, `.hms-cscorers`. `.hms-career` is on all five, see `partsCss`. The names of animations start with the same word and have no further hyphen, for example `hms-ctableClimb`. Animations run from another state to the normal style, because reduced motion switches them off.
 - The page does not scroll. A part that scrolls needs the class `scroll`. The screens must work from 568 x 320 to 932 x 430 points, with a notch on both sides (`--sl`, `--sr`, `--st`, `--sb`).
 - Icons: `ICONS` in `src/ui/icons.js` has `table`, `up`, `down`, `back`, `trash`, `plus` for the career. A further one lives in the file of the screen.
-- Texts: keys start with `career.start.`, `career.pick.`, `career.table.` or `career.season.`, the same as the file. Common ones are in `career-common.js`: `career.league.<n>`, `career.place` {n}, `career.points` {n}, `career.seasonNr` {n}, `career.day` {n} {of}, `career.home`, `career.away`, `career.city.<id>` and more. Every key needs German and English with the same variables.
+- Texts: keys start with `career.start.`, `career.pick.`, `career.table.`, `career.season.` or `career.scorers.`, the same as the file. Common ones are in `career-common.js`: `career.league.<n>`, `career.place` {n}, `career.points` {n}, `career.seasonNr` {n}, `career.day` {n} {of}, `career.home`, `career.away`, `career.city.<id>` and more. Every key needs German and English with the same variables.
 
 `parts.js` has:
 
@@ -216,7 +269,7 @@ Look at a screen in the browser without the 3D view:
     npx esbuild dev/ui/main.js --bundle --outfile=/tmp/ui/main.js
     then open /tmp/ui/index.html?career=table
 
-`?career=start | pick | table | season`. All buttons work, and a match ends at once with a random result. More options: `team`, `teams`, `legs`, `days` (played matchdays), `season`, `seed`, `lang`, `moved=1`, `legend=1`, `mood=champion | up | stay | down` plays the seasons that lead to this end, for `career=season`. For example `?career=table&teams=18&legs=2&days=20&moved=1&lang=de`. In the console `dev.log` lists the calls and `dev.careers` holds the saves. Two agents at the same time need two folders.
+`?career=start | pick | table | season | scorers`. All buttons work, and a match ends at once with a random result. More options: `team`, `teams`, `legs`, `days` (played matchdays), `season`, `seed`, `lang`, `moved=1`, `legend=1`, `league` and `old=1` (a save of version 5.5) for `career=scorers`, `mood=champion | up | stay | down` plays the seasons that lead to this end, for `career=season`. For example `?career=table&teams=18&legs=2&days=20&moved=1&lang=de`. In the console `dev.log` lists the calls and `dev.careers` holds the saves. Two agents at the same time need two folders.
 
 ### The flow in `src/main.js`
 
@@ -238,6 +291,7 @@ Look at a screen in the browser without the 3D view:
 - **Storage:** every change is stored at once, a result before the end card opens. There is nothing to store for a running match: after a reload it starts again.
 - **Teams and hall:** the child is always HOME in the sim, also in an away match. `pairing(career)` says who plays where. `dressPair()` makes the teams, `hallOf()` of the home team the hall. Both are set when the table opens, so the kick-off does not wait for the hall.
 - **Match:** `opponent()` takes `level`, `style`, `difficulty` and `help` from `nextMatch()`.
+- **Scorers:** `happen()` counts the 'goal' events of the running match in `scorers`, by team and `player % 7`. `kickoff()` starts at zero, `finishCareerMatch()` passes them to `recordMatchday()`.
 - **"Legend"** can be locked. `main.js` cleans the difficulty of all saves with `playable()` when the game starts, so every screen and the match get the clean one.
 - **TV intro:** `ui.showIntro({ club, mine })` shows "Arena <city>" and home or away match. The own team has no city: "Your arena".
 - **End card:** `ui.showEnd(state, { career: true })`: result, one line, one button to the table. No stars, no cup, no "again".
@@ -245,6 +299,23 @@ Look at a screen in the browser without the 3D view:
 - **Leaving:** `leaveCareer()` brings back everything of the world trip. The duel and the training start only in the menu, where no career runs.
 - The career never changes the progress, the prizes or the difficulty of the world trip, and never calls `recordResult()`.
 - For tests: `__game.careers`, `__game.career` (the running one or null), `__game.view.hallId`.
+
+### Stage 2: who finishes what
+
+| Agent | Files | Test |
+|---|---|---|
+| Top scorers | `src/shared/league-scorers.js` | `tests/unit/league-scorers.test.js` |
+| Form and development | `src/shared/league-form.js`, `league-growth.js`, `league-sim.js` | `tests/unit/league-form.test.js`, `league-growth.test.js`, `league-sim.test.js` |
+| Scorers screen | `src/ui/career/scorers.js`, `src/shared/texts/career-scorers.js` | `tests/unit/career-scorers.test.js` |
+| Integrator | everything else, also `league.js`, `league-pack.js`, `table.js`, this document | `tests/unit/league.test.js`, `league-hooks.test.js`, `league-pack.test.js`, `tests/e2e/career.spec.js` |
+
+- The signatures above are fixed. Who needs another one tells the lead. The comment at the top of each stub says the same in more detail.
+- Each agent replaces its stub, removes the word stub there, and adds its measurements to its test. The tests that exist stay as they are.
+- **Top scorers** checks whole seasons with `createCareer()`, `recordMatchday()` and `topScorers()`: the goals add up, a list looks like in a real league, the best ones differ from season to season.
+- **Form and development** measures with and without its parts over many careers, for all four lengths: the targets of `league-sim.test.js`, the titles of the best club in 20 seasons, how long promoted clubs stay.
+- **Scorers screen** uses the dev page with `?career=scorers`, all sizes, both languages, `days=0`, `old=1` and a long season. `scorerDays(career) < played(career)` means that the list starts later than the season.
+- **Integrator:** the parts are connected already. Left to do: run all tests together, look at the whole way in the real game, then change the status of stage 2 here, in `career-goal.md`, `career-plan.md`, `goal.md` and `README.md`, and raise the version.
+- `league-hooks.test.js` puts spies in the place of the stubs, so it stays green whatever they do. `tests/unit/fixtures/careers-5.5.json` was written by version 5.5. Never write it again with a newer one.
 
 ## Sim: `src/sim/index.js`
 

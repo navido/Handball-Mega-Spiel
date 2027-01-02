@@ -63,6 +63,7 @@ export const tableHtml = `<div class="hms-screen hms-career hms-ctable" data-scr
   <header><button type="button" class="round" data-act="career" data-l="career.back">${ICONS.back}</button><h2></h2>
     <div class="hms-seg" role="radiogroup" data-l="career.table.views">${radio('view', 'table', '<span data-t="career.table.title"></span>')}${radio('view', 'results', '<span data-t="career.table.results"></span>')}</div>
     <div class="hms-seg" role="radiogroup" data-l="career.table.leagues">${LEAGUES.map((n) => radio('league', n, `<span class="cr"></span><span data-t="career.league.${n}"></span>`)).join('')}</div>
+    <button type="button" class="round" data-do="scorers" data-l="career.scorers.title">${ICONS.ball}</button>
     <button type="button" class="round" data-act="quit" data-l="common.menu">${ICONS.home}</button></header>
   <div class="both">
     <div class="list"><div class="top"><h3></h3><em></em><div class="cols" aria-hidden="true"><span data-t="career.table.played"></span><span data-t="career.table.diff"></span><span data-t="career.table.points"></span></div></div>
@@ -163,6 +164,7 @@ export const tableCss = `
 .hms-ctable .levels{position:absolute;left:6px;right:6px;bottom:56px;z-index:2;border-radius:16px;background:var(--navy);box-shadow:0 0 0 2px var(--sky),0 8px 22px rgba(0,0,0,.6)}
 .hms-ctable .levels button{flex:1;min-width:0;padding:.2em 0;font-size:14px}
 @media (min-height:370px){.hms-ctable .key:not(:empty){display:flex}.hms-ctable .row .cr{width:22px;height:22px}.hms-ctable .who .cr{width:60px;height:60px}}
+@media (max-width:900px){.hms-ctable header h2{font-size:20px;white-space:nowrap}.hms-ctable header .hms-seg button{padding:0 6px}}
 @media (max-width:740px){.hms-ctable header h2{display:none}.hms-ctable header{gap:5px}.hms-ctable header .hms-seg{gap:1px}.hms-ctable header .hms-seg button{padding:0 7px;font-size:15px}.hms-ctable header .cr{width:17px;height:17px}.hms-ctable .list{padding:5px 6px 6px}
 .hms-ctable .row,.hms-ctable .game{font-size:14px}.hms-ctable .cols{font-size:11.500px}.hms-ctable .row .cr{width:18px;height:18px;margin:0 6px 0 5px}
 .hms-ctable .row i{width:38px;padding-right:5px}.hms-ctable .row i svg{width:13px;height:13px}.hms-ctable .row div{padding-right:6px}.hms-ctable .top{padding-right:6px;gap:6px}
@@ -171,6 +173,7 @@ export const tableCss = `
 .hms-ctable .own .tm,.hms-ctable .own .tm:first-child{flex-direction:column;justify-content:center;gap:1px;padding:0 3px;font-size:14px;text-align:center}.hms-ctable .own u{flex:none;max-width:100%;white-space:nowrap}
 .hms-ctable .who .cr{width:40px;height:40px}.hms-ctable .who{padding:7px 6px 7px 8px;gap:7px}.hms-ctable .who u{font-size:16px}.hms-ctable .who.long u{font-size:12px}.hms-ctable .who.long .cr{width:30px;height:30px}.hms-ctable .full u{font-size:12.500px;letter-spacing:-.01em}.hms-ctable .row .wide u{font-size:11px;letter-spacing:-.04em}.hms-ctable .who .city{font-size:14px}.hms-ctable .next p{font-size:15px}.hms-ctable .next{padding:8px 9px 5px}
 .hms-ctable .next{width:34.5%;gap:3px}.hms-ctable .next small{font-size:13px}.hms-ctable .next .go{font-size:22px}.hms-ctable .next h3{font-size:16px}.hms-ctable .next [data-do=end]{font-size:17px;padding-left:.6em;padding-right:.7em}}
+@media (max-width:600px){.hms-ctable header{gap:3px}.hms-ctable header .hms-seg button{padding:0 4px;font-size:14px}}
 @media (max-height:350px){.hms-ctable{gap:6px}.hms-ctable .top{height:24px}.hms-ctable .row{flex-basis:18px}.hms-ctable .num{line-height:17px}.hms-ctable .game{flex-basis:20px}.hms-ctable .next .go{min-height:46px;padding-top:.2em;padding-bottom:.24em}.hms-ctable .next p svg{width:20px;height:20px}.hms-ctable .next .level{min-height:40px}}
 @keyframes hms-ctableScroll{from{transform:translateY(var(--shift))}}
 @keyframes hms-ctableClimb{from{transform:translateY(calc(var(--way)*(100% + ${GAP}px)))}}
@@ -182,7 +185,7 @@ export const tableCss = `
 `;
 
 // data: { career, own: ready team, moved: bool }   moved = a matchday was just played
-// on: { play(), end(), difficulty(d) }   end = to the end of the season, only when isOver(career). difficulty = the child has changed it
+// on: { play(), end(), scorers(league), difficulty(d) }   end = to the end of the season, only when isOver(career). difficulty = the child has changed it
 export function createTable(node, on) {
   const $ = (sel) => node.querySelector(sel), all = (sel) => [...node.querySelectorAll(sel)];
   const doc = node.ownerDocument, win = doc.defaultView;
@@ -314,7 +317,7 @@ export function createTable(node, on) {
     if (b.dataset.view) show(b.dataset.view);
     else if (b.dataset.league) show(view, Number(b.dataset.league));
     else if (b === level) { openLevels(levels.hidden); if (!levels.hidden) levels.querySelector('[aria-checked=true]')?.focus({ preventScroll: true }); }
-    else if (b.dataset.do) { win.clearTimeout(timer); timer = 0; on[b.dataset.do](); }
+    else if (b.dataset.do) { win.clearTimeout(timer); timer = 0; on[b.dataset.do](league); }
   });
   node.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !levels.hidden) { openLevels(false); level.focus(); } });
   box.addEventListener('scroll', () => { if (timer && box.scrollTop > 0) wait(); }); // still reading

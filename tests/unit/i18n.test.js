@@ -26,7 +26,7 @@ test('every key used in the UI exists', () => {
 });
 
 // The texts of the league career are in one file for each part, so that two people never change the same file.
-const PARTS = ['common', 'start', 'pick', 'table', 'season'];
+const PARTS = ['common', 'start', 'pick', 'table', 'season', 'scorers'];
 const parts = Object.fromEntries(await Promise.all(PARTS.map(async (p) => [p, (await import(`../../src/shared/texts/career-${p}.js`)).default])));
 
 test('every key of the league career that the UI uses exists', () => {

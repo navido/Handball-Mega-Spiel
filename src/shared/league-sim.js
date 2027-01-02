@@ -1,13 +1,14 @@
 // The results of the matches that the child does not play. No DOM, no Math.random, no clock.
 //
 //   simulate({ home, away, rng, league }) -> [goals of home, goals of away]   // whole numbers, 2..19
-//     home, away  strength on the scale of `level`, 0..1, from levelOf() in league.js. In one league they are at most 0.4 apart
+//     home, away  strength on the scale of `level`, from levelOf() in league.js, 0..1 and in one league at most 0.4 apart.
+//                 The form of the last matches is already inside, see withForm() in league-form.js
 //     rng         generator of rng.js, one for the whole matchday. The only source of chance. Any number of draws is fine
 //     league      1..3. Not used: only the difference in strength counts, so all leagues score alike
 //
 // A match is a row of attacks, as in the real one: both teams get the same number, and each attack is a goal or not.
 // This alone gives the spread of played matches: in even bot matches a team scores 8.5 goals, give or take 2. Here it is 9.2.
-// Stage 2: form is a change of `home` and `away`, and a scorer can be drawn for every goal where it is counted.
+// Who scores the goals is decided afterwards in league-scorers.js.
 //
 // league.js stores the results. So a change here never changes a match that was already played.
 const ATTACKS = [15, 19]; // of each team. Fast and slow matches

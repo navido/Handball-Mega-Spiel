@@ -1,4 +1,5 @@
 import { test as base, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { waitBeforeTaps } from './taps.js';
 
 // Every test fails on an uncaught error or a request to another host.
@@ -45,12 +46,12 @@ const KEYS = ['handball-mega-spiel-world-1', 'handball-mega-spiel-school-1', 'ha
 const stored = (page) => page.evaluate((keys) => keys.map((k) => localStorage.getItem(k)), KEYS);
 const scene = (page) => page.evaluate(() => [__game.country, __game.view.hallId, ...__game.teams.map((team) => team.id)]);
 const results = (page) => page.evaluate(() => __game.career.season.results.length);
-async function open(page, { query = 'intro=0', world = WORLD, careers } = {}) {
+async function open(page, { query = 'intro=0', world = WORLD, careers, half = 2 } = {}) {
   await page.addInitScript(([w, c]) => {
     if (!localStorage.getItem('handball-mega-spiel-world-1')) localStorage.setItem('handball-mega-spiel-world-1', JSON.stringify(w));
     if (c && !localStorage.getItem('handball-mega-spiel-career-1')) localStorage.setItem('handball-mega-spiel-career-1', JSON.stringify(c));
   }, [world, careers]);
-  await page.goto(`/?seed=5&half=2&quality=low&replay=0&welcome=0&${query}`);
+  await page.goto(`/?seed=5&half=${half}&quality=low&replay=0&welcome=0&${query}`);
   await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
 }
 const openSaves = (page) => page.locator('[data-screen=menu] [data-act=career]').tap();
@@ -252,4 +253,68 @@ test('the long names of clubs fit into the intro and the coin toss on a small ph
   expect(boxes[0][2]).toBeLessThan(40); // one line
   expect(boxes[0][1]).toBeLessThanOrEqual(boxes[2][0]);
   expect(boxes[0][1]).toBeLessThanOrEqual(boxes[1][0] + 12); // the button has a border that cannot be seen
+});
+
+test('the goals of the match reach the list of top scorers, one tap from the table', async ({ page }) => {
+  await open(page, { half: 40 });
+  await openSaves(page);
+  await create(page, 0, 'kassel');
+  const table = page.locator('[data-screen=careerTable]'), list = page.locator('[data-screen=careerScorers]');
+  await table.locator('[data-do=scorers]').tap();
+  await expect(list.locator('.none')).toBeVisible(); // nobody has played
+  await list.locator('[data-do=back]').tap();
+  await kickOff(page);
+  const { state, score, goals } = await page.evaluate(() => { // the real goals, nobody changes the score here
+    const g = __game, goals = [0, 1].map(() => Array(7).fill(0)), tell = g.view.event;
+    g.view.event = (ev) => { if (ev.type === 'goal') goals[ev.team][ev.player % 7]++; tell(ev); };
+    for (let i = 0; i < 400 && g.mode !== 'end'; i++) {
+      if (g.mode === 'halftime') document.querySelector('[data-act=halftime]').click();
+      if (g.state.aim || g.state.possession === 0) g.command({ type: 'shoot', z: 0.9, h: 0.9 });
+      g.run(0.5);
+    }
+    g.view.event = tell;
+    return { state: g.mode, score: [...g.state.score], goals };
+  });
+  expect(state).toBe('end');
+  expect(score[0] + score[1]).toBeGreaterThan(0);
+  expect(goals.map((team) => team.reduce((a, b) => a + b, 0))).toEqual(score);
+  await page.locator('[data-screen=end] [data-act=table]').tap();
+  const opponent = await page.evaluate(() => __game.teams.map((team) => team.players.map((p) => p.name)));
+  const names = [];
+  await table.locator('[data-do=scorers]').tap();
+  for (const row of await list.locator('li.me').all()) names.push([await row.locator('u').first().textContent(), Number(await row.locator('b').textContent())]);
+  expect(Object.fromEntries(names)).toEqual(Object.fromEntries(goals[0].map((n, i) => [opponent[0][i], n]).filter(([, n]) => n)));
+  // the other leagues, and back: the table still waits with the results and then moves
+  await list.locator('[data-league="1"]').tap();
+  await expect(list.locator('li.me')).toHaveCount(0);
+  await expect(list.locator('li').first()).toBeVisible();
+  await list.locator('[data-do=back]').tap();
+  await expect(table.locator('.own')).toBeVisible();
+  await table.locator('[data-view=table]').tap();
+  await expect(table.locator('.me .num').first()).toHaveText('1');
+});
+
+test('a save of version 5.5 opens and goes on', async ({ page }) => {
+  await open(page, { careers: JSON.parse(readFileSync(new URL('../unit/fixtures/careers-5.5.json', import.meta.url), 'utf8')) });
+  await openSaves(page);
+  await page.locator('[data-slot="0"] [data-do=open]').tap();
+  await page.locator('[data-do=scorers]').tap();
+  await expect(page.locator('[data-screen=careerScorers] .none')).toBeVisible();
+  await page.locator('[data-screen=careerScorers] [data-do=back]').tap();
+  await kickOff(page);
+  await finish(page, [9, 4]);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('handball-mega-spiel-career-1')).slots[0].season.scorers.map(Boolean))).toEqual([false, false, false, false, true]);
+});
+
+test('the head of the table fits on every phone', async ({ page }) => {
+  for (const [width, height, notch] of [[568, 320, 14], [667, 375, 14], [812, 375, 50], [844, 390, 50], [932, 430, 59]]) {
+    await page.setViewportSize({ width, height });
+    await open(page, { careers: { slots: [{ team: 'own', season: { nr: 12 } }] } });
+    await page.evaluate((n) => { for (const side of ['--sl', '--sr']) document.querySelector('.hms').style.setProperty(side, `${n}px`); }, notch);
+    await openSaves(page);
+    await page.locator('[data-slot="0"] [data-do=open]').tap();
+    const head = page.locator('[data-screen=careerTable] header');
+    await expect(head).toBeVisible();
+    expect(await head.evaluate((n) => n.scrollWidth - n.clientWidth), `${width}`).toBeLessThanOrEqual(0);
+  }
 });

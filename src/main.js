@@ -78,6 +78,7 @@ let mode = 'menu'; // 'menu' | 'welcome' | 'world' | 'school' | 'team' | 'link' 
 let match = null;
 let lesson = null; // id of the running lesson of the training, null = a normal match
 let tasks = null; // of the practice match
+let scorers = null; // [[7 numbers], [7 numbers]], goals of each player in the running match of the league career, the child's team first
 let dueling = null; // 'host' | 'guest' while a match of two phones runs
 let rest = 0; // time that is not simulated yet
 let recorder = null, clip = null, player = null, back = 'match'; // goal replay: last goal, running replay, mode after it
@@ -149,7 +150,7 @@ function showCareer(moved = false) {
   view.setMode('menu'); ui.career.showTable({ career, own: own(), moved }); setMode('career');
 }
 function finishCareerMatch() {
-  changeCareer(recordMatchday(careers.slots[slot], match.state.score));
+  changeCareer(recordMatchday(careers.slots[slot], match.state.score, scorers));
   setMode('end');
   ui.showEnd(match.state, { career: true });
 }
@@ -259,6 +260,7 @@ function kickoff(told = false) {
   rest = 0;
   recorder = dueling ? null : createRecorder(); clip = null; // two phones cannot wait for a replay
   tasks = lesson === PRACTICE ? createTasks() : null;
+  scorers = [0, 1].map(() => Array(7).fill(0));
   view.setMode('match');
   ui.startLesson(lesson);
   if (tasks) ui.setTasks(tasks.list);
@@ -471,7 +473,7 @@ function advance(seconds) {
 function happen() {
   const events = match.drainEvents(), goalClip = recorder?.step(match.state, events);
   for (const ev of events) {
-    if (ev.type === 'goal') clip = null; // the button must not show an older goal
+    if (ev.type === 'goal') { clip = null; scorers[ev.team][ev.player % 7]++; } // the button must not show an older goal
     view.event(ev);
     ui.event(ev);
     audio.event(ev);

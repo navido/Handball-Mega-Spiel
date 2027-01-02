@@ -8,10 +8,15 @@
 //     clubs: { id: { strength: 0..1 } },
 //     season: { nr, lists: [3 x [ids]],                who plays, in the order of the draw
 //               plan: [day][match] = [home, away],     places in `lists`, the same plan for all three leagues
-//               results: [day][league - 1][match] = [goals of home, goals of away] },     only the days that were played
+//               results: [day][league - 1][match] = [goals of home, goals of away],       only the days that were played
+//               scorers: [day] = [3 x text] | null },  who has scored, see league-pack.js. null = nobody knows, for example in a save of version 5.5
 //     history: [{ season, league, place, teams, legs, difficulty, mark }] }               one entry for each finished season
 import { createRng } from './rng.js';
 import { CLUBS, clubOf, clubStyle, LEAGUE_LEVELS, LEAGUE_SIZE, OWN } from './clubs.js';
+import { FORM_DAYS, withForm } from './league-form.js';
+import { grow } from './league-growth.js';
+import { pack, SQUAD, unpack } from './league-pack.js';
+import { drawScorers, rankScorers } from './league-scorers.js';
 import { simulate } from './league-sim.js';
 import { STARS } from './world.js';
 
@@ -55,11 +60,11 @@ function seatChild(list, team, teams) {
 // Who has changed the league plays as strong as the new league allows. So every league stays stronger than the one below.
 const settle = (leagues, clubs) => Object.fromEntries(leagues.flatMap((list, i) => list.map((id) => {
   const [low, high] = LEAGUE_LEVELS[i + 1], s = clubs?.[id]?.strength;
-  return [id, { strength: Math.min(high, Math.max(low, Number.isFinite(s) ? s : clubOf(id)?.strength ?? low)) }];
+  return [id, { strength: Math.round(Math.min(high, Math.max(low, Number.isFinite(s) ? s : clubOf(id)?.strength ?? low)) * 1000) / 1000 }];
 })));
 function newSeason({ seed, teams, legs, leagues }, nr) {
   const rng = createRng(mix(seed, nr, 0));
-  return { nr, lists: leagues.map((list) => shuffled(list.slice(0, teams), rng)), plan: fixtures(teams, legs), results: [] };
+  return { nr, lists: leagues.map((list) => shuffled(list.slice(0, teams), rng)), plan: fixtures(teams, legs), results: [], scorers: [] };
 }
 
 // choice: { team, teams, legs, difficulty, seed }. Everyone starts in league 3.
@@ -112,16 +117,53 @@ export function pairing(career) {
   return { home, away, opponent: home === career.team ? away : home };
 }
 
+// The last matches of a team in this season for withForm(), the newest first.
+function lastMatches(career, id, league) {
+  const { lists, plan, results } = career.season, list = lists[league - 1], me = list.indexOf(id), last = [];
+  for (let day = results.length - 1; day >= Math.max(0, results.length - FORM_DAYS); day--) {
+    const match = plan[day].findIndex((pair) => pair.includes(me)), side = plan[day][match].indexOf(me), result = results[day][league - 1][match];
+    last.push({ goals: result[side], against: result[1 - side], home: side === 0, opponent: levelOf(career, list[plan[day][match][1 - side]]) });
+  }
+  return last;
+}
+
 // score: [child, opponent], like state.score of the sim. All other matches of the day are simulated and stored.
-export function recordMatchday(career, score) {
+// scorers: [[7 numbers], [7 numbers]], the goals of each player in the match of the child, the child's team first. A team whose
+// numbers do not add up to the score, or that is missing, gets scorers like in a simulated match.
+export function recordMatchday(career, score, scorers = null) {
   if (isOver(career)) return career;
   const day = played(career) + 1, rng = createRng(mix(career.seed, career.season.nr, day)), [us, them] = [0, 1].map((i) => goals(score?.[i]) ?? 0);
+  const today = (home, away, league) => { const [h, a] = [home, away].map((id) => withForm(levelOf(career, id), lastMatches(career, id, league))); return { home: h, away: a }; };
   const results = LEAGUES.map((league) => matchday(career, day, league).map(({ home, away, mine }) => (mine
     ? (home === career.team ? [us, them] : [them, us])
-    : simulate({ home: levelOf(career, home), away: levelOf(career, away), rng, league }))));
-  return { ...career, season: { ...career.season, results: [...career.season.results, results] } };
+    : simulate({ ...today(home, away, league), rng, league }))));
+  // Every match has its own chance for the scorers, so they never change a result.
+  const packed = LEAGUES.map((league) => matchday(career, day, league).flatMap(({ home, away, mine }, i) => {
+    const result = results[league - 1][i], drawn = drawScorers({ home, away, goals: result, rng: createRng(mix(career.seed, career.season.nr, day, league, i)), league });
+    const real = !mine ? [] : home === career.team ? [scorers?.[0], scorers?.[1]] : [scorers?.[1], scorers?.[0]];
+    return drawn.map((counts, side) => pack(addsUp(real[side], result[side]) ? real[side] : counts));
+  }).join(''));
+  return { ...career, season: { ...career.season, results: [...career.season.results, results], scorers: [...career.season.scorers, packed] } };
 }
+const addsUp = (counts, sum) => Array.isArray(counts) && counts.length === SQUAD && counts.every((n) => goals(n) !== null) && counts.reduce((a, b) => a + b, 0) === sum;
 const goals = (n) => (Number.isInteger(n) && n >= 0 && n <= 99 ? n : null);
+
+// Who has scored on a day: [match] = [[7 numbers], [7 numbers]], home first, in the order of matchday(). null = not played or not known
+export function scorersOf(career, day, league = leagueOf(career)) {
+  const text = career.season.scorers[day - 1]?.[league - 1], all = text === undefined ? null : unpack(text, career.season.results[day - 1][league - 1].flat());
+  return all && career.season.plan[day - 1].map((_, i) => [all[2 * i], all[2 * i + 1]]);
+}
+// The top scorers of a league in this season, everybody with a goal. player: 0..6, the place in `players` of the team
+// -> [{ place, id, player, goals, mine }], the best first. Days without known scorers are missing, see scorerDays()
+export function topScorers(career, league = leagueOf(career)) {
+  const matches = career.season.results.flatMap((_, i) => {
+    const day = scorersOf(career, i + 1, league);
+    return day ? matchday(career, i + 1, league).map(({ home, away }, k) => ({ home, away, scorers: day[k] })) : [];
+  });
+  return rankScorers({ matches, team: career.team });
+}
+// How many matchdays of this season count for topScorers(). Less than played() in a season that began in version 5.5.
+export const scorerDays = (career) => career.season.scorers.filter(Boolean).length;
 
 // The table after so many days, normally now. table(career, league, played(career) - 1) is the one before the last matchday.
 // -> [{ place, id, mine, played, wins, draws, losses, goalsFor, goalsAgainst, diff, points, zone: 'up' | 'down' | null }], the best first
@@ -174,7 +216,9 @@ export function nextSeason(career, choice = {}) {
     seats(end.down[2], order[2].slice(MOVE).filter((id) => !end.rest.includes(id)), end.back, [...idle[2].slice(end.back.length), ...end.rest]),
   ];
   const history = [...career.history, { season: end.season, league: end.league, place: end.place, teams, legs: career.legs, difficulty: career.difficulty, mark: end.mark }];
-  const base = { ...career, ...lengthFrom({ teams, legs: career.legs, ...choice }, career), difficulty: difficultyFrom(choice.difficulty, career.difficulty), leagues, clubs: settle(leagues, career.clubs), history };
+  const grown = grow({ clubs: career.clubs, order, before: career.leagues, after: leagues, team, rng: createRng(mix(career.seed, end.season, 0, 1)) });
+  const clubs = settle(leagues, Object.fromEntries(Object.entries(career.clubs).map(([id, club]) => [id, { strength: grown[id] ?? club.strength }])));
+  const base = { ...career, ...lengthFrom({ teams, legs: career.legs, ...choice }, career), difficulty: difficultyFrom(choice.difficulty, career.difficulty), leagues, clubs, history };
   return { ...base, season: newSeason(base, end.season + 1) };
 }
 
@@ -213,7 +257,9 @@ function cleanSeason(raw, career, nr) {
     if (!clean.every((list) => list.length === teams / 2 && !list.flat().includes(null))) break;
     results.push(clean);
   }
-  return { nr: fresh.nr, lists, plan, results };
+  // Broken scorers never cost a result: then this day has none.
+  const scorers = results.map((day, i) => { const texts = LEAGUES.map((_, l) => raw.scorers?.[i]?.[l]); return texts.every((text, l) => unpack(text, day[l].flat())) ? texts : null; });
+  return { nr: fresh.nr, lists, plan, results, scorers };
 }
 // Everybody plays once a day, and every pair meets once per leg.
 function isPlan(plan, teams, legs) {
