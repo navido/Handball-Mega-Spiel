@@ -70,6 +70,7 @@ export const tableHtml = `<div class="hms-screen hms-career hms-ctable" data-scr
   <header><button type="button" class="round" data-act="career" data-l="career.back">${ICONS.back}</button><h2></h2>
     <div class="hms-seg" role="radiogroup" data-l="career.table.views">${radio('view', 'table', '<span data-t="career.table.title"></span>')}${radio('view', 'results', '<span data-t="career.table.results"></span>')}</div>
     ${leaguesHtml}
+    <button type="button" class="round" data-do="euro" data-l="career.cup">${ICONS.cup}</button>
     <button type="button" class="round" data-do="scorers" data-l="career.scorers.title">${ICONS.ball}</button>
     <button type="button" class="round" data-act="quit" data-l="common.menu">${ICONS.home}</button></header>
   <div class="both">
@@ -151,6 +152,7 @@ export const tableCss = `
 /* the next match */
 .hms-ctable .next{position:relative;flex:none;width:36%;max-width:330px;padding:9px 12px 8px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:5px;text-align:center}
 .hms-ctable .next small{font-size:14px;color:#b9c6f5}
+.hms-ctable .euro{background:linear-gradient(165deg,#7a5a00,rgba(16,26,66,.97) 52%)}.hms-ctable .euro small{color:var(--sun);font-weight:900}
 .hms-ctable .next h3{font-size:19px;font-weight:900;line-height:1.1}
 .hms-ctable .who{align-self:stretch;display:flex;align-items:center;gap:10px;text-align:left;line-height:1.12;background:linear-gradient(105deg,rgba(255,255,255,.22),rgba(255,255,255,0) 60%) var(--c);color:var(--ink);border-radius:14px;padding:9px 10px;box-shadow:0 4px 0 rgba(0,0,0,.28)}
 .hms-ctable .who .cr{width:50px;height:50px}
@@ -192,7 +194,7 @@ export const tableCss = `
 `;
 
 // data: { career, own: ready team, moved: bool }   moved = a matchday was just played
-// on: { play(), end(), scorers(league), difficulty(d) }   end = to the end of the season, only when isOver(career). difficulty = the child has changed it
+// on: { play(), end(), scorers(league), euro(), difficulty(d) }   end = to the end of the season, only when isOver(career). difficulty = the child has changed it
 export function createTable(node, on) {
   const $ = (sel) => node.querySelector(sel), all = (sel) => [...node.querySelectorAll(sel)];
   const doc = node.ownerDocument, win = doc.defaultView;
@@ -284,15 +286,16 @@ export function createTable(node, on) {
   function renderNext(call) {
     const { career, own } = data, next = nextMatch(career), over = isOver(career), { season, place: n, of } = overview(career);
     $('h2').textContent = t('career.seasonNr', { n: season });
-    $('.next small').textContent = over ? t('career.seasonNr', { n: season }) : t('career.day', { n: next.day, of });
+    $('.next small').textContent = over ? t('career.seasonNr', { n: season }) : next.competition === 'euro' ? `${t('career.cup')}: ${t(`career.round.${next.round}`)}` : t('career.day', { n: next.day, of });
+    $('.next').classList.toggle('euro', next?.competition === 'euro'); // not the league: another colour
     $('.next h3').textContent = t(over ? 'career.table.over' : 'career.table.next');
     const who = $('.who'), id = over ? career.team : next.opponent, team = teamFor(id, own), text = doc.createElement('div'), city = doc.createElement('span');
     fillTeam(who, team); paint(who, team); who.classList.toggle('long', isLong(team.name));
     city.className = 'city'; city.textContent = cityOf(id);
     text.append(who.lastChild, city); who.append(text);
     const p = $('.next p');
-    p.innerHTML = `${over ? ICONS.table : PLACE[next.home ? 'home' : 'away']}<span></span>`;
-    p.lastChild.textContent = over ? t('career.place', { n }) : t(next.home ? 'career.home' : 'career.away');
+    p.innerHTML = `${over ? ICONS.table : next.neutral ? ICONS.cup : PLACE[next.home ? 'home' : 'away']}<span></span>`;
+    p.lastChild.textContent = over ? t('career.place', { n }) : next.neutral ? t('career.finalPlace') : t(next.home ? 'career.home' : 'career.away');
     for (const [act, off] of [['play', over], ['end', !over]]) { const b = $(`[data-do=${act}]`); b.hidden = off; b.classList.toggle('call', call); }
     level.hidden = over;
   }

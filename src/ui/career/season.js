@@ -10,10 +10,11 @@ const NEAR = 3; // up to this place the child was close to the goal
 const PARTY = { champion: { confetti: 34, falling: 14, stars: 5 }, up: { confetti: 24, falling: 9, stars: 3 } };
 
 // What the left side tells. end = seasonEnd(career)
+// euro.qualified: the child plays in the Eurotops of the next season, the best news that there is.
 // -> { mood, title, sub: keys of texts, from, to: leagues, confetti, falling, stars: numbers of elements }
-export function story({ mark, place, league, nextLeague }) {
-  const text = mark === 'stay' && place <= NEAR ? 'near' : mark;
-  return { mood: mark, title: `career.season.mark.${text}`, sub: `career.season.sub.${text}`, from: league, to: nextLeague, ...(PARTY[mark] || { confetti: 0, falling: 0, stars: 0 }) };
+export function story({ mark, place, league, nextLeague, euro }) {
+  const top = !!euro?.qualified, text = mark !== 'stay' ? mark : top ? 'euro' : place <= NEAR ? 'near' : mark;
+  return { mood: mark, title: `career.season.mark.${text}`, sub: `career.season.sub.${top ? 'euro' : text}`, from: league, to: nextLeague, ...(PARTY[mark] || { confetti: 0, falling: 0, stars: 0 }) };
 }
 // What the right side tells: who goes where. champion is null when it is the child, because the left side says so.
 // Who rests and who comes back (10 teams) is left out: it only raises questions, and the table of the next season shows who plays.

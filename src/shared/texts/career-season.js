@@ -1,4 +1,5 @@
 // Texts of src/ui/career/season.js. Every key starts with 'career.season.'. See i18n.js.
+// mark.euro: place 2 in league 1. sub.euro: places 1 and 2, both play in the Eurotops of the next season.
 // mark.<mood> = the headline, sub.<mood> = the line below it. {league} is career.league.<n>.
 export default {
   de: {
@@ -8,6 +9,7 @@ export default {
     'career.season.mark.near': 'Ganz knapp!', 'career.season.sub.near': 'Du bleibst in der {league}.',
     'career.season.mark.stay': 'Gut gekämpft!', 'career.season.sub.stay': 'Du bleibst in der {league}.',
     'career.season.mark.down': 'Kopf hoch!', 'career.season.sub.down': 'Weiter in der {league}. Du kommst zurück!',
+    'career.season.mark.euro': 'Vizemeister!', 'career.season.sub.euro': 'Nächste Saison: Eurotops! Du bist dabei!',
     'career.season.champion': 'Meister', 'career.season.to': 'In die {league}', 'career.season.up': 'Aufstieg in die {league}', 'career.season.down': 'Abstieg in die {league}',
     'career.season.go': 'Nächste Saison',
   },
@@ -18,6 +20,7 @@ export default {
     'career.season.mark.near': 'So close!', 'career.season.sub.near': 'You stay in {league}.',
     'career.season.mark.stay': 'Well played!', 'career.season.sub.stay': 'You stay in {league}.',
     'career.season.mark.down': 'Chin up!', 'career.season.sub.down': 'On to {league}. You will be back!',
+    'career.season.mark.euro': 'Second place!', 'career.season.sub.euro': 'Next season: Eurotops! You are in!',
     'career.season.champion': 'Champions', 'career.season.to': 'To {league}', 'career.season.up': 'Going up to {league}', 'career.season.down': 'Going down to {league}',
     'career.season.go': 'Next season',
   },

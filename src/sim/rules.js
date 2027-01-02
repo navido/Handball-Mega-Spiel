@@ -5,6 +5,7 @@ import { isClear } from './lanes.js';
 import { faceTo, fieldPlayers, goTo, isBusy, movePlayers, nearest, setAnim, startJump } from './movement.js';
 import { canCatch, giveBall, moveBall, startShot, throwPass } from './ball.js';
 import { FIRE, SPEED, TIME } from './tuning.js';
+import { startShootout } from './shootout.js';
 
 const KICKOFF = { GK: [-18.5, 0], LW: [-1, -6.5], CB: [0, 0], RW: [-1, 6.5], PV: [-1.6, 1.9] };
 const WAIT = { GK: [-18.5, 0], LW: [-7, -5], CB: [-6, -1.4], RW: [-7, 5], PV: [-6, 1.4] };
@@ -171,15 +172,20 @@ export function endHalf(m) {
     m.emit('halftime');
     return;
   }
+  if (m.shootout && s.score[0] === s.score[1]) startShootout(m);
+  else endMatch(m);
+}
+export function endMatch(m) {
+  const s = m.state;
   m.setPhase('end');
-  m.emit('end', { score: [...s.score] });
+  m.emit('end', { score: [...s.score], ...(s.shootout && { shootout: [...s.shootout.score] }) });
   settle(m, 0);
 }
 
 // After the whistle nobody stays in the air or in the goal area: jumps end, and who has landed there runs out.
 // Then everybody stands still. At the end of the match they are happy or sad.
 export function settle(m, dt) {
-  const s = m.state, [a, b] = s.score;
+  const s = m.state, [a, b] = s.shootout?.score || s.score;
   for (const p of s.players) if (!offCourt(p)) goTo(m, p, p.x, p.z, 1);
   if (dt > 0) {
     movePlayers(m, dt);

@@ -5,11 +5,13 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { LEAGUE_LEVELS } from '../../src/shared/clubs.js';
 
-const calls = globalThis.hookCalls = { form: [], simulate: [], draw: [], rank: [], grow: [] };
+const calls = globalThis.hookCalls = { form: [], simulate: [], draw: [], rank: [], grow: [], tie: [] };
 const SPIES = {
   'league-form.js': 'export const FORM_DAYS = 3; export const withForm = (level, last) => { hookCalls.form.push({ level, last }); return level + last.length * 10; };',
   'league-sim.js': 'export const simulate = (o) => { hookCalls.simulate.push(o); o.rng.next(); return [6, 4]; };',
   'league-scorers.js': 'export const drawScorers = (o) => { const first = o.rng.next(); hookCalls.draw.push({ ...o, first }); return o.goals.map((n) => [0, n, 0, 0, 0, 0, 0]); }; export const rankScorers = (o) => { hookCalls.rank.push(o); return ["list"]; };',
+  // The Eurotops: the European teams are weaker than every German club. Two of its matches end in a draw, then there is a shoot-out.
+  'euro-sim.js': 'export const euroLevel = () => 0.5; export const simulateShootout = () => [3, 4]; export const simulateTie = (o) => { hookCalls.tie.push(o); o.rng.next(); return { goals: [5, 5], shootout: o.knockout ? [4, 3] : null }; };',
   'league-growth.js': 'export const grow = (o) => { hookCalls.grow.push(o); return { kiel: 0.91234, aue: 7, berlin: -5 }; };',
 };
 registerHooks({
@@ -66,4 +68,15 @@ test('the clubs grow once between two seasons, and stay in the range of their ne
   assert.deepEqual([next.clubs.kiel.strength, next.clubs.berlin.strength, next.clubs.aue.strength], [leagueOf(next, 'kiel') === 1 ? 0.912 : 0.65, LEAGUE_LEVELS[leagueOf(next, 'berlin')][0], LEAGUE_LEVELS[leagueOf(next, 'aue')][1]]);
   const moved = [...end.up[2], ...end.up[3], ...end.down[1], ...end.down[2]];
   for (const id of Object.keys(c.clubs)) if (!['kiel', 'berlin', 'aue', ...moved].includes(id)) assert.deepEqual(next.clubs[id], c.clubs[id], `${id} is missing in the answer and keeps its strength`);
+});
+
+test('the Eurotops play after the days of the calendar, with the strength of the clubs and a chance of their own', () => {
+  let c = create();
+  clear();
+  const seen = [];
+  while (!isOver(c)) { const before = calls.tie.length; c = recordMatchday(c, [9, 8]); seen.push(calls.tie.slice(before)); }
+  assert.deepEqual(seen.map((day) => day.length), [8, 0, 8, 8, 4, 0, 2, 1, 0]);
+  for (const o of seen.flat()) for (const level of [o.home, o.away]) assert.ok(level === 0.5 || (level >= LEAGUE_LEVELS[1][0] && level <= LEAGUE_LEVELS[1][1]), 'without form');
+  assert.deepEqual(seen.map((day) => [...new Set(day.map((o) => `${o.knockout} ${o.neutral}`))].join()), ['false false', '', 'false false', 'false false', 'true false', '', 'true false', 'true true', '']);
+  assert.deepEqual(c.season.euro.results.map((r) => r[0]), [[5, 5], [5, 5], [5, 5], [5, 5, 4, 3], [5, 5, 4, 3], [5, 5, 4, 3]]);
 });

@@ -15,6 +15,7 @@ const ATTACKS = [15, 19]; // of each team. Fast and slow matches
 const CHANCE = 0.54; // that an attack of equal teams is a goal
 const GAP = 0.39; // more chance per strength. The other team loses the same. STEEP and HOST in league-form.js follow from this and from HOST
 const HOST = 0.018; // more chance at home, less for the guests: about 0.6 goals in a match
+export const HOME_EDGE = HOST / GAP; // the same as strength. Who takes it away from the home team plays on neutral ground, see euro-sim.js
 const LEAST = 2; // no child should read a 0. A team would score less than 2 about 3 times in 10,000
 
 export function simulate({ home, away, rng }) {

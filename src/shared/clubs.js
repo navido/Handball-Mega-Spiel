@@ -1,6 +1,7 @@
 // The 54 clubs of the league career. Names and order are approved in docs/career-teams.md, 18 for each league, the strongest first.
 // Here is what the rules need. How a club looks and plays is in club-looks.js.
 import { lookOf } from './club-looks.js';
+import { euroClubOf, euroStyle, euroTeam } from './euro-clubs.js';
 import { COUNTRIES } from './world.js';
 
 // The strength of the clubs in each league, [weakest, strongest]. It is also the `level` of a match, see tune() in sim/tuning.js.
@@ -76,6 +77,8 @@ export const CLUBS = LIST.map(([id, name, city, colours], i) => {
 const BY_ID = new Map(CLUBS.map((c) => [c.id, c])), ready = new Map();
 export const clubOf = (id) => BY_ID.get(id) || null;
 
+// clubOf() knows only the 54 German clubs. The next three also know the 14 European teams of the Eurotops (euro-clubs.js).
+
 // A club as a team in the form of TEAMS in teams.js, for dressTeams() and dressPair(). null = no such club
 export function clubTeam(id) {
   const club = clubOf(id);
@@ -83,10 +86,10 @@ export function clubTeam(id) {
     const { short, pattern, crest, colors, spare, players } = lookOf(club);
     ready.set(id, { id, name: club.name, short, pattern, crest, colors, spare, players });
   }
-  return ready.get(id) || null;
+  return ready.get(id) || euroTeam(id);
 }
 // How a club plays: a key of STYLES in sim/tuning.js.
-export const clubStyle = (id) => (clubOf(id) ? lookOf(clubOf(id)).style : 'balanced');
+export const clubStyle = (id) => (clubOf(id) ? lookOf(clubOf(id)).style : euroStyle(id));
 // The hall of a team, until the clubs get their own stadiums: the German hall of the world trip.
-// A hall from another country, for example the open stadium of Kenya for Heilbronn, only confuses.
-export const hallOf = () => COUNTRIES[0].id;
+// A hall from another country, for example the open stadium of Kenya for Heilbronn, only confuses. A European team borrows a hall too.
+export const hallOf = (id) => euroClubOf(id)?.hall ?? COUNTRIES[0].id;

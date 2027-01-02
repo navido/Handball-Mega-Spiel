@@ -6,6 +6,9 @@ import pick from './texts/career-pick.js';
 import table from './texts/career-table.js';
 import season from './texts/career-season.js';
 import scorers from './texts/career-scorers.js';
+import euro from './texts/career-euro.js';
+import cabinet from './texts/career-cabinet.js';
+import champion from './texts/career-champion.js';
 
 export const TEXTS = {
   de: {
@@ -172,7 +175,7 @@ export const TEXTS = {
     'lobby.after': 'Next hall', 'lobby.wait': 'The other phone starts the match.', 'lobby.change': 'Other hall',
   },
 };
-for (const part of [common, start, pick, table, season, scorers]) for (const lang of Object.keys(TEXTS)) Object.assign(TEXTS[lang], part[lang]);
+for (const part of [common, start, pick, table, season, scorers, euro, cabinet, champion]) for (const lang of Object.keys(TEXTS)) Object.assign(TEXTS[lang], part[lang]);
 
 // German is the default. Only an English device starts in English.
 export function detectLanguage(tag = globalThis.navigator?.language) {

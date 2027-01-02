@@ -1,19 +1,24 @@
 // Dev page for UI, input and audio with fake states and a flat fake hall.
 //   npx esbuild dev/ui/main.js --bundle --outfile=<scratch>/main.js && cp dev/ui/index.html <scratch>/
-// The league career: open index.html?career=start | pick | table | season | scorers. All buttons work, "kick-off" plays a match with a random result.
+// The league career: open index.html?career=start | pick | table | season | scorers | euro | cabinet | champion. All buttons work, "kick-off" plays a match with a random result.
 //   More for 'table', 'season' and 'scorers': &team=own | <club id>  &teams=10 | 18  &legs=1 | 2  &days=<played matchdays>  &season=<number>  &seed=<number>  &lang=de | en
 //   &mood=champion | up | stay | down plays the seasons that lead to this end, for 'season' (instead of days and season).
 //   &league=1 | 2 | 3 chooses the league for 'scorers'. Without scorers, like in a save of version 5.5: &old=1
 //   &moved=1 opens the table like right after a match. &legend=1 opens the mode "legend" (all screens).
+// The Eurotops: index.html?career=euro | cabinet | champion. All of them, and table and season, take &euro=<state> with a career that is just there:
+//   watch (the child plays in league 3) | out (lost all group matches) | qualified (season over, place 1 of league 1) | draw (a new season with the child in the cup)
+//   next (its first match in the cup is the next one) | groups (half of the group phase) | quarter | final (the final is the next match) | won (the cup is won) | years (many trophies)
+//   &view=groups | tree chooses what career=euro shows. For example ?career=euro&euro=final&lang=de  or  ?career=table&euro=next
 // In the console: dev.careers, dev.scene('attack'), dev.ui.event({ type: 'goal', team: 0, player: 2 }), dev.log
 import { TEAMS } from '../../src/shared/teams.js';
 import { cleanTeam, dressTeams, readyTeam } from '../../src/shared/team.js';
 import { drawScorers } from '../../src/shared/league-scorers.js';
-import { cleanCareers, createCareer, isOver, leagueOf, matchdays, nextMatch, nextSeason, putCareer, recordMatchday, setDifficulty } from '../../src/shared/league.js';
+import { cleanCareers, createCareer, isOver, leagueOf, matchdays, nextMatch, nextSeason, putCareer, recordMatch, recordMatchday, setDifficulty } from '../../src/shared/league.js';
 import { createRng } from '../../src/shared/rng.js';
 import { COUNTRIES } from '../../src/shared/world.js';
 import { ROLES } from '../../src/shared/constants.js';
 import { createUI } from '../../src/ui/index.js';
+import { careerIn } from './states.js';
 import { createInput } from '../../src/input/index.js';
 import { createAudio } from '../../src/audio/index.js';
 
@@ -90,7 +95,7 @@ const audio = createAudio();
 const query = new URLSearchParams(location.search), own = readyTeam(cleanTeam(null));
 const dice = createRng(Number(query.get('seed')) || 1), score = () => [dice, dice].map((d) => 5 + Math.floor(d.next() * 9));
 // The real game passes the scorers of its match. Here they are drawn, so that the child's players score as well.
-const playDay = (career) => { const goals = score(); return recordMatchday(career, goals, drawScorers({ home: career.team, away: nextMatch(career).opponent, goals, rng: dice, league: leagueOf(career) })); };
+const playDay = (career) => { const goals = score(); return recordMatch(career, { score: goals, scorers: drawScorers({ home: career.team, away: nextMatch(career).opponent, goals, rng: dice, league: leagueOf(career) }) }); };
 const playTo = (career, days) => { while (career.season.results.length < Math.min(days, matchdays(career))) career = playDay(career); return career; };
 function example(days, team = query.get('team') || 'own') {
   let career = createCareer({ team, teams: Number(query.get('teams')) || 10, legs: Number(query.get('legs')) || 1, difficulty: 'easy', seed: Number(query.get('seed')) || 1 });
@@ -98,8 +103,11 @@ function example(days, team = query.get('team') || 'own') {
   return playTo(career, days);
 }
 let careers = cleanCareers({ slots: [example(query.has('days') ? Number(query.get('days')) : 4), example(Infinity, 'kassel'), null] }), slot = 0;
+if (query.has('euro')) careers = putCareer(careers, 0, careerIn(query.get('euro'), { team: query.get('team') || 'own', teams: Number(query.get('teams')) || 10, legs: Number(query.get('legs')) || 1, seed: Number(query.get('seed')) || 1 }));
 if (query.has('old')) careers = cleanCareers({ slots: careers.slots.map((c) => c && { ...c, season: { ...c.season, scorers: undefined } }) });
 const openCareer = (moved = false) => ui.career.showTable({ career: careers.slots[slot], own, moved });
+const openEuro = (moved = false) => ui.career.showEuro({ career: careers.slots[slot], own, moved });
+const openChampion = () => ui.career.showChampion({ career: careers.slots[slot], own });
 const openSaves = () => ui.career.showStart({ slots: careers.slots, own });
 const change = (fn) => { careers = putCareer(careers, slot, fn(careers.slots[slot])); };
 const careerOptions = {
@@ -108,7 +116,14 @@ const careerOptions = {
   onCareerNew: (i) => { log.push(['careerNew', i]); ui.career.showPick({ slot: i, own, difficulty: 'easy' }); },
   onCareerDelete: (i) => { log.push(['careerDelete', i]); careers = putCareer(careers, i, null); openSaves(); },
   onCareerCreate: (i, choice) => { log.push(['careerCreate', i, choice]); slot = i; change(() => createCareer({ ...choice, seed: 1 + dice.next() * 1e9 })); openCareer(); },
-  onCareerPlay: () => { log.push(['careerPlay']); change(playDay); openCareer(true); },
+  onCareerPlay: () => { // like main.js: after a match of the Eurotops comes their screen
+    log.push(['careerPlay']);
+    const { competition } = nextMatch(careers.slots[slot]);
+    change(playDay); if (competition === 'euro') openEuro(true); else openCareer(true);
+  },
+  onCareerTable: () => { log.push(['careerTable']); openCareer(); },
+  onCareerChampion: () => { log.push(['careerChampion']); openChampion(); },
+  onCareerChampionDone: () => { log.push(['careerChampionDone']); openEuro(); },
   onCareerDifficulty: (d) => { log.push(['careerDifficulty', d]); change((c) => setDifficulty(c, d)); },
   onCareerEnd: () => { log.push(['careerEnd']); ui.career.showSeason({ career: careers.slots[slot], own }); },
   onCareerNext: (choice) => { log.push(['careerNext', choice]); change((c) => nextSeason(c, choice)); openCareer(); },
@@ -125,7 +140,10 @@ const SCREENS = {
   pick: () => ui.career.showPick({ slot: 2, own, difficulty: 'easy' }),
   table: () => openCareer(query.has('moved')),
   scorers: () => { openCareer(); ui.career.showScorers({ career: careers.slots[slot], own, league: Number(query.get('league')) || undefined }); },
-  season: () => { change((c) => (MOODS[query.get('mood')] ? inMood(query.get('mood')) : isOver(c) ? c : playTo(c, Infinity))); ui.career.showSeason({ career: careers.slots[slot], own }); },
+  euro: () => { openEuro(query.has('moved')); if (query.has('view')) document.querySelector(`[data-screen=careerEuro] [data-view=${query.get('view')}]`).click(); },
+  cabinet: () => ui.career.showCabinet({ career: careers.slots[slot], own }),
+  champion: openChampion,
+  season: () => { change((c) => (query.has('euro') && isOver(c) ? c : MOODS[query.get('mood')] ? inMood(query.get('mood')) : isOver(c) ? c : playTo(c, Infinity))); ui.career.showSeason({ career: careers.slots[slot], own }); },
 };
 const ui = createUI(document.getElementById('ui'), {
   teams, team: cleanTeam(null), project: view.project, ...careerOptions,

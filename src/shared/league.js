@@ -9,11 +9,16 @@
 //     season: { nr, lists: [3 x [ids]],                who plays, in the order of the draw
 //               plan: [day][match] = [home, away],     places in `lists`, the same plan for all three leagues
 //               results: [day][league - 1][match] = [goals of home, goals of away],       only the days that were played
-//               scorers: [day] = [3 x text] | null },  who has scored, see league-pack.js. null = nobody knows, for example in a save of version 5.5
-//     history: [{ season, league, place, teams, legs, difficulty, mark }] }               one entry for each finished season
+//               scorers: [day] = [3 x text] | null,    who has scored, see league-pack.js. null = nobody knows, for example in a save of version 5.5
+//               euro: cup | null },                    the Eurotops of this season, see euro.js. null only in the running season of a save of version 5.6 or older
+//     history: [{ season, league, place, teams, legs, difficulty, mark,                   one entry for each finished season
+//                 euro?: { winner: id, stage: one of STAGES | null } }] }                 who has won the Eurotops, and how far the child has come. null = it was not in it
 import { createRng } from './rng.js';
 import { CLUBS, clubOf, clubStyle, LEAGUE_LEVELS, LEAGUE_SIZE, OWN } from './clubs.js';
 import { FORM_DAYS, withForm } from './league-form.js';
+import { cleanCup, cupRound, cupStatus, cupWinner, drawCup, euroDays, GERMANS, isCupOver, isIn, playRound, ROUNDS, roundsPlayed, STAGES } from './euro.js';
+import { euroClubOf } from './euro-clubs.js';
+import { euroLevel } from './euro-sim.js';
 import { grow } from './league-growth.js';
 import { pack, SQUAD, unpack } from './league-pack.js';
 import { drawScorers, rankScorers } from './league-scorers.js';
@@ -62,9 +67,10 @@ const settle = (leagues, clubs) => Object.fromEntries(leagues.flatMap((list, i) 
   const [low, high] = LEAGUE_LEVELS[i + 1], s = clubs?.[id]?.strength;
   return [id, { strength: Math.round(Math.min(high, Math.max(low, Number.isFinite(s) ? s : clubOf(id)?.strength ?? low)) * 1000) / 1000 }];
 })));
-function newSeason({ seed, teams, legs, leagues }, nr) {
-  const rng = createRng(mix(seed, nr, 0));
-  return { nr, lists: leagues.map((list) => shuffled(list.slice(0, teams), rng)), plan: fixtures(teams, legs), results: [], scorers: [] };
+function newSeason(base, nr) {
+  const { seed, teams, legs, leagues } = base, rng = createRng(mix(seed, nr, 0));
+  const season = { nr, lists: leagues.map((list) => shuffled(list.slice(0, teams), rng)), plan: fixtures(teams, legs), results: [], scorers: [], euro: null };
+  return { ...season, euro: drawEuro({ ...base, season }) };
 }
 
 // choice: { team, teams, legs, difficulty, seed }. Everyone starts in league 3.
@@ -96,6 +102,44 @@ export function levelOf(career, id) {
   return low + (high - low) * Math.min(1, Math.max(0, q));
 }
 
+// --- The Eurotops inside of a career. The rules of the cup itself are in euro.js ---
+
+// The German clubs of this season's cup. The seats of league 1 follow the last table, so they are the first two. In season 1 there was none: the strongest.
+function germansOf({ leagues, clubs, teams, season }) {
+  const list = leagues[0].slice(0, teams);
+  return (season.nr === 1 ? list.sort((a, b) => clubs[b].strength - clubs[a].strength) : list).slice(0, GERMANS);
+}
+const euroLevelOf = (career, id) => (euroClubOf(id) ? euroLevel(id) : levelOf(career, id));
+const drawEuro = (career) => drawCup({ germans: germansOf(career), level: (id) => euroLevelOf(career, id), rng: createRng(mix(career.seed, career.season.nr, 0, 2)) });
+// The round of the cup that comes before the next matchday, 0 = none
+function dueRound({ season: { euro, plan, results } }) {
+  return euro && !isCupOver(euro) && euroDays(plan.length)[roundsPlayed(euro)] <= results.length ? roundsPlayed(euro) + 1 : 0;
+}
+// The child's match in this round: { round, home, away, neutral, .. } | null
+function euroMatch(career) {
+  const round = dueRound(career), match = round && cupRound(career.season.euro, round).find((m) => m.home === career.team || m.away === career.team);
+  return match ? { ...match, round } : null;
+}
+function playEuro(career, own = null) {
+  const { season } = career, rng = createRng(mix(career.seed, season.nr, 0, 3, roundsPlayed(season.euro) + 1));
+  return { ...career, season: { ...season, euro: playRound(season.euro, { level: (id) => euroLevelOf(career, id), rng, own }) } };
+}
+// Without the child the cup goes on by itself: all rounds up to today.
+function settleEuro(career) {
+  while (dueRound(career) && !euroMatch(career)) career = playEuro(career);
+  return career;
+}
+// Does this team play in the Eurotops of this season? Also true when it is out already.
+export const inEuro = (career, id = career.team) => !!career.season.euro && isIn(career.season.euro, id);
+
+// score, shootout: [child, opponent]. Only when nextMatch() says 'euro', otherwise nothing changes. A draw in a knockout match needs a shoot-out.
+export function recordEuro(career, score, shootout = null) {
+  if (isOver(career) || !euroMatch(career)) return career;
+  return settleEuro(playEuro(career, { id: career.team, goals: [0, 1].map((i) => goals(score?.[i]) ?? 0), shootout }));
+}
+// The result of the child's next match, whatever it is. scorers count only in the league.
+export const recordMatch = (career, { score, shootout = null, scorers = null }) => (nextMatch(career)?.competition === 'euro' ? recordEuro(career, score, shootout) : recordMatchday(career, score, scorers));
+
 // The matches of a day, 1..matchdays(). goals is null before they are played.
 // -> [{ home: id, away: id, goals: [home, away] | null, mine: the child plays }]
 export function matchday(career, day, league = leagueOf(career)) {
@@ -104,16 +148,19 @@ export function matchday(career, day, league = leagueOf(career)) {
 }
 
 // What the next match of the child needs, or null when the season is over.
+// competition: 'league' with day and of, or 'euro' with round (1..6), stage ('group' | 'quarter' | 'semi' | 'final') and neutral (the final: nobody is at home).
+// knockout: a draw leads to a shoot-out.
 // level, style, difficulty and help go to createMatch() as they are. There is no hidden help after defeats.
 export function nextMatch(career) {
   if (isOver(career)) return null;
-  const day = played(career) + 1, { home, away } = matchday(career, day).find((m) => m.mine), opponent = home === career.team ? away : home;
-  return { day, of: matchdays(career), opponent, home: home === career.team, level: levelOf(career, opponent), style: clubStyle(opponent), difficulty: career.difficulty, help: false };
+  const cup = euroMatch(career), day = played(career) + 1, { home, away } = cup || matchday(career, day).find((m) => m.mine), opponent = home === career.team ? away : home;
+  const what = cup ? { competition: 'euro', round: cup.round, stage: ROUNDS[cup.round - 1], knockout: ROUNDS[cup.round - 1] !== 'group', neutral: cup.neutral } : { competition: 'league', day, of: matchdays(career), knockout: false, neutral: false };
+  return { ...what, opponent, home: home === career.team, level: euroLevelOf(career, opponent), style: clubStyle(opponent), difficulty: career.difficulty, help: false };
 }
 
 // Who stands in the hall: the teams of the next match of the child, or of the last one when the season is over.
 export function pairing(career) {
-  const { home, away } = matchday(career, Math.min(played(career) + 1, matchdays(career))).find((m) => m.mine);
+  const { home, away } = (!isOver(career) && euroMatch(career)) || matchday(career, Math.min(played(career) + 1, matchdays(career))).find((m) => m.mine);
   return { home, away, opponent: home === career.team ? away : home };
 }
 
@@ -127,6 +174,7 @@ function lastMatches(career, id, league) {
   return last;
 }
 
+// A matchday of the league, also when a match of the Eurotops should come first: recordMatch() takes the right one.
 // score: [child, opponent], like state.score of the sim. All other matches of the day are simulated and stored.
 // scorers: [[7 numbers], [7 numbers]], the goals of each player in the match of the child, the child's team first. A team whose
 // numbers do not add up to the score, or that is missing, gets scorers like in a simulated match.
@@ -143,7 +191,7 @@ export function recordMatchday(career, score, scorers = null) {
     const real = !mine ? [] : home === career.team ? [scorers?.[0], scorers?.[1]] : [scorers?.[1], scorers?.[0]];
     return drawn.map((counts, side) => pack(addsUp(real[side], result[side]) ? real[side] : counts));
   }).join(''));
-  return { ...career, season: { ...career.season, results: [...career.season.results, results], scorers: [...career.season.scorers, packed] } };
+  return settleEuro({ ...career, season: { ...career.season, results: [...career.season.results, results], scorers: [...career.season.scorers, packed] } });
 }
 const addsUp = (counts, sum) => Array.isArray(counts) && counts.length === SQUAD && counts.every((n) => goals(n) !== null) && counts.reduce((a, b) => a + b, 0) === sum;
 const goals = (n) => (Number.isInteger(n) && n >= 0 && n <= 99 ? n : null);
@@ -190,7 +238,9 @@ export function overview(career) {
 // -> { season, league, place, mark, nextLeague,  the child. mark: see MARKS, 'champion' = first in league 1
 //      champion: id, up: { 2: [2 ids], 3: [2 ids] }, down: { 1: [2 ids], 2: [2 ids] },
 //      rest: { 1: [2 ids], 2: .., 3: .. },       with 10 teams: the two lowest of each league who stay in it rest next season. Never the child
-//      back: { 1: [2 ids], 2: .., 3: .. } }      and the two who have waited longest play again. Both are empty with 18 teams
+//      back: { 1: [2 ids], 2: .., 3: .. },       and the two who have waited longest play again. Both are empty with 18 teams
+//      euro: { next: [2 ids], qualified: bool,   who plays in the Eurotops of the next season, and whether the child does
+//              winner: id | null, stage: one of STAGES | null } }   the Eurotops of this season: who has won, how far the child has come
 export function seasonEnd(career) {
   if (!isOver(career)) return null;
   const order = LEAGUES.map((l) => table(career, l).map((r) => r.id)), { team, teams } = career, league = leagueOf(career), place = order[league - 1].indexOf(team) + 1;
@@ -199,7 +249,9 @@ export function seasonEnd(career) {
   const turn = (pick) => Object.fromEntries(LEAGUES.map((l) => [l, pick(l - 1)]));
   const back = turn((i) => career.leagues[i].slice(teams, teams + MOVE)), rest = turn((i) => (teams < LEAGUE_SIZE ? order[i].filter((id) => id !== team && !moving.has(id)).slice(-MOVE) : []));
   const step = up[league]?.includes(team) ? -1 : down[league]?.includes(team) ? 1 : 0;
-  return { season: career.season.nr, league, place, mark: league === 1 && place === 1 ? 'champion' : step < 0 ? 'up' : step > 0 ? 'down' : 'stay', nextLeague: league + step, champion: order[0][0], up, down, rest, back };
+  const cup = career.season.euro, next = order[0].slice(0, GERMANS);
+  const euro = { next, qualified: next.includes(team), winner: cup && cupWinner(cup), stage: cup && cupStatus(cup, team)?.stage || null };
+  return { season: career.season.nr, league, place, mark: league === 1 && place === 1 ? 'champion' : step < 0 ? 'up' : step > 0 ? 'down' : 'stay', nextLeague: league + step, champion: order[0][0], up, down, rest, back, euro };
 }
 
 // choice: { teams, legs, difficulty }, all optional. The next season, or the same career while this one still runs.
@@ -215,7 +267,7 @@ export function nextSeason(career, choice = {}) {
     const list = stay.includes(team) ? seatChild(stay, team, room) : stay, queue = career.leagues[l - 1].slice(teams + end.back[l].length);
     return [...from, ...list.slice(0, room), ...more, ...list.slice(room), ...queue, ...end.rest[l]];
   });
-  const history = [...career.history, { season: end.season, league: end.league, place: end.place, teams, legs: career.legs, difficulty: career.difficulty, mark: end.mark }];
+  const history = [...career.history, { season: end.season, league: end.league, place: end.place, teams, legs: career.legs, difficulty: career.difficulty, mark: end.mark, ...(end.euro.winner && { euro: { winner: end.euro.winner, stage: end.euro.stage } }) }];
   const grown = grow({ clubs: career.clubs, order, before: career.leagues, after: leagues, team, rng: createRng(mix(career.seed, end.season, 0, 1)) });
   const clubs = settle(leagues, Object.fromEntries(Object.entries(career.clubs).map(([id, club]) => [id, { strength: grown[id] ?? club.strength }])));
   const base = { ...career, ...lengthFrom({ teams, legs: career.legs, ...choice }, career), difficulty: difficultyFrom(choice.difficulty, career.difficulty), leagues, clubs, history };
@@ -242,10 +294,12 @@ function cleanCareer(raw) {
   const mine = leagues.findIndex((list) => list.includes(team));
   leagues[mine] = seatChild(leagues[mine], team, teams);
   const history = listOf(raw.history).filter((h) => within(h?.season, 1, 9999) && within(h.league, 1, 3) && isLength(h.teams, h.legs) && within(h.place, 1, h.teams) && MARKS.includes(h.mark))
-    .map(({ season, league, place, teams: n, legs: l, difficulty, mark }) => ({ season, league, place, teams: n, legs: l, difficulty: difficultyFrom(difficulty), mark }));
+    .map(({ season, league, place, teams: n, legs: l, difficulty, mark, euro }) => ({ season, league, place, teams: n, legs: l, difficulty: difficultyFrom(difficulty), mark, ...cleanTitle(euro) }));
   const base = { team, seed: Number(raw.seed) >>> 0, difficulty: difficultyFrom(raw.difficulty), teams, legs, leagues, clubs: settle(leagues, raw.clubs) };
   return { ...base, season: cleanSeason(raw.season, base, (history[history.length - 1]?.season || 0) + 1), history };
 }
+// Seasons before version 5.7 have no Eurotops, and neither has an entry whose team nobody knows.
+const cleanTitle = (euro) => (euro?.winner === OWN || clubOf(euro?.winner) || euroClubOf(euro?.winner) ? { euro: { winner: euro.winner, stage: STAGES.includes(euro.stage) ? euro.stage : null } } : {});
 function cleanSeason(raw, career, nr) {
   const { teams, legs, leagues } = career, fresh = newSeason(career, within(raw?.nr, 1, 9999) ? raw.nr : nr);
   const lists = LEAGUES.map((_, i) => [...listOf(raw?.lists?.[i])]);
@@ -259,7 +313,14 @@ function cleanSeason(raw, career, nr) {
   }
   // Broken scorers never cost a result: then this day has none.
   const scorers = results.map((day, i) => { const texts = LEAGUES.map((_, l) => raw.scorers?.[i]?.[l]); return texts.every((text, l) => unpack(text, day[l].flat())) ? texts : null; });
-  return { nr: fresh.nr, lists, plan, results, scorers };
+  return cleanEuro({ ...career, season: { nr: fresh.nr, lists, plan, results, scorers, euro: null } }, raw.euro).season;
+}
+// A season of an older version gets a cup, and the rounds up to today are played. Only when the child would already have missed
+// a match there is none: then the Eurotops start with the next season.
+function cleanEuro(career, raw) {
+  const saved = cleanCup(raw, germansOf(career)), euro = saved || drawEuro(career), { results, plan } = career.season;
+  if (!saved && isIn(euro, career.team) && results.length >= euroDays(plan.length)[0]) return career;
+  return settleEuro({ ...career, season: { ...career.season, euro } });
 }
 // Everybody plays once a day, and every pair meets once per leg.
 function isPlan(plan, teams, legs) {

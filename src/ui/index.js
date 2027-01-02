@@ -14,10 +14,12 @@ import { createRank, rankHtml } from './rank.js';
 import { starRow, starText } from './stars.js';
 import { createSchool, schoolHtml } from './school.js';
 import { createLinkUi, linkHtml } from './link.js';
+import { createShootoutUi, shootoutHtml } from './shootout.js';
 import { careerHtml, createCareerUi } from './career/index.js';
 import { createTeamEditor, teamHtml } from './team.js';
 import { cityOf } from './career/parts.js';
 import { OWN } from '../shared/clubs.js';
+import { ROUNDS } from '../shared/euro.js';
 import { introStage } from '../shared/intro.js';
 import { VERSION } from '../shared/version.js';
 import { cleanProgress, isLegendOpen, METALS, STARS } from '../shared/world.js';
@@ -59,6 +61,7 @@ export function createUI(root, options) {
     <div class="ck"><b data-r="clock">0:00</b><small data-r="half"></small></div>
     <div class="sc" data-r="s1">0</div><div class="tm" data-kit="1" data-short="1"></div></div>
   ${btn('pause', 'hms-pause', 'pause', 'hud.pause', true)}
+  ${shootoutHtml}
   <div class="hms-task" role="img" hidden></div><div class="hms-tasks" hidden></div>
   <div class="hms-out h" data-kit="0"></div><div class="hms-out a" data-kit="1"></div>
   <div class="hms-msg" hidden><b class="ink"></b><span class="ink"></span></div>
@@ -127,6 +130,7 @@ ${tossHtml(crest)}
   const school = createSchool(ui, { task: $('.hms-task'), tasks: $('.hms-hud .hms-tasks') });
   const link = createLinkUi(screens, show, (text) => on.take?.(text));
   const career = createCareerUi(screens, show, (name, ...values) => options[name]?.(...values));
+  const shootout = createShootoutUi($('.hms-shootout'));
   const hints = createHints($('.hms-hint'), { project, win });
   let screen = null, shown = {}, lastState = null, message = null, messageTimer = 0, shownAt = -Infinity, guard = 0; // guard: ms after shownAt in which no tap counts
 
@@ -229,22 +233,29 @@ ${tossHtml(crest)}
     fillScore('halftime', state.score, count);
     ref('halftime', 'text').textContent = t({ win: 'half.lead', draw: 'half.draw', loss: 'half.behind' }[resultOf(state.score)]);
   }
-  // trip: { stars, next, rewards, finished, cup } from recordResult(). After a duel: { duel: 'host' | 'guest' }. In the league career: { career: true }
+  // trip: { stars, next, rewards, finished, cup } from recordResult(). After a duel: { duel: 'host' | 'guest' }. In the league career: { career: true },
+  // after a match of the Eurotops with euro: { round: 1..6, stage, alive }, see cupStatus() in shared/euro.js
   let trip = {};
+  function euroText(euro) {
+    if (!euro || euro.round < 3) return null; // the first two group matches bring points like in the league
+    if (euro.stage === 'winner') return t('career.end.cup');
+    return euro.alive ? t('career.end.next', { round: t(`career.round.${ROUNDS.indexOf(euro.stage) + 1}`) }) : t('career.end.out');
+  }
   function fillEnd(state, count) {
-    const r = resultOf(state.score), n = trip.stars || 0, mine = state.stats?.[0] || {};
+    const r = resultOf(state.shootout?.score || state.score), n = trip.stars || 0, mine = state.stats?.[0] || {};
     const [cup, onward, again, map, hall, menu, table] = screens.end.querySelectorAll('.hms-row button');
     cup.hidden = !trip.cup; onward.hidden = !trip.next; map.hidden = !!trip.next || !!trip.cup || !!trip.duel || !!trip.career;
     hall.hidden = trip.duel !== 'host';
     again.hidden = menu.hidden = !!trip.cup || !!trip.career; // a new World Cup: the ceremony comes first. A career goes on with the table
     table.hidden = !trip.career;
+    const way = table.querySelector('span'); way.dataset.t = !trip.euro ? 'career.toTable' : trip.euro.stage === 'winner' ? 'career.toCup' : 'career.toEuro'; way.textContent = t(way.dataset.t);
     again.className = trip.next ? 'side' : 'go';
     ref('end', 'stars').hidden = !n; // a defeat shows no empty stars
     ref('end', 'stars').innerHTML = starRow(n);
     ref('end', 'stars').setAttribute('aria-label', starText(n));
     ref('end', 'title').textContent = t(`end.${r}`);
     screens.end.setAttribute('aria-label', t(`end.${r}`));
-    ref('end', 'text').textContent = trip.career ? t(`career.end.${r}`) : trip.finished ? t('end.finished') : trip.cup ? t('end.cup', { cup: t('cup.name', { metal: t(`metal.${METALS[trip.cup - 1]}`) }) }) : trip.next ? t('end.opened', { land: t(`country.${trip.next}`) }) : t(`end.${r}Sub`);
+    ref('end', 'text').textContent = trip.career ? [state.shootout && t('career.shootout', { a: state.shootout.score[0], b: state.shootout.score[1] }), euroText(trip.euro) || t(`career.end.${r}`)].filter(Boolean).join('. ') : trip.finished ? t('end.finished') : trip.cup ? t('end.cup', { cup: t('cup.name', { metal: t(`metal.${METALS[trip.cup - 1]}`) }) }) : trip.next ? t('end.opened', { land: t(`country.${trip.next}`) }) : t(`end.${r}Sub`);
     const won = trip.rewards ? [...trip.rewards.symbols, ...trip.rewards.patterns] : [];
     ref('end', 'prize').innerHTML = won.length ? `<span></span>${won.map(rewardIcon).join('')}` : '';
     if (won.length) ref('end', 'prize').firstChild.textContent = t('end.prize');
@@ -341,11 +352,12 @@ ${tossHtml(crest)}
     setTasks(list) { school.tasks(list); },
     setSchool(next) { school.set(next); },
     showMatch() { show('match'); if (upright.matches) onUpright(); },
-    // place: a country of the world trip, or { club: id of the home team, mine: it is the child's } in the league career
+    // place: a country of the world trip, or { club: id of the home team, mine: it is the child's } in the league career,
+    // in the Eurotops also round: 1..6 and neutral: the final, where nobody is at home
     showIntro(place) {
-      const { club, mine } = place;
-      ref('intro', 'hall').textContent = !club ? t(`hall.${place}`) : club === OWN ? t('career.ownArena') : t('career.arena', { city: cityOf(club) });
-      ref('intro', 'land').textContent = !club ? t(`country.${place}`) : t(mine ? 'career.home' : 'career.away');
+      const { club, mine, round, neutral } = place;
+      ref('intro', 'hall').textContent = !club ? t(`hall.${place}`) : neutral ? t('career.finalPlace') : club === OWN ? t('career.ownArena') : t('career.arena', { city: cityOf(club) });
+      ref('intro', 'land').textContent = !club ? t(`country.${place}`) : round ? `${t('career.cup')}: ${t(`career.round.${round}`)}` : t(mine ? 'career.home' : 'career.away');
       shown.card = undefined; lastState = null; show('intro');
     },
     // every frame of the flight, with view.intro()
@@ -394,7 +406,7 @@ ${tossHtml(crest)}
       changed('half', state.half, (n) => { hud.half.textContent = t('hud.halfShort', { n }); });
       changed('label', scoreText(state.score) + state.half, () => hud.bar.setAttribute('aria-label',
         `${t('hud.score', { home: teams[0].name, a: state.score[0], away: teams[1].name, b: state.score[1] })}. ${t('hud.half', { n: state.half })}`));
-      school.update(state);
+      school.update(state); shootout.update(state);
       updateOut(state, 0); updateOut(state, 1);
       if (screen !== 'match') return;
       const turn = turnOf(state);

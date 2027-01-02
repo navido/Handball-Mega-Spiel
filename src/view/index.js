@@ -23,6 +23,7 @@ import { FIRST, createReferees, refereeShirt } from './referee.js';
 import { createTossScene } from './toss.js';
 import { createTrophy } from './trophy.js';
 import { createAtlas } from './atlas.js';
+import { createEuroPodium } from './euro-podium.js';
 import { createPodium } from './podium.js';
 import { BALL_SIZE, createBall, createConfetti, createImpacts, createShadows } from './effects.js';
 import { BACK, HOLD, createFreeze, createLandings } from './impact.js';
@@ -85,7 +86,7 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
 
   for (const l of [fill, sun]) l.layers.enable(MIRROR);
   const post = createPost(renderer), mirror = createMirror(renderer), size = new THREE.Vector2();
-  let hall = buildHall(scene, T, HALLS[hallId], hallId, mirror.uniforms), lit = '';
+  let hall = buildHall(scene, T, HALLS[hallId], hallId, mirror.uniforms), hello = null, lit = ''; // hello: another greeting than the one of the hall
   const makeKits = () => Array.from({ length: PEOPLE }, (_, i) => {
     if (i >= FIRST) return refereeKit(T);
     const t = T[i < 7 ? 0 : 1];
@@ -441,9 +442,10 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
       atlas.set({ ...info, calm: rig.calm }); atlas.update(0, rig.calm);
     },
     // The ceremony, for the mode 'podium'. teams: first (the child), second, third. level: metal of the cup, 1 = bronze. See podium.js
-    setPodium(teams, level) {
+    // cup: 'world' | 'euro' = the cup of the league career with a place of its own, see euro-podium.js
+    setPodium(teams, level, cup = 'world') {
       closePodium();
-      podium = createPodium({ teams, level, kitOf, high: quality !== 'low', calm: rig.calm }); podium.resize(W, H);
+      podium = (cup === 'euro' ? createEuroPodium : createPodium)({ teams, level, kitOf, high: quality !== 'low', calm: rig.calm }); podium.resize(W, H);
     },
     get podiumT() { return podium ? podium.t : -1; }, // seconds since the ceremony began, -1 = none
     mapSpots() { return atlas ? atlas.spots : []; }, // [{ id, x, y }] in CSS pixels: where the markers of the ui stand
@@ -453,7 +455,9 @@ export function createView(canvas, { teams, hall: hallId = 'germany' } = {}) {
     intro() { return { t: rig.introT, open: hall.open, done: rig.introT >= (rig.calm ? INTRO.calm : INTRO.seconds) }; },
     showPlayer(index) { shownPlayer = Number.isInteger(index) && index >= 0 && index < 7 ? index : null; rig.closeUp(shownPlayer !== null); },
     get hallId() { return hallId; },
-    setHall(id) { if (id !== hallId && HALLS[id]) { hallId = id; hall.dispose(); hall = buildHall(scene, T, HALLS[id], id, mirror.uniforms); rig.setPlace(hall); show.setHall(hall); post.film(hall.filmed); } },
+    get hello() { return hello || HALLS[hallId].hello; }, // the greeting on the boards
+    // own: another greeting for a match whose home team is not from this country, null = the one of the hall
+    setHall(id, own = null) { if ((id !== hallId || own !== hello) && HALLS[id]) { hallId = id; hello = own; hall.dispose(); hall = buildHall(scene, T, own ? { ...HALLS[id], hello: own } : HALLS[id], id, mirror.uniforms); rig.setPlace(hall); show.setHall(hall); post.film(hall.filmed); } },
     setTeams(list) { T = readTeams(list); dress(); hall.setTeams(T); show.setTeams(T); },
     setQuality(q) { const n = q === 'low' || q === 'medium' ? q : 'high'; if (n !== quality) { quality = n; applyQuality(); } },
     stats() { return { polished: figures.filter((f) => f.mesh.material.defines.POLISH !== undefined).length, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, shapes: renderer.info.memory.geometries, pictures: renderer.info.memory.textures, joke: hall.joking() }; },

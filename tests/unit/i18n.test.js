@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { CLUBS } from '../../src/shared/clubs.js';
+import { EURO_CLUBS } from '../../src/shared/euro-clubs.js';
+import { ROUNDS } from '../../src/shared/euro.js';
 import { LEAGUES, MARKS } from '../../src/shared/league.js';
 import { TEXTS, t, setLanguage, getLanguage, detectLanguage } from '../../src/shared/i18n.js';
 
@@ -26,7 +28,7 @@ test('every key used in the UI exists', () => {
 });
 
 // The texts of the league career are in one file for each part, so that two people never change the same file.
-const PARTS = ['common', 'start', 'pick', 'table', 'season', 'scorers'];
+const PARTS = ['common', 'start', 'pick', 'table', 'season', 'scorers', 'euro', 'cabinet', 'champion'];
 const parts = Object.fromEntries(await Promise.all(PARTS.map(async (p) => [p, (await import(`../../src/shared/texts/career-${p}.js`)).default])));
 
 test('every key of the league career that the UI uses exists', () => {
@@ -36,7 +38,7 @@ test('every key of the league career that the UI uses exists', () => {
   assert.ok(used.length > 20);
   for (const k of used) assert.ok(k in TEXTS.de, k);
   // keys that the code puts together
-  for (const k of [...CLUBS.map((c) => `career.city.${c.id}`), ...LEAGUES.map((n) => `career.league.${n}`), ...MARKS.map((m) => `career.season.mark.${m}`), 'career.legs.1', 'career.legs.2', ...['win', 'draw', 'loss'].map((r) => `career.end.${r}`)]) assert.ok(k in TEXTS.de, k);
+  for (const k of [...[...CLUBS, ...EURO_CLUBS].map((c) => `career.city.${c.id}`), ...ROUNDS.map((_, i) => `career.round.${i + 1}`), ...['groups', 'tree'].map((v) => `career.euro.${v}`), ...['euro', 'league', 'up'].map((v) => `career.cabinet.${v}`), ...LEAGUES.map((n) => `career.league.${n}`), ...MARKS.map((m) => `career.season.mark.${m}`), 'career.legs.1', 'career.legs.2', ...['win', 'draw', 'loss'].map((r) => `career.end.${r}`)]) assert.ok(k in TEXTS.de, k);
 });
 
 test('the text files of the league career keep to their own keys', () => {

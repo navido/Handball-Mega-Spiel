@@ -74,7 +74,7 @@ For tests: `?welcome=0` leaves out the question to new players.
 
 ## League career
 
-The second mode beside the world trip, see `career-goal.md`. Stage 1 (the league) is finished and can be played: three saves, all four lengths of a season, tables, promotion and relegation. The matches take place in the halls of the world trip until the clubs get their own. Stage 2 (top scorers, form, development of the clubs) is finished too, since version 5.6.
+The second mode beside the world trip, see `career-goal.md`. Stage 1 (the league) is finished and can be played: three saves, all four lengths of a season, tables, promotion and relegation. The matches take place in the halls of the world trip until the clubs get their own. Stage 2 (top scorers, form, development of the clubs) is finished too, since version 5.6. Stage 3 (the Eurotops) is being built: its base runs from end to end, see Eurotops for the parts that are still stubs.
 
 | File | What it does |
 |---|---|
@@ -87,14 +87,16 @@ The second mode beside the world trip, see `career-goal.md`. Stage 1 (the league
 | `src/shared/league-scorers.js` | who scores in simulated matches, order of the top scorers |
 | `src/shared/league-growth.js` | new strengths of the clubs after a season |
 | `src/shared/league-pack.js` | writes the goals of seven players in two or three letters |
+| `src/shared/euro.js`, `euro-sim.js`, `euro-clubs.js`, `euro-looks.js`, `shootout.js` | the Eurotops, see there |
 | `src/shared/texts/career-common.js` | texts that several parts use, also the end card, the pause and the TV intro |
-| `src/shared/texts/career-start.js`, `-pick.js`, `-table.js`, `-season.js`, `-scorers.js` | texts of one screen each |
+| `src/shared/texts/career-start.js`, `-pick.js`, `-table.js`, `-season.js`, `-scorers.js`, `-euro.js`, `-cabinet.js`, `-champion.js` | texts of one screen each |
 | `src/ui/career/index.js`, `src/ui/career/parts.js` | connect the screens; shared parts |
 | `src/ui/career/start.js` | the 3 saves |
 | `src/ui/career/pick.js` | choice of team, length, difficulty |
 | `src/ui/career/table.js` | home screen of the career: tables, results, next match |
 | `src/ui/career/season.js` | end of a season |
 | `src/ui/career/scorers.js` | top scorers of each league |
+| `src/ui/career/euro.js`, `cabinet.js`, `champion.js` | Eurotops, trophy cabinet, ceremony |
 | `src/main.js` | the running career, its matches, storage |
 
 Each file has a unit test. `tests/e2e/career.spec.js` plays whole seasons in the real game.
@@ -107,7 +109,9 @@ Each file has a unit test. `tests/e2e/career.spec.js` plays whole seasons in the
     clubOf(id) -> club | null
     clubTeam(id) -> ready team | null // the form of TEAMS, see Teams. Always the same object, do not change it
     clubStyle(id) -> key of STYLES    // 'balanced' for 'own'
-    hallOf(id) -> countryId           // always 'germany', the German hall of the world trip, until the clubs get their own stadiums
+    hallOf(id) -> countryId           // 'germany', the German hall of the world trip, until the clubs get their own stadiums. A European team has a borrowed hall
+
+`clubTeam()`, `clubStyle()` and `hallOf()` also know the 14 European teams, so every screen can show them. `CLUBS` and `clubOf()` are only the 54 clubs of the leagues.
 
 Names and order are approved in `career-teams.md`. Names are the same in both languages. `city` is the German name; for texts use `career.city.<id>`. The names of the real clubs must not appear in the code; a test checks it.
 
@@ -185,10 +189,14 @@ All functions are pure: they return a new career and leave the old one alone. Da
 
     createCareer({ team, teams: 10|18, legs: 1|2, difficulty, seed }) -> career    // everyone starts in league 3
     setDifficulty(career, difficulty) -> career        // allowed between two matches
-    nextMatch(career) -> { day, of, opponent: id, home: bool, level, style, difficulty, help: false } | null   // null = the season is over
+    nextMatch(career) -> { competition: 'league', day, of, .. } | { competition: 'euro', round: 1..6, stage: 'group'|'quarter'|'semi'|'final', .. } | null   // null = the season is over
+                         // both have: opponent: id, home: bool, neutral: bool (only the final), knockout: bool (a draw leads to a shoot-out), level, style, difficulty, help: false
     pairing(career) -> { home: id, away: id, opponent: id }   // of the next match, or of the last one when the season is over
     recordMatchday(career, [child, opponent], scorers?) -> career   // like state.score, also in an away match. Simulates and stores all other matches
                                                        // scorers: [[7 numbers], [7 numbers]], goals of each player, the child's team first
+    recordMatch(career, { score, shootout?, scorers? }) -> career   // the next match, whatever it is: recordMatchday() or recordEuro(). main.js uses only this one
+    recordEuro(career, [child, opponent], shootout?) -> career      // only when nextMatch() says 'euro', otherwise nothing changes
+    inEuro(career, id = the child) -> bool             // plays in the Eurotops of this season, also when it is out already
     nextSeason(career, { teams, legs, difficulty }) -> career   // only after the last matchday, otherwise nothing changes
 
     matchdays(career), played(career) -> number        // of this season
@@ -201,7 +209,9 @@ All functions are pure: they return a new career and leave the old one alone. Da
     scorerDays(career) -> number                       // so many days of this season have scorers. Less than played() in a season that began in version 5.5
     overview(career) -> { team, season, league, place, points, played, of, over }
     levelOf(career, id) -> 0..1
-    seasonEnd(career) -> null | { season, league, place, mark, nextLeague, champion: id, up: { 2: [ids], 3: [ids] }, down: { 1: [ids], 2: [ids] }, rest: { 1: [ids], 2: [ids], 3: [ids] }, back: the same }
+    seasonEnd(career) -> null | { season, league, place, mark, nextLeague, champion: id, up: { 2: [ids], 3: [ids] }, down: { 1: [ids], 2: [ids] }, rest: { 1: [ids], 2: [ids], 3: [ids] }, back: the same,
+                                     euro: { next: [2 ids], qualified: bool, winner: id | null, stage: 'group'|'quarter'|'semi'|'final'|'winner'|null } }
+                                                       // euro.next = who plays in the next Eurotops, qualified = the child does. winner and stage: the cup of this season
                                                        // the numbers are the leagues that the clubs leave, or rest and come back in. mark: 'champion'|'up'|'down'|'stay'
 
     cleanCareers(anything) -> { version: 1, slots: [3 x career | null] }   // repairs old or broken data, never throws
@@ -229,8 +239,9 @@ Saved form of a career (the key is `CAREER_KEY`, `main.js` stores `{ version, sl
       season: { nr, lists: [3 x [ids]],                 // who plays, in the order of the draw
                 plan: [day][match] = [home, away],      // places in lists, the same for all leagues
                 results: [day][league - 1][match] = [goals, goals],
-                scorers: [day] = [3 x text] | null },   // one text for each league, see below. As long as results
-      history: [{ season, league, place, teams, legs, difficulty, mark }] }   // for the trophy cabinet of stage 3
+                scorers: [day] = [3 x text] | null,     // one text for each league, see below. As long as results
+                euro: { groups: [4 x [4 ids]], results: [round - 1][match] = [goals, goals] | [goals, goals, shoot-out, shoot-out] } | null },   // see Eurotops
+      history: [{ season, league, place, teams, legs, difficulty, mark, euro?: { winner: id, stage | null } }] }   // for the trophy cabinet
 
 The scorers stand beside the results, not inside of them, so the results look the same as in version 5.5. `pack()` turns the goals of seven players into the number of one way to share them, written in letters: two letters for up to 8 goals, three for up to 20. A text holds all teams of a league and day, in the order of `matchday()`. `unpack()` needs the results to read it and answers null when they do not fit. Read scorers only with `scorersOf()`.
 
@@ -248,9 +259,12 @@ Each screen file exports three things: `<name>Html`, `<name>Css` and `create<Nam
 |---|---|---|---|
 | `start.js` | `careerStart` | `{ slots: [3 x career or null], own }` | `open(slot)`, `create(slot)`, `remove(slot)` after the question |
 | `pick.js` | `careerPick` | `{ slot, own, difficulty }` | `start(slot, { team, teams, legs, difficulty })` |
-| `table.js` | `careerTable` | `{ career, own, moved: bool }` | `play()`, `end()` when the season is over, `difficulty(d)`, `scorers(league)` |
+| `table.js` | `careerTable` | `{ career, own, moved: bool }` | `play()`, `end()` when the season is over, `difficulty(d)`, `scorers(league)`, `euro()` |
 | `season.js` | `careerSeason` | `{ career, own }` | `next({ teams, legs, difficulty })` |
 | `scorers.js` | `careerScorers` | `{ career, own, league }`, the league that the table shows | `back()` |
+| `euro.js` | `careerEuro` | `{ career, own, moved }` | `back()`, `cabinet()`, `party()` |
+| `cabinet.js` | `careerCabinet` | `{ career, own }` | `back()` |
+| `champion.js` | `careerChampion` | `{ career, own }` | `done()` |
 
 `own` is the child's own team as a ready team, in every screen. `slot` is 0..2. `moved` is true right after a matchday: show its results, then move the rows from `table(career, league, played(career) - 1)` to `table(career, league)`. On the first matchday there are no old places, so nothing moves. Before the first match of a season nobody has earned a place: the table shows the teams in the order of their names, and the saves show only the league. The list of top scorers opens from the table and leads back to it. `ui/career/index.js` does this alone, `main.js` does not notice. On the way back the table gets no `set()`, so it stands as the child has left it, without the movements that were already shown. The focus goes back to the button that has opened the list. A screen computes what it shows with the functions of `league.js` and never changes a career.
 
@@ -262,10 +276,10 @@ Rules for the screens:
 - Buttons of one choice stand directly in an element with `role="radiogroup"` and have `role="radio"`, `aria-checked` and `tabIndex`. Then the arrow keys work.
 - The main button has the class `go`. It gets the focus when the screen opens.
 - Names of teams go into the page as text, never as HTML. Use `fillTeam()`.
-- CSS: every rule starts with the class of the screen: `.hms-cstart`, `.hms-cpick`, `.hms-ctable`, `.hms-cseason`, `.hms-cscorers`. `.hms-career` is on all five, see `partsCss`. The names of animations start with the same word and have no further hyphen, for example `hms-ctableClimb`. Animations run from another state to the normal style, because reduced motion switches them off.
+- CSS: every rule starts with the class of the screen: `.hms-cstart`, `.hms-cpick`, `.hms-ctable`, `.hms-cseason`, `.hms-cscorers`, `.hms-ceuro`, `.hms-ccabinet`, `.hms-cchampion`. `.hms-career` is on all eight, see `partsCss`. The names of animations start with the same word and have no further hyphen, for example `hms-ctableClimb`. Animations run from another state to the normal style, because reduced motion switches them off.
 - The page does not scroll. A part that scrolls needs the class `scroll`. The screens must work from 568 x 320 to 932 x 430 points, with a notch on both sides (`--sl`, `--sr`, `--st`, `--sb`).
 - Icons: `ICONS` in `src/ui/icons.js` has `table`, `up`, `down`, `back`, `trash`, `plus` for the career. A further one lives in the file of the screen.
-- Texts: keys start with `career.start.`, `career.pick.`, `career.table.`, `career.season.` or `career.scorers.`, the same as the file. Common ones are in `career-common.js`: `career.league.<n>`, `career.place` {n}, `career.points` {n}, `career.seasonNr` {n}, `career.day` {n} {of}, `career.home`, `career.away`, `career.city.<id>` and more. Every key needs German and English with the same variables.
+- Texts: keys start with `career.start.`, `career.pick.`, `career.table.`, `career.season.`, `career.scorers.`, `career.euro.`, `career.cabinet.` or `career.champion.`, the same as the file. Common ones are in `career-common.js`: `career.league.<n>`, `career.place` {n}, `career.points` {n}, `career.seasonNr` {n}, `career.day` {n} {of}, `career.home`, `career.away`, `career.city.<id>` and more. Every key needs German and English with the same variables.
 
 `parts.js` has:
 
@@ -295,7 +309,7 @@ Look at a screen in the browser without the 3D view:
     npx esbuild dev/ui/main.js --bundle --outfile=/tmp/ui/main.js
     then open /tmp/ui/index.html?career=table
 
-`?career=start | pick | table | season | scorers`. All buttons work, and a match ends at once with a random result. More options: `team`, `teams`, `legs`, `days` (played matchdays), `season`, `seed`, `lang`, `moved=1`, `legend=1`, `league` and `old=1` (a save of version 5.5) for `career=scorers`, `mood=champion | up | stay | down` plays the seasons that lead to this end, for `career=season`. For example `?career=table&teams=18&legs=2&days=20&moved=1&lang=de`. In the console `dev.log` lists the calls and `dev.careers` holds the saves. Two agents at the same time need two folders.
+`?career=start | pick | table | season | scorers | euro | cabinet | champion`. All buttons work, and a match ends at once with a random result. More options: `team`, `teams`, `legs`, `days` (played matchdays), `season`, `seed`, `lang`, `moved=1`, `legend=1`, `league` and `old=1` (a save of version 5.5) for `career=scorers`, `mood=champion | up | stay | down` plays the seasons that lead to this end, for `career=season`. `euro=<state>` puts the career into a state of the Eurotops, see `dev/ui/states.js`. For example `?career=table&teams=18&legs=2&days=20&moved=1&lang=de`. In the console `dev.log` lists the calls and `dev.careers` holds the saves. Two agents at the same time need two folders.
 
 ### The flow in `src/main.js`
 
@@ -311,13 +325,14 @@ Look at a screen in the browser without the 3D view:
 | `onCareerDelete(slot)` | deletes the save, shows the saves again |
 | `onCareerDifficulty(d)` | stores it. The screen has changed already |
 | `onCareerPlay()` | TV intro, coin toss, match |
-| `onCareerTable()` | back to the table: from the end card with `moved: true`, from the pause without a result |
+| `onCareerTable()` | back to the table: from the end card with `moved: true`, from the pause without a result. From the end card of a match of the Eurotops it leads to their screen, after a won final to the ceremony |
+| `onCareerChampion()`, `onCareerChampionDone()` | the ceremony of the Eurotops (again), and after it the screen of the Eurotops |
 | `onCareerEnd()`, `onCareerNext(choice)` | end of the season, next season |
 
 - **Storage:** every change is stored at once, a result before the end card opens. There is nothing to store for a running match: after a reload it starts again.
-- **Teams and hall:** the child is always HOME in the sim, also in an away match. `pairing(career)` says who plays where. `dressPair()` makes the teams, `hallOf()` of the home team the hall. Both are set when the table opens, so the kick-off does not wait for the hall.
+- **Teams and hall:** the child is always HOME in the sim, also in an away match. `pairing(career)` says who plays where. `dressPair()` makes the teams, `hallOf()` of the home team the hall. `prepare()` does both, and both are set when the table opens, so the kick-off does not wait for the hall.
 - **Match:** `opponent()` takes `level`, `style`, `difficulty` and `help` from `nextMatch()`.
-- **Scorers:** `happen()` counts the 'goal' events of the running match in `scorers`, by team and `player % 7`. `kickoff()` starts at zero, `finishCareerMatch()` passes them to `recordMatchday()`.
+- **Scorers:** `happen()` counts the 'goal' events of the running match in `scorers`, by team and `player % 7`. `kickoff()` starts at zero, `finishCareerMatch()` passes them to `recordMatch()`. Goals of a shoot-out do not count.
 - **"Legend"** can be locked. `main.js` cleans the difficulty of all saves with `playable()` when the game starts, so every screen and the match get the clean one.
 - **TV intro:** `ui.showIntro({ club, mine })` shows "Arena <city>" and home or away match. The own team has no city: "Your arena".
 - **End card:** `ui.showEnd(state, { career: true })`: result, one line, one button to the table. No stars, no cup, no "again".
@@ -330,15 +345,160 @@ Look at a screen in the browser without the 3D view:
 
 - `league-sim.test.js`, `league-form.test.js`, `league-growth.test.js` and `league-scorers.test.js` measure whole seasons for all four lengths. When a limit no longer holds, find the reason first. Do not just widen it.
 - `league-hooks.test.js` puts spies in the place of form, scorers, growth and simulation. It checks only how `league.js` calls them.
-- `tests/unit/fixtures/careers-5.5.json` was written by version 5.5. Never write it again with a newer one.
+- `tests/unit/fixtures/careers-5.5.json` and `careers-5.6.json` were written by these versions. Never write them again with a newer one.
+
+## Eurotops
+
+The cup of the best 16 teams in Europe, stage 3 of `career-goal.md`. The base is built and runs from end to end. Parts marked as stub work in a plain way, and one agent replaces each of them.
+
+### How it works
+
+- **Who plays:** places 1 and 2 of league 1 play in the Eurotops of the next season, with the 14 European teams. In season 1 nobody has earned it yet, then the two strongest clubs of league 1 play.
+- **Without the child** the cup runs in the background in every season. All its matches are simulated on the same days. So a child in league 3 finds real groups and a real winner behind the cup button, and the line that says how to get in.
+- **With the child** its match of the round comes before the next matchday. `nextMatch()` says which competition it is. The other matches of the round are simulated when the child's result is recorded. Once the child is out, the cup goes on without it.
+- **Calendar:** six rounds, each one after a matchday of the league, never two at once. The final is always right before the last matchday, so a season ends with the league.
+
+| Matchdays of the league | Group 1, 2, 3 | Quarter-final | Semi-final | Final |
+|---|---|---|---|---|
+| 9 | after 1, 3, 4 | after 5 | after 7 | after 8 |
+| 17 | after 3, 5, 8 | after 11 | after 13 | after 16 |
+| 18 | after 3, 6, 9 | after 11 | after 14 | after 17 |
+| 34 | after 6, 11, 17 | after 22 | after 28 | after 33 |
+
+- **Groups:** 2 points and 1 point as in the league, then the difference, the goals, the place in the draw. Two go on.
+- **Knockout:** the winner of a group plays the quarter-final at home. In the semi-final the team that is named first is at home. In the final nobody is: `neutral`, in the hall `FINAL_HALL`.
+- **Level of an opponent:** `euroLevel()` for a European team, `levelOf()` for the other German one. Form does not count in the Eurotops, and their goals do not count for the top scorers of the league.
+- **Old saves:** a running season of version 5.5 or 5.6 gets a cup, and the rounds up to today are simulated. Only when the child is in it and the day of round 1 has come, this season has none (`euro: null`), because the child would have missed a match. Every screen must work with null.
+- A broken cup in a save keeps the rounds before the first broken one. A cup with a team that no longer exists is treated like a missing one.
+
+### Files and owners
+
+One agent, one file. Nobody else changes it. Every agent also owns the unit test of its part.
+
+| Owner | Files | State |
+|---|---|---|
+| Eurotops rules | `src/shared/euro.js`, `src/shared/euro-sim.js`, `tests/unit/euro.test.js`, and `euro-balance.test.js` for its measurements | rules work, numbers are not measured |
+| Shoot-out | everything in `src/sim/`, `src/shared/shootout.js`, `tests/unit/shootout.test.js` | rules finished, `src/sim/shootout.js` is a stub |
+| European teams | `src/shared/euro-clubs.js`, `src/shared/euro-looks.js`, `tests/unit/euro-clubs.test.js` | data finished, looks are a stub |
+| Eurotops screens | `src/ui/career/euro.js`, `src/shared/texts/career-euro.js`, `tests/unit/career-euro.test.js` | stub |
+| Trophy cabinet | `src/ui/career/cabinet.js`, `src/shared/texts/career-cabinet.js`, `tests/unit/career-cabinet.test.js` | stub |
+| Ceremony | `src/view/euro-podium.js`, `src/view/euro-cup.js` (new), `src/ui/career/champion.js`, `src/shared/texts/career-champion.js`, `tests/unit/career-champion.test.js` | stub |
+| Integrator | `src/main.js`, `src/shared/league.js`, `src/shared/clubs.js`, `src/shared/i18n.js`, `src/shared/texts/career-common.js`, `-table.js`, `-season.js`, `src/ui/index.js`, `src/ui/css.js`, `src/ui/shootout.js`, `src/ui/career/index.js`, `table.js`, `season.js`, `src/view/index.js`, `dev/ui/`, `tests/unit/shootout-ui.test.js`, `tests/e2e/euro.spec.js`, this document | plain but working |
+
+Who needs a change in the file of somebody else writes it into the final report.
+
+### The cup: `src/shared/euro.js`
+
+Pure. It gets the two German clubs, a function for the strength and the random numbers, and never imports `league.js`.
+
+    ROUNDS = ['group', 'group', 'group', 'quarter', 'semi', 'final']     // stage of the rounds 1..6
+    STAGES = ['group', 'quarter', 'semi', 'final', 'winner'], GERMANS = 2
+    euroDays(days) -> [6 numbers]                      // round i + 1 comes after this matchday. days = matchdays(career)
+    seasonPlan(days) -> [{ competition: 'league', day } | { competition: 'euro', round }]   // the whole season in order
+    drawCup({ germans: [2 ids], level(id), rng }) -> cup
+    playRound(cup, { level(id), rng, own: { id, goals: [child, opponent], shootout: [child, opponent] | null } | null }) -> cup
+    cleanCup(anything, germans) -> cup | null
+    roundsPlayed(cup) -> 0..6, isCupOver(cup), isIn(cup, id)
+    cupRound(cup, round) -> [{ home: id | null, away: id | null, goals: [n, n] | null, shootout: [n, n] | null, group: 0..3 | null, neutral }]
+                                                       // 8 matches in a group round, then 4, 2, 1. null = nobody knows yet
+    winnerOfMatch(match) -> id | null
+    groupTable(cup, group, rounds = played) -> [{ place, id, played, wins, draws, losses, goalsFor, goalsAgainst, diff, points, zone: 'next' | null }]
+    cupTree(cup) -> { quarter: [4], semi: [2], final: [1] }   // the winners of matches 1 and 2 meet in match 1 of the next round, those of 3 and 4 in match 2
+    cupWinner(cup) -> id | null
+    cupStatus(cup, id) -> { stage: one of STAGES, alive: bool } | null   // null = not in the cup
+    podiumOf(cup) -> [winner, other finalist, third] | null
+
+The signatures, the saved form and the calendar stay. The agent may change the draw, the tie-breaks and everything in `euro-sim.js`:
+
+    EURO_LEVELS = [weakest, strongest]                 // on the scale of `level`. League 1 plays from 0.6 to 1
+    euroLevel(id) -> 0..1                              // from the place in the document. The same in every season
+    simulateTie({ home, away, rng, neutral, knockout }) -> { goals: [home, away], shootout: [home, away] | null }
+    simulateShootout({ home, away, rng }) -> [home, away]
+
+To measure, over many seasons with fixed seeds: how often a German club wins (a German champion can win it, but not easily; with the numbers of the base the two clubs of season 1 win 32% together), that the order of the document shows in the titles but also weak teams go far, points and goals in the groups, draws and shoot-outs, and the calendar for all four lengths.
+
+### Teams: `src/shared/euro-clubs.js`, `src/shared/euro-looks.js`
+
+    EURO_CLUBS: [14 x { id, name, city, cityEn, country, colours: [words], hall: countryId, place: 1..14 }]   // the strongest first
+    euroClubOf(id), euroTeam(id), euroStyle(id)        // only these 14. Everybody else uses clubTeam() and clubStyle() of clubs.js
+    FINAL_HALL                                         // the hall of the final
+    lookOf(club)                                       // in euro-looks.js, the same contract as lookOf() of club-looks.js
+
+- A name is easy to swap: one line in `euro-clubs.js` and one in `career-europe.md`. A test compares both. The id is the German name of the city. It is also the name of the stadium file, so it stays as long as the city stays.
+- City texts come from `city` and `cityEn`: `career.city.<id>`. Nothing else is to write.
+- To do in `euro-looks.js`: 14 crests drawn by hand (`crest.path`), kits, spare kits, short names that are unique among all 68 teams, and seven players each with names that fit the country, girls and boys mixed. The stub gives all teams the same players.
+
+### Shoot-out: `src/shared/shootout.js`, `src/sim/shootout.js`
+
+The rules, for the sim and for simulated matches:
+
+    THROWS = 5
+    nextTeam(throws, first) -> 0 | 1                   // throws = [[bool], [bool]], true = goal
+    winnerOf(throws) -> 0 | 1 | null                   // five throws each, it ends early when nobody can catch up, then one each
+    goalsOf(throws) -> [n, n], throwAll(scores(team), first) -> throws, isResult(anything) -> bool
+
+In the match, when `createMatch()` got `shootout: true` and the second half ends in a draw:
+
+1. `endHalf()` calls `startShootout(m)`. `state.shootout = { first, team, throws, score, winner }` exists from here to the end, also in the phase 'end'. The event 'shootout' tells who begins. Chance decides it, from `m.rng`.
+2. **Phase 'shootout'** = the walk between two throws. `updateShootout(m, dt, end)` runs in every step of it. `state.shootout.team` and `possession` are the team that throws next, so the camera turns in time. The phase is short: a child does not want to wait.
+3. **Phase 'seven'** = one throw, with `state.seven` exactly as in the match. So the same commands work ('aim', 'shoot', 'save'), with the same slow motion, chances and hints, and view, ui and input need no change. Another player throws each time, never the keeper.
+4. After each throw: `throws`, `score` and `winner` change, then comes the event 'throw'. A ball that the keeper parries is not played on. The result is a goal or no goal.
+5. With a winner `end(m)` ends the match: phase 'end', event 'end' with `score` (the draw) and `shootout`. `settle()` makes the winners happy.
+
+- `state.score`, `stats.goals` and the clock do not change in a shoot-out.
+- A 'goal' event of a shoot-out has `shootout: true` and the score of the shoot-out. `main.js` does not count it for the scorers.
+- No fire, no suspension and no six seven gesture. Who sits out a suspension may throw again.
+- The same seed and commands give the same shoot-out. A match without `shootout: true` uses not one random number more than before.
+- To check: bots of `sim-bots.js` win about half of the even ones, a child that does nothing loses nearly always, all four difficulties, a whole shoot-out takes about 60 to 90 seconds.
+- Stub: all throws are decided at once by chance.
+
+`src/ui/shootout.js` shows the dots and the score under the scoreboard. It reads only `state.shootout`.
+
+### Screens
+
+The rules for screens in League career count here too.
+
+- **`euro.js`** gets `{ career, own, moved }`. It opens from the cup button of the table, and by itself after a match of the child. Then `moved` is true: show the results of this round first (`roundsPlayed(cup)`), then the tables or the tree. Cases: the child is in it, is out, has won; it is not in it (say how to get in); `career.season.euro` is null. `back()` leads to the table, `cabinet()` opens the trophy cabinet, `party()` shows the ceremony again and is there only when the child has won this cup. A result after a shoot-out reads 9 : 9 with 4 : 3 beside it.
+- **`cabinet.js`** gets `{ career, own }`. `trophiesOf(career)` lists everything from `history` and the running season. Up to 50 seasons must fit, and an empty cabinet must make a child want to fill it.
+- **`champion.js`** gets `{ career, own }`. The left half of the screen stays free for the podium, as in `.hms-final`. `done()` leads back to the Eurotops.
+
+### Ceremony: `src/view/euro-podium.js`
+
+    createEuroPodium({ teams: [3 dressed teams], kitOf(team, index), level, high, calm })
+      -> { scene, cam, mood, t, resize(w, h), burst(few), update(dt), dispose() }      // the same as createPodium() in podium.js
+
+- `view.setPodium(teams, level, 'euro')` builds it, then the mode 'podium' shows it. `main.js` uses its mode 'final' for both ceremonies, and the same times of `src/shared/ceremony.js` for confetti and sound. They must stay true for this one too.
+- It needs a place and a cup of its own, which nobody confuses with the harbour and the World Cup. Do not change `podium.js`, `trophy.js` and `ceremony.js`; say so when a part of them should be exported.
+- Same limits as `podium.js`: at most 110 draw calls, everything is gone after `dispose()`, one still picture with reduced motion. `tests/e2e/ceremony.spec.js` shows how to check it.
+
+### Halls and greeting
+
+Until the stadiums of step 7 exist, a European team plays at home in the hall of `career-europe.md`. In every match of the Eurotops the boards say "EUROTOPS!" instead of the greeting of the country, and the TV intro names the city of the home team: "Arena Barcelona", "Eurotops: Viertelfinale". The wall pictures and the land outside still belong to the country of the hall.
+
+### States for the dev page and the tests: `dev/ui/states.js`
+
+    careerIn(kind, { team, teams, legs, difficulty, seed }) -> career
+      // 'watch' (league 3) | 'qualified' | 'draw' | 'next' | 'groups' | 'quarter' | 'final' | 'won' | 'out' | 'years'
+    playUntil(career, done(career), score(next)) -> career
+
+For example `?career=euro&euro=groups`, `?career=euro&euro=final&view=tree`, `?career=table&euro=next`, `?career=cabinet&euro=years`, `?career=champion&euro=won`, `?career=season&euro=qualified`.
+
+### What the integrator does at the end
+
+- The home screen: make league and Eurotops easy to tell apart. Decide where the cup button and the cabinet belong; today the cabinet opens only from the Eurotops.
+- The end of the season: `seasonEnd().euro` also knows who has won the cup and who else has qualified. The base shows only the child's own place.
+- The end card and the TV intro of the Eurotops, `src/ui/shootout.js`, the messages for 'shootout' and 'throw' in `src/ui/logic.js`, sounds.
+- `src/view/index.js`: the stadium branch has rewritten `setHall()`. Keep the second value `hello` and `view.hello`, or the greeting of the country comes back.
+- Play whole careers with `tests/e2e/euro.spec.js`, then raise the version.
 
 ## Sim: `src/sim/index.js`
 
 Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands give the same match. All chance comes from `createRng(seed)` in `src/shared/rng.js`.
 
-    createMatch({ seed, difficulty: 'easy'|'normal'|'hard'|'legend', teams: [home, away], halfSeconds: 90, level: 0..1, style, help: bool, drill: null | lessonId, duel: bool, first: 0|1 }) -> match
+    createMatch({ seed, difficulty: 'easy'|'normal'|'hard'|'legend', teams: [home, away], halfSeconds: 90, level: 0..1, style, help: bool, drill: null | lessonId, duel: bool, first: 0|1, shootout: bool }) -> match
                            // level, style and help shape the opponent, see tune() in tuning.js
                            // first = the team that throws off in the first half, the other one does in the second. A drill always starts with HOME
+                           // shootout = a draw at the end leads to a shoot-out, see there. Never in a duel or a drill
     match.state            // read-only for others, same object every step
     match.step(dt)         // main calls it with STEP (1/60); main already applied state.slowmo
     match.command(cmd, team = 0) // returns true if accepted. team 1 only in a duel
@@ -346,7 +506,7 @@ Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands
 
 ### State
 
-    phase: 'kickoff' | 'play' | 'seven' | 'goal' | 'halftime' | 'end'
+    phase: 'kickoff' | 'play' | 'seven' | 'goal' | 'halftime' | 'shootout' | 'end'
     phaseT                 // seconds in this phase
     half: 1|2, clock       // clock = seconds left in this half, runs only in 'play' and 'seven'
     score: [n, n], possession: 0|1
@@ -371,6 +531,7 @@ Pure JavaScript. No DOM, no `Math.random`, no `Date`. The same seed and commands
     seven: null | { team, shooter, ready }  // seven-metre throw; ready = shooter may throw
     stats: [{ shots, goals, saves, steals }, {…}]
     duel: bool, away: null | { controlled, passOptions, aim }  // two children: the same three things for the child of AWAY. Those above belong to HOME
+    shootout: null | { first, team, throws: [[bool], [bool]], score: [n, n], winner: 0|1|null }   // see Shoot-out
     drill: null | { id, done, need, misses, t, target: null | { x, z } }  // a lesson of the training. target = the star to run to
 
 ### Commands
@@ -414,7 +575,9 @@ A tackle from the front always wins the ball, and a correct swipe always saves. 
     'tactic' {team: 1, plan: 'press' | 'memory'} = only in "legend": a second defender comes, or the keeper has learned from a shot,
     'fire' {team} = this team burns now, told with the next kick-off. 'shot' and 'goal' of a spin throw have fire: true,
     'drill' {id, good, done} = a try of the training was right or wrong,
-    'halftime', 'end' {score}, 'bounce' {player? = dribble}
+    'shootout' {team} = it begins, this team throws first,
+    'throw' {team, player, good, score} = a throw of the shoot-out is over, score = of the shoot-out,
+    'halftime', 'end' {score, shootout?: [n, n]}, 'bounce' {player? = dribble}
 
 When a goal makes the score 7:6 or 6:7 (`isSixSeven` in `src/shared/constants.js`), the scorer gets the anim 'sixseven' for `TIME.sixSeven`.
 The phase 'goal' is longer by that time. The scorer looks to -x, the others step aside, and the view moves the camera in front of the scorer.
@@ -502,7 +665,8 @@ Pure JavaScript. The match waits during a replay and goes on where it was.
     view.pick(sx, sy, { team, exclude }) -> id | null   // generous: nearest player within about 60 px
     view.setMode('menu' | 'team' | 'intro' | 'match' | 'replay' | 'map' | 'podium') // intro = TV flight from outside into the stadium, menu = slow camera flight through the hall, team = preview for the editor
     view.showPlayer(index | null)        // team mode: one player of HOME close up, or three players
-    view.setHall(countryId)              // builds the stadium of another country
+    view.setHall(countryId, hello = null) // builds the stadium of another country. hello = another greeting on the boards, for a borrowed hall
+    view.hello                           // the greeting that stands there now
     view.setTeams(teams)                 // new clothes, looks, boards and crowd without a restart
     view.intro() -> { t, open, done }    // seconds of the flight, open air or not, flight is over
     view.startToss(toss)                 // mode 'toss', see Coin toss. Every other mode ends it
@@ -513,7 +677,7 @@ Pure JavaScript. The match waits during a replay and goes on where it was.
                                          // where: 'card' = cup beside the end card, 'table' = World Cup beside the ranking
     view.setMap({ progress, chosen, color, open, fly }) // for the mode 'map'. open = the camera glides down, fly = the plane flies to the next country
     view.mapSpots() -> [{ id, x, y }]    // CSS pixels: where the markers of the ui stand
-    view.setPodium([first, second, third], level) // for the mode 'podium'. Every other mode removes it
+    view.setPodium([first, second, third], level, cup = 'world') // cup 'euro' = the Eurotops, see euro-podium.js. For the mode 'podium'. Every other mode removes it
     view.podiumT                         // seconds since the ceremony began, -1 = none
     view.setQuality('low' | 'medium' | 'high') // medium: no reflections on the floor. low: also no finished picture (post.js)
     view.stats() -> { calls, triangles, polished, joke }  // joke = the boards show the "six seven" joke now
@@ -658,7 +822,7 @@ What a gesture means depends on the state:
 ## UI: `src/ui/index.js`
 
     createUI(root, { teams, team, progress, settings, onWorld, onTeamOpen, onTeam(saved team), onTeamFocus(index | null), onTeamDone, onStart({country, difficulty}), onChoose(countryId), onRank, onFinal, onSkip, onTossPick(0 | 1), onTossDone, onReplay, onReplayDone, onSchool, onLesson(id), onCareer, onCareer...(), onPause, onResume, onRestart, onQuit, onHalftimeDone, onSettings(settings), project }) -> ui
-    ui.showMenu() / ui.showWorld(countryId) / ui.showTeam() / ui.showIntro(countryId | { club, mine }) / ui.showMatch() / ui.showPause({ duel, career }) / ui.showHalftime(state) / ui.showEnd(state, result of recordResult | { duel } | { career: true })
+    ui.showMenu() / ui.showWorld(countryId) / ui.showTeam() / ui.showIntro(countryId | { club, mine, round, neutral }) / ui.showMatch() / ui.showPause({ duel, career }) / ui.showHalftime(state) / ui.showEnd(state, result of recordResult | { duel } | { career: true, euro })
     ui.showRank() / ui.showFinal() // world ranking, ceremony of the World Cup (rank.js)
     ui.moveMap(view.mapSpots())   // every frame of the map
     ui.showWelcome('world' | 'career') / ui.showSchool() / ui.showLesson(state, { ...result of recordLesson, id, tasks })

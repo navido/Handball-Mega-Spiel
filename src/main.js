@@ -7,8 +7,10 @@ import { detectLanguage, setLanguage } from './shared/i18n.js';
 import { createPlayer, createRecorder } from './shared/replay.js';
 import { createToss, nextScene } from './shared/toss.js';
 import { TEAMS } from './shared/teams.js';
-import { CAREER_KEY, cleanCareers, createCareer, nextMatch, nextSeason, pairing, putCareer, recordMatchday, setDifficulty } from './shared/league.js';
+import { CAREER_KEY, cleanCareers, createCareer, nextMatch, nextSeason, pairing, putCareer, recordMatch, setDifficulty } from './shared/league.js';
 import { clubTeam, hallOf, OWN } from './shared/clubs.js';
+import { cupStatus, podiumOf } from './shared/euro.js';
+import { FINAL_HALL } from './shared/euro-clubs.js';
 import { AGAIN, CUP } from './shared/ceremony.js';
 import { createMatch } from './sim/index.js';
 import { createView } from './view/index.js';
@@ -62,6 +64,7 @@ let myTeam = loadTeam();
 let progress = loadProgress();
 let school = loadSchool();
 let careers = loadCareers(); // the league career
+let after = null; // where the end card of a career match leads: null = the table, 'euro' = the Eurotops, 'champion' = the ceremony
 careers.slots.forEach((c, i) => { if (c) careers = putCareer(careers, i, setDifficulty(c, playable(progress, c.difficulty))); }); // "legend" can be locked
 let slot = null; // 0..2 while a career runs, null = the world trip, the training or a duel
 let country = nextCountry(progress); // where the next or current match takes place
@@ -95,7 +98,7 @@ const newMatch = (first = HOME) => createMatch({
 function opponent() {
   if (lesson) return { difficulty: 'easy', help: true, drill: lesson === PRACTICE ? null : lesson };
   const next = slot === null ? null : nextMatch(careers.slots[slot]);
-  if (next) return { difficulty: next.difficulty, level: next.level, style: next.style, help: next.help };
+  if (next) return { difficulty: next.difficulty, level: next.level, style: next.style, help: next.help, shootout: next.knockout };
   return { difficulty: settings.difficulty, level: countryOf(country).level, style: countryOf(country).style, help: needsHelp(progress, country) };
 }
 
@@ -141,18 +144,34 @@ let landed = nextCountry(progress); // where the plane stands. It flies once whe
 const own = () => readyTeam(myTeam);
 const careerTeam = (id) => (id === OWN ? own() : clubTeam(id));
 function changeCareer(next) { careers = putCareer(careers, slot, next); saveCareers(); }
-// The home screen. The teams and the hall of the next match already stand behind it, so the match starts without a wait.
-function showCareer(moved = false) {
-  const career = careers.slots[slot];
+// The teams and the hall of the next match already stand behind the screens of the career, so the match starts without a wait.
+// In the Eurotops the hall is borrowed: its boards do not greet in the language of a country.
+function prepare() {
+  const career = careers.slots[slot], next = nextMatch(career);
   dress();
-  view.setHall(hallOf(pairing(career).home));
+  view.setHall(next?.neutral ? FINAL_HALL : hallOf(pairing(career).home), next?.competition === 'euro' ? 'EUROTOPS!' : null);
   match = newMatch();
-  view.setMode('menu'); ui.career.showTable({ career, own: own(), moved }); setMode('career');
+  view.setMode('menu'); setMode('career');
+  return { career, own: own() };
 }
+// The home screen
+function showCareer(moved = false) { after = null; ui.career.showTable({ ...prepare(), moved }); }
+function showEuro(moved = false) { after = null; ui.career.showEuro({ ...prepare(), moved }); }
 function finishCareerMatch() {
-  changeCareer(recordMatchday(careers.slots[slot], match.state.score, scorers));
+  const { competition, round } = nextMatch(careers.slots[slot]);
+  changeCareer(recordMatch(careers.slots[slot], { score: match.state.score, shootout: match.state.shootout?.score, scorers }));
+  const { team, season } = careers.slots[slot], euro = competition === 'euro' ? { round, ...cupStatus(season.euro, team) } : null;
+  after = !euro ? null : euro.stage === 'winner' ? 'champion' : 'euro';
   setMode('end');
-  ui.showEnd(match.state, { career: true });
+  ui.showEnd(match.state, { career: true, euro });
+}
+// The ceremony of the Eurotops, after the final and again from the screen of the Eurotops.
+function showChampion() {
+  const { career, own: mine } = prepare(), [first, second, third] = podiumOf(career.season.euro).map(careerTeam);
+  view.setPodium([first, dressPair(first, second)[1], dressPair(first, third)[1]], 3, 'euro');
+  view.setMode('podium'); ui.career.showChampion({ career, own: mine }); setMode('final');
+  party = view.calm ? 0 : CUP.lands;
+  if (!view.calm) audio.event({ type: 'ceremony' });
 }
 function showSaves() {
   leaveCareer();
@@ -220,7 +239,7 @@ function startIntro() {
   match = newMatch();
   view.setMode('intro');
   if (slot === null) ui.showIntro(country);
-  else { const { team } = careers.slots[slot], { home } = pairing(careers.slots[slot]); ui.showIntro({ club: home, mine: home === team }); }
+  else { const career = careers.slots[slot], { home } = pairing(career), { round, neutral } = nextMatch(career); ui.showIntro({ club: home, mine: home === career.team, round, neutral }); }
   setMode('intro');
 }
 function endIntro() {
@@ -420,7 +439,11 @@ const ui = createUI(document.getElementById('ui'), {
   onCareerCreate(i, choice) { slot = i; changeCareer(createCareer({ ...choice, seed: seed() })); showCareer(); },
   onCareerDifficulty(d) { changeCareer(setDifficulty(careers.slots[slot], d)); },
   onCareerPlay() { startIntro(); },
-  onCareerTable() { showCareer(mode === 'end'); }, // from the end card, or out of a match that then does not count
+  onCareerTable() { // from the end card, or out of a match that then does not count, or back from the Eurotops
+    if (mode !== 'end') showCareer(); else if (after === 'champion') showChampion(); else if (after === 'euro') showEuro(true); else showCareer(true);
+  },
+  onCareerChampion: showChampion,
+  onCareerChampionDone: () => showEuro(),
   onCareerEnd() { ui.career.showSeason({ career: careers.slots[slot], own: own() }); },
   onCareerNext(choice) { changeCareer(nextSeason(careers.slots[slot], choice)); showCareer(); },
   onLesson(id) { lesson = lessonOf(id)?.id ?? LESSONS[0].id; start(); },
@@ -475,7 +498,7 @@ function advance(seconds) {
 function happen() {
   const events = match.drainEvents(), goalClip = recorder?.step(match.state, events);
   for (const ev of events) {
-    if (ev.type === 'goal') { clip = null; scorers[ev.team][ev.player % 7]++; } // the button must not show an older goal
+    if (ev.type === 'goal' && !ev.shootout) { clip = null; scorers[ev.team][ev.player % 7]++; } // the button must not show an older goal
     view.event(ev);
     ui.event(ev);
     audio.event(ev);
