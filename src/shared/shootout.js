@@ -2,6 +2,8 @@
 // The sim uses them for the match of the child, euro-sim.js for all others. No DOM, no Math.random, no clock.
 //
 // throws = [[bool], [bool]]: the throws of both teams so far, true = goal.
+import { ROLES } from './constants.js';
+
 export const THROWS = 5;
 
 export const goalsOf = (throws) => throws.map((list) => list.filter(Boolean).length);
@@ -13,6 +15,11 @@ export function winnerOf(throws) {
   if (left[0] + left[1] > 0) return [0, 1].find((i) => goals[i] > goals[1 - i] + left[1 - i]) ?? null;
   return throws[0].length === throws[1].length && goals[0] !== goals[1] ? Number(goals[1] > goals[0]) : null;
 }
+// Both teams have used their five throws and nobody has won: from now on every pair of throws can decide it.
+export const isSudden = (throws) => winnerOf(throws) === null && throws.every((list) => list.length >= THROWS);
+// Who throws: first the back players, then the wings and the pivot, the keeper last. Then it starts again. n = throws of this team so far -> id
+const ORDER = ['CB', 'LB', 'RB', 'LW', 'RW', 'PV', 'GK'].map((role) => ROLES.indexOf(role));
+export const throwerOf = (team, n) => team * 7 + ORDER[n % ORDER.length];
 // A whole shoot-out at once. scores(team) -> bool decides every throw -> throws
 export function throwAll(scores, first = 0) {
   const throws = [[], []];

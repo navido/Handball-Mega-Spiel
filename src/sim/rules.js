@@ -5,7 +5,7 @@ import { isClear } from './lanes.js';
 import { faceTo, fieldPlayers, goTo, isBusy, movePlayers, nearest, setAnim, startJump } from './movement.js';
 import { canCatch, giveBall, moveBall, startShot, throwPass } from './ball.js';
 import { FIRE, SPEED, TIME } from './tuning.js';
-import { startShootout } from './shootout.js';
+import { startShootout, waitAtMiddle } from './shootout.js';
 
 const KICKOFF = { GK: [-18.5, 0], LW: [-1, -6.5], CB: [0, 0], RW: [-1, 6.5], PV: [-1.6, 1.9] };
 const WAIT = { GK: [-18.5, 0], LW: [-7, -5], CB: [-6, -1.4], RW: [-7, 5], PV: [-6, 1.4] };
@@ -113,7 +113,7 @@ function updateSixSeven(m) {
   goTo(m, star, star.x, star.z, 1);
   for (const p of m.state.players) {
     if (p === star || offCourt(p)) continue;
-    const dx = p.x - star.x, dz = p.z - star.z, b = m.body[p.id];
+    const dx = p.x - star.x, dz = p.z - star.z;
     if (dx > -6 && dx < (m.state.duel ? 6 : 1.2) && // in a duel the cameras stand on both sides
          Math.abs(dz) < 2) {
       let side = Math.sign(dz) || 1;
@@ -121,9 +121,15 @@ function updateSixSeven(m) {
       goTo(m, p, p.x, star.z + side * 2.4, 6);
     } else {
       goTo(m, p, p.x, p.z, 1);
-      if (p.team === m.scorer && p.role !== 'GK' && !b.jump && !b.landing && m.state.phaseT > (b.seed % 0.4)) startJump(m, p, 0.3, 0.45);
+      if (p.team === m.scorer) hop(m, p);
     }
   }
+}
+
+// Little jumps of joy, not all at the same time.
+export function hop(m, p) {
+  const b = m.body[p.id];
+  if (p.role !== 'GK' && !b.jump && !b.landing && m.state.phaseT > (b.seed % 0.4)) startJump(m, p, 0.3, 0.45);
 }
 
 export function updateGoal(m) {
@@ -136,11 +142,9 @@ export function updateGoal(m) {
   }
   for (const p of s.players) {
     if (offCourt(p)) continue;
-    const b = m.body[p.id];
     if (s.phaseT < 0.9) {
       goTo(m, p, p.x, p.z, 1);
-      // Little jumps of joy, not all at the same time.
-      if (p.team === m.scorer && p.role !== 'GK' && !b.jump && !b.landing && s.phaseT > (b.seed % 0.4)) startJump(m, p, 0.3, 0.45);
+      if (p.team === m.scorer) hop(m, p);
     } else if (p !== gk) {
       if (p.anim === 'sad' && s.phaseT > 1.3) setAnim(p, 'run');
       if (p.anim === 'cheer' && s.phaseT > 2) setAnim(p, 'run');
@@ -357,8 +361,9 @@ export function updateSeven(m, dt) {
   const dir = dirOf(v.team), gx = dir * COURT.halfLength;
   const shooter = s.players[v.shooter];
   if (!s.shot && !m.windup) goTo(m, shooter, gx - dir * AREA.seven, 0, 5);
-  // All others wait behind the 9 m line.
-  for (const team of [HOME, AWAY]) {
+  // All others wait behind the 9 m line, in a shoot-out at the middle line.
+  if (s.shootout) waitAtMiddle(m, shooter);
+  else for (const team of [HOME, AWAY]) {
     fieldPlayers(m, team).filter((p) => p !== shooter).forEach((p, i, list) => {
       const k = (i + (team === v.team ? 0.25 : 0.75)) / list.length;
       const t = arcPoint((k - 0.5) * 1.75, team === v.team ? 10 : 9.5, gx);

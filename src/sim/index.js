@@ -12,7 +12,7 @@ import { AWAY, COURT, HALF_SECONDS, HOME, ROLES } from '../shared/constants.js';
 import { clamp, dirOf, dist, goalDist } from './geometry.js';
 import { createRng } from '../shared/rng.js';
 import { AIM_SLOWMO, DUEL, FIRE, TIME, tune } from './tuning.js';
-import { updateShootout } from './shootout.js';
+import { onThrow, updateShootout } from './shootout.js';
 import { fieldPlayers, goTo, movePlayers, nearest } from './movement.js';
 import { aimPoint, canCatch, commandSave, goalChance, moveBall, moveWindup, startShot, throwPass } from './ball.js';
 import { awayTackles, chaseLoose, moveAttack, moveDefence, moveKeeper, passList, thinkAway, thinkChild } from './ai.js';
@@ -63,7 +63,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     place: [], // place on the court of each player in this half, null = bench
     body: players.map((p) => ({
       vx: 0, vz: 0, tx: 0, tz: 0, vmax: 0, steered: false, face: 0, faceT: 0, jump: null, dive: null, landing: false,
-      comingBack: false, cool: 0, fouls: [], slot: p.role, seed: rng.range(0, 6.28),
+      comingBack: false, away: false, cool: 0, fouls: [], slot: p.role, seed: rng.range(0, 6.28),
     })),
     attack: null, // timers and plans of the current attack
     windup: null, // a throw that has started but not left the hand
@@ -85,6 +85,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
     lastTouch: HOME, holdT: 0, looseT: 0, idleT: 0, dribble: 0, freeThrow: 0, safeT: 0, heat: 0,
     lessons: newLessons(), // what AWAY has learned about the child, see legend.js
     teamFouls: [[], []], readyT: 0, sevenWait: 1, scorer: HOME, star: null,
+    show: null, // the moment after a throw of a shoot-out: { happy: team, goal }, see shootout.js
     emit(type, data) {
       events.push({ type, ...data });
       if (m.drill) onDrillEvent(m, type, data?.team);
@@ -108,6 +109,7 @@ export function createMatch({ seed = 1, difficulty = 'normal', level = 0, style 
       for (const p of players) if (p.team === team) m.body[p.id].slot = m.place[p.id];
     },
     onGoal: (team, player) => onGoal(m, team, player),
+    onThrow: (team, player, good) => onThrow(m, team, player, good),
     onSteal: (d) => onSteal(m, d),
     onFoul: (d, p) => onFoul(m, d, p),
   };

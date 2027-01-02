@@ -212,7 +212,7 @@ function releaseShot(m, w) {
   setBall(m, 'shot', null, null);
   s.shot = { team, y, z, t: 0, eta: time };
   if (s.seven) s.seven.ready = false;
-  s.stats[team].shots++;
+  if (!s.shootout) s.stats[team].shots++;
   m.lastTouch = team;
   m.emit('shot', { team, player: p.id, ...(w.hot && { fire: true }) });
   if (guarded) s.slowmo = diff.slowmo;
@@ -295,20 +295,28 @@ function moveShot(m, dt) {
   endShot(m);
   if (guarded && (result === 'goal' || result === 'save')) learnSave(m, f.z, result === 'goal');
   if (result === 'goal') {
-    s.stats[f.team].goals++;
-    s.score[f.team]++;
     setBall(m, 'loose', null, null);
     b.vx *= 0.5; b.vz *= 0.3; b.vy = Math.min(b.vy, 0);
+    if (s.shootout) return m.onThrow(f.team, f.shooter, true); // the score of the match stays
+    s.stats[f.team].goals++;
+    s.score[f.team]++;
     return m.onGoal(f.team, f.shooter);
   }
-  if (s.phase === 'seven') m.setPhase('play');
+  if (s.phase === 'seven' && !s.shootout) m.setPhase('play');
+  noGoal(m, f, result, gk);
+  if (s.shootout) m.onThrow(f.team, f.shooter, false);
+}
+
+// The keeper has the ball, or it bounces back or flies past.
+function noGoal(m, f, result, gk) {
+  const s = m.state, b = s.ball;
   if (result === 'save') {
-    s.stats[gk.team].saves++;
+    if (!s.shootout) s.stats[gk.team].saves++;
     m.emit('save', { team: gk.team, player: gk.id });
     if (f.lesson) m.emit('tactic', { team: gk.team, plan: 'memory' });
     m.lastTouch = gk.team;
     // Often the keeper only parries and there is a rebound. In the training a save always ends the try.
-    if (!m.drill && !f.weak && m.rng.chance(PARRY[guarded ? 0 : 1])) {
+    if (!m.drill && !f.weak && m.rng.chance(PARRY[m.human[gk.team] ? 0 : 1])) {
       const back = -dirOf(f.team);
       return dropBall(m, back * m.rng.range(7, 10), 3, m.rng.range(-3, 3));
     }
@@ -355,7 +363,7 @@ function moveLoose(m, dt) {
     const slow = Math.max(0, 1 - 1.1 * dt);
     b.vx *= slow; b.vz *= slow;
   }
-  if (s.phase === 'goal') {
+  if (s.phase === 'goal' || m.show?.goal) {
     // The net stops the ball.
     if (Math.abs(b.x) > COURT.halfLength + 0.75) { b.x = Math.sign(b.x) * (COURT.halfLength + 0.75); b.vx *= -0.1; b.vz *= 0.3; }
     b.z = clamp(b.z, -1.35, 1.35);

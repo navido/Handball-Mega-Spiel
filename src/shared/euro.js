@@ -30,21 +30,22 @@ export const seasonPlan = (days) => Array.from({ length: days }, (_, i) => {
 
 // --- The cup ---
 
-// germans: [2 ids], level(id) -> 0..1. Four pots by strength, one team of each pot in every group. Teams of one country do not meet in a group.
+// germans: [2 ids], level(id) -> 0..1. Four pots, one team of each pot in every group, and teams of one country never meet in a group.
+// The German clubs are always in pot 2, whatever their strength is: so they never share a group, and a child, whose own strength
+// nobody knows, does not land in the last pot, where it would meet the three strongest teams. The others fill the pots by strength.
+const GERMAN_POT = 1;
 export function drawCup({ germans, level, rng }) {
-  const ids = [...germans, ...EURO_CLUBS.map((c) => c.id)].sort((a, b) => level(b) - level(a) || (a < b ? -1 : 1));
-  const land = (id) => euroClubOf(id)?.country ?? 'germany';
-  for (let tries = 1; ; tries++) {
-    const groups = [[], [], [], []];
-    for (let pot = 0; pot < GROUP_SIZE; pot++) shuffled(ids.slice(pot * 4, pot * 4 + 4), rng).forEach((id, g) => groups[g].push(id));
-    if (tries >= 200 || groups.every((g) => new Set(g.map(land)).size === GROUP_SIZE)) return { groups: groups.map((g) => shuffled(g, rng)), results: [] };
+  const ids = EURO_CLUBS.map((c) => c.id).sort((a, b) => level(b) - level(a) || (a < b ? -1 : 1));
+  ids.splice(GERMAN_POT * GROUP_SIZE + GROUP_SIZE - germans.length, 0, ...germans);
+  const land = (id) => euroClubOf(id)?.country ?? 'germany', groups = [[], [], [], []];
+  for (let pot = 0; pot < GROUP_SIZE; pot++) {
+    // All ways to share this pot where no country meets itself. There always is one: a country has two teams at most.
+    const ways = orders(ids.slice(pot * 4, pot * 4 + 4)).filter((way) => way.every((id, g) => !groups[g].some((other) => land(other) === land(id))));
+    rng.pick(ways).forEach((id, g) => groups[g].push(id));
   }
+  return { groups: groups.map((g) => rng.pick(orders(g))), results: [] };
 }
-function shuffled(list, rng) {
-  const a = [...list];
-  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
-  return a;
-}
+const orders = (list) => (list.length < 2 ? [list] : list.flatMap((id, i) => orders(list.filter((_, k) => k !== i)).map((rest) => [id, ...rest])));
 
 export const roundsPlayed = (cup) => cup.results.length;
 export const isCupOver = (cup) => roundsPlayed(cup) >= ROUNDS.length;
@@ -71,19 +72,24 @@ export function winnerOfMatch({ home, away, goals, shootout }) {
 }
 const loserOfMatch = (m) => { const id = winnerOfMatch(m); return id && (id === m.home ? m.away : m.home); };
 
-// The table of a group, 0..3, after so many rounds. -> rows like table() of league.js, without `mine`. zone: 'next' for the places that go on
+// The table of a group, 0..3, after so many rounds. As in the league: points, then the difference, then the goals, so the order can be
+// read from the table. When all three are equal: who has more points in the matches of these teams against each other, then the draw.
+// -> rows like table() of league.js, without `mine`. zone: 'next' for the places that go on
 export function groupTable(cup, group, rounds = roundsPlayed(cup)) {
   const rows = new Map(cup.groups[group].map((id) => [id, { place: 0, id, played: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, diff: 0, points: 0, zone: null }]));
+  const met = []; // [team, opponent, points of the team]
   for (let round = 1; round <= Math.min(rounds, roundsPlayed(cup), PLAN.length); round++) PLAN[round - 1].forEach((pair, i) => {
     const goals = cup.results[round - 1][group * 2 + i];
     pair.forEach((seat, side) => {
       const r = rows.get(cup.groups[group][seat]), f = goals[side], a = goals[1 - side];
       r.played++; r.goalsFor += f; r.goalsAgainst += a; r.diff = r.goalsFor - r.goalsAgainst;
       r[f > a ? 'wins' : f < a ? 'losses' : 'draws']++; r.points = r.wins * 2 + r.draws;
+      met.push([r.id, cup.groups[group][pair[1 - side]], f > a ? 2 : f < a ? 0 : 1]);
     });
   });
-  const seats = cup.groups[group];
-  return [...rows.values()].sort((a, b) => b.points - a.points || b.diff - a.diff || b.goalsFor - a.goalsFor || seats.indexOf(a.id) - seats.indexOf(b.id))
+  const seats = cup.groups[group], order = (a, b) => b.points - a.points || b.diff - a.diff || b.goalsFor - a.goalsFor;
+  const direct = (r) => met.reduce((sum, [id, other, points]) => sum + (id === r.id && order(r, rows.get(other)) === 0 ? points : 0), 0);
+  return [...rows.values()].sort((a, b) => order(a, b) || direct(b) - direct(a) || seats.indexOf(a.id) - seats.indexOf(b.id))
     .map((r, i) => ({ ...r, place: i + 1, zone: i < NEXT ? 'next' : null }));
 }
 // The knockout tree -> { quarter: [4 matches], semi: [2], final: [1] }, each like in cupRound(). Matches 1 and 2 of a round lead to match 1 of the next one

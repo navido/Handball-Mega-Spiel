@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CLUBS, LEAGUE_LEVELS, OWN } from '../../src/shared/clubs.js';
 import { EURO_CLUBS, euroClubOf } from '../../src/shared/euro-clubs.js';
-import { euroLevel, simulateTie } from '../../src/shared/euro-sim.js';
+import { EURO_LEVELS, euroLevel, euroLevelIn, simulateTie } from '../../src/shared/euro-sim.js';
 import {
   cleanCup, cupRound, cupStatus, cupTree, cupWinner, drawCup, euroDays, groupTable, isCupOver, playRound, podiumOf, roundsPlayed, seasonPlan, STAGES, winnerOfMatch,
 } from '../../src/shared/euro.js';
@@ -38,6 +38,38 @@ test('the draw: 16 teams in four groups, and nobody meets a team of the same cou
     assert.deepEqual(draw(seed), cup);
   }
   assert.notDeepEqual(draw(1), draw(2));
+});
+
+test('the draw: the German clubs are never in one group, however strong or weak they are', () => {
+  for (const [a, b] of [[0, 0], [1, 1], [0.6, 1], [0.8, 0.8]]) for (let seed = 1; seed <= 100; seed++) {
+    const { groups } = drawCup({ germans, level: (id) => ({ kiel: a, berlin: b })[id] ?? euroLevel(id), rng: createRng(seed) });
+    assert.ok(!groups.some((g) => germans.every((id) => g.includes(id))));
+    // Pots by strength: one of the four strongest and one of the four weakest European teams in every group
+    for (const g of groups) for (const [low, high] of [[1, 4], [11, 14]]) assert.equal(g.filter((id) => euroClubOf(id)?.place >= low && euroClubOf(id)?.place <= high).length, 1);
+  }
+});
+
+test('equal points in a group: difference, goals, the matches against each other, the draw', () => {
+  const ids = ['a', 'b', 'c', 'd'], order = (...rounds) => groupTable({ groups: [ids], results: rounds }, 0).map((r) => r.id).join('');
+  // The matches: a-d b-c, d-b c-a, c-d a-b
+  assert.equal(order([[9, 5], [9, 5]], [[5, 9], [5, 9]], [[7, 7], [7, 7]]), 'abcd', 'equal in everything and a draw against each other: the draw of the groups');
+  assert.equal(order([[9, 5], [8, 5]], [[5, 9], [5, 9]], [[7, 7], [7, 7]]), 'abcd', 'the difference');
+  assert.equal(order([[9, 5], [10, 6]], [[5, 9], [5, 9]], [[7, 7], [7, 7]]), 'bacd', 'the goals');
+  // a and b: 4 points, 21:19 goals. b has won against a, so the draw does not count
+  assert.equal(order([[8, 6], [5, 6]], [[6, 9], [6, 7]], [[7, 7], [6, 7]]), 'bacd', 'the match against each other');
+  // a, b and c have beaten each other in a circle with equal goals: the draw decides, and the order is a real one
+  assert.equal(order([[9, 5], [8, 7]], [[5, 9], [8, 7]], [[9, 5], [8, 7]]), 'abcd', 'a circle');
+});
+
+test('the strength of the European teams changes with the seasons, and only with the seed and the season', () => {
+  const ids = EURO_CLUBS.map((c) => c.id), year = (seed, nr) => ids.map((id) => euroLevelIn(id, { seed, nr }));
+  assert.deepEqual([euroLevel(ids[0]), euroLevel(ids.at(-1))], [EURO_LEVELS[1], EURO_LEVELS[0]]);
+  assert.ok(ids.every((id, i) => !i || euroLevel(id) < euroLevel(ids[i - 1])));
+  for (const seed of [0, 1, 4294967295]) {
+    assert.deepEqual(year(seed, 1), ids.map(euroLevel));
+    for (const nr of [2, 3, 50, 9999]) { assert.deepEqual(year(seed, nr), year(seed, nr)); assert.notDeepEqual(year(seed, nr), year(seed, nr - 1)); assert.equal(new Set(year(seed, nr)).size, 14); }
+  }
+  assert.notDeepEqual(year(1, 5), year(2, 5));
 });
 
 test('a cup: everybody meets everybody in the group, the best two go on, then the winners', () => {
