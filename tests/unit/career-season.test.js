@@ -60,7 +60,7 @@ test('the confetti rests beside the crest, not on it and not on the headline', (
 test('the page part and the styles keep the contract of the career screens', () => {
   assert.match(seasonHtml, /data-screen="careerSeason"/);
   assert.match(seasonHtml, /class="go" data-do="next"/);
-  assert.doesNotMatch(seasonHtml, /data-act/);
+  assert.deepEqual([...seasonHtml.matchAll(/data-act="(\w+)"/g)].map((m) => m[1]).sort(), ['career', 'quit']);
   const rules = seasonCss.replace(/\/\*.*?\*\//gs, '').split('\n').filter((l) => l && !l.startsWith('@'));
   for (const r of rules) for (const sel of r.split('{')[0].split(',')) assert.match(sel, /^(\.hms )?\.hms-cseason/, sel);
   for (const [, name] of seasonCss.matchAll(/@keyframes (\S+?)\{/g)) assert.match(name, /^hms-cseason[A-Z]\w*$/);

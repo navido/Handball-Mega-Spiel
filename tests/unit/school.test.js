@@ -5,8 +5,10 @@ import { DRILLS } from '../../src/sim/drills.js';
 import { STEP } from '../../src/shared/constants.js';
 import { TEXTS } from '../../src/shared/i18n.js';
 import {
-  LESSONS, PRACTICE, PRACTICE_HALF, cleanSchool, createTasks, drillStars, lessonOf, nextLesson, recordLesson, schoolStars,
+  LESSONS, PRACTICE, PRACTICE_HALF, cleanSchool, createTasks, drillStars, isNewPlayer, lessonOf, nextLesson, recordLesson, schoolStars,
 } from '../../src/shared/school.js';
+import { cleanProgress } from '../../src/shared/world.js';
+import { cleanCareers, createCareer, nextSeason, isOver, putCareer, recordMatchday } from '../../src/shared/league.js';
 import { messageFor, tipOf } from '../../src/ui/logic.js';
 import { playMatch, teams } from './sim-bots.js';
 
@@ -153,4 +155,20 @@ test('an average child can do most tasks in one practice match', () => {
     sum += tasks.stars;
   }
   assert.ok(sum / 40 > 2.2, `${sum / 40}`);
+});
+
+test('only a player who has played nothing yet is new, and only until the question came', () => {
+  const school = cleanSchool(null), trip = cleanProgress(null), none = cleanCareers(null);
+  const fresh = createCareer({ team: 'own', teams: 10, legs: 1, difficulty: 'easy', seed: 4 }), one = recordMatchday(fresh, [9, 7]);
+  let season = fresh;
+  while (!isOver(season)) season = recordMatchday(season, [9, 7]);
+  const next = nextSeason(season, { teams: 10, legs: 1, difficulty: 'easy' });
+  assert.equal(isNewPlayer(school, trip, none), true);
+  assert.equal(isNewPlayer(school, trip, putCareer(none, 1, fresh)), true, 'a career without a match');
+  assert.equal(isNewPlayer({ ...school, asked: true }, trip, none), false);
+  assert.equal(isNewPlayer(cleanSchool({ stars: { move: 1 } }), trip, none), false);
+  assert.equal(isNewPlayer(school, cleanProgress({ stars: { germany: 1 } }), none), false);
+  assert.equal(isNewPlayer(school, cleanProgress({ losses: { germany: 1 } }), none), false);
+  assert.equal(isNewPlayer(school, trip, putCareer(none, 2, one)), false, 'a matchday of the career');
+  assert.equal(isNewPlayer(school, trip, putCareer(none, 0, next)), false, 'the first day of the second season');
 });

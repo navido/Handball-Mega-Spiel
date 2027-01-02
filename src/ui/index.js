@@ -325,9 +325,9 @@ ${tossHtml(crest)}
 
   const api = {
     get ready() { return performance.now() - shownAt >= guard; }, // taps count again after a new screen
-    showMenu() { lastState = null; show('menu'); },
+    showMenu() { lastState = null; school.aim('world'); show('menu'); },
     showTeam() { editor.open(); show('team'); },
-    showWelcome() { show('welcome'); },
+    showWelcome(to) { school.aim(to); show('welcome'); }, // to: 'world' | 'career', where the child wanted to go
     showSchool() { lastState = null; show('school'); },
     // Before showMatch(): the match is a lesson, or null = a normal match.
     startLesson(id) {

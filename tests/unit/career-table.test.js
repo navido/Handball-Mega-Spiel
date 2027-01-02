@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCareer, matchday, played, recordMatchday, table } from '../../src/shared/league.js';
 import { getLanguage, setLanguage } from '../../src/shared/i18n.js';
-import { climbs, firstView, hasWay, isFull, isLong, isWide, markOf, outcome, ownFirst, readingTime, resultText, rowText, scrollFor, signed, tableCss, tableHtml, unranked, wayOf } from '../../src/ui/career/table.js';
+import { climbs, firstView, hasWay, isFull, isLong, isWide, markOf, outcome, ownFirst, readingTime, resultText, rowText, scrollFor, sides, signed, tableCss, tableHtml, unranked, wayOf } from '../../src/ui/career/table.js';
 
 const play = (teams, days, score = [9, 7]) => { let c = createCareer({ team: 'own', teams, legs: 1, difficulty: 'easy', seed: 5 }); while (played(c) < days) c = recordMatchday(c, score); return c; };
 const inLanguage = (lang, fn) => { const old = getLanguage(); setLanguage(lang); try { fn(); } finally { setLanguage(old); } };
@@ -60,6 +60,18 @@ test('the match of the child comes first, and its result counts from the side of
     assert.equal(new Set(own.map((m) => m.home === 'own')).size, 2, 'once at home, once away');
     for (const m of own) assert.equal(outcome(m, 'own'), mark);
   }
+});
+
+test("the child's own match reads the same everywhere: the child first. The others keep the home team first", () => {
+  const away = { home: 'kassel', away: 'own', goals: [6, 9], mine: true }, home = { home: 'own', away: 'kassel', goals: [9, 6], mine: true };
+  assert.deepEqual(sides(away, 'own'), { ids: ['own', 'kassel'], goals: [9, 6], place: 'away' });
+  assert.deepEqual(sides(home, 'own'), { ids: ['own', 'kassel'], goals: [9, 6], place: 'home' });
+  assert.deepEqual(sides({ home: 'kassel', away: 'kiel', goals: [6, 9], mine: false }, 'own'), { ids: ['kassel', 'kiel'], goals: [6, 9], place: null });
+  inLanguage('de', () => {
+    assert.equal(resultText(sides(away, 'own'), 'Blitzfüchse', 'Kassel MT'), 'Auswärtsspiel. Blitzfüchse gegen Kassel MT: 9 zu 6');
+    assert.equal(resultText(sides(home, 'own'), 'Blitzfüchse', 'Kassel MT'), 'Heimspiel. Blitzfüchse gegen Kassel MT: 9 zu 6');
+  });
+  inLanguage('en', () => assert.equal(resultText(sides(away, 'own'), 'A', 'B'), 'Away match. A against B: 9 to 6'));
 });
 
 test('the results come first only right after a matchday and only with motion', () => {

@@ -11,6 +11,7 @@ import { cityOf, createChoice, fillTeam, levelHtml, teamFor } from './parts.js';
 
 const GAP = 2; // px between two rows, also in the CSS
 const BUS = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M4.500 4h13A3.500 3.500 0 0 1 21 7.500l1 5V17a1 1 0 0 1-1 1h-1.200a2.800 2.800 0 0 1-5.500 0H9.700a2.800 2.800 0 0 1-5.500 0H3a1 1 0 0 1-1-1V6.500A2.500 2.500 0 0 1 4.500 4zM4.500 7v4.500h4V7zm6 0v4.500h4V7zm6 0v4.500h3.200L19 7.800A1 1 0 0 0 18 7z"/></svg>';
+const PLACE = { home: ICONS.home, away: BUS }; // where the child plays
 
 // --- Decisions, without DOM ---
 
@@ -40,7 +41,13 @@ export function rowText(row, name, league) {
   const mark = markOf(row, league);
   return [t('career.table.row', { n: row.place, team: name, played: row.played, diff: signed(row.diff), points: row.points }), row.mine && t('career.table.you'), mark && `(${t(`career.table.${mark}`)})`].filter(Boolean).join(' ');
 }
-export const resultText = ({ goals }, home, away) => t('career.table.result', { home, away, a: goals[0], b: goals[1] });
+export const resultText = ({ goals, place }, first, second) => [place && `${t(`career.${place}`)}.`, t('career.table.result', { home: first, away: second, a: goals[0], b: goals[1] })].filter(Boolean).join(' ');
+// How a result is shown: { ids: [left, right], goals: [left, right], place }. The home team stands first. Only in the child's own match
+// the child does, as in the match and on the end card. Then place says where it was: 'home' | 'away', otherwise null.
+export function sides({ home, away, goals: [a, b], mine }, team) {
+  const turned = mine && home !== team;
+  return { ids: turned ? [away, home] : [home, away], goals: turned ? [b, a] : [a, b], place: mine ? (turned ? 'away' : 'home') : null };
+}
 // The match of the child comes first.
 export const ownFirst = (matches) => [...matches.filter((m) => m.mine), ...matches.filter((m) => !m.mine)];
 // The result for the child: 'win' | 'draw' | 'loss'
@@ -137,7 +144,8 @@ export const tableCss = `
 .hms-ctable .own .tm:first-child{border-radius:10px 0 0 10px}.hms-ctable .own .tm:last-child{border-radius:0 10px 10px 0}
 .hms-ctable .own u{white-space:normal;overflow-wrap:anywhere}
 .hms-ctable .game.own .cr{width:32px;height:32px}
-.hms-ctable .game.own b{min-width:112px;font-size:27px}
+.hms-ctable .game.own b{min-width:112px;font-size:27px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.hms-ctable .game.own b svg{width:20px;height:20px;color:var(--sun)}
 .hms-ctable .none{margin:auto;font-size:18px;text-align:center}
 .hms-ctable .fresh .game{animation:hms-ctableIn .3s calc(.5s + var(--i)*.09s) backwards ease-out}
 .hms-ctable .fresh .own{animation:hms-ctableOwn .4s .1s backwards cubic-bezier(.2,1.5,.4,1)}
@@ -215,11 +223,12 @@ export function createTable(node, on) {
     return li;
   }
   function gameRow(m, i) {
-    const li = item(`game ${m.mine ? 'own' : ''}`, resultText(m, name(m.home), name(m.away)), `<div aria-hidden="true"><div class="tm"></div><b>${m.goals.join(' : ')}</b><div class="tm"></div></div>`);
+    const shown = sides(m, data.career.team), { ids, goals, place } = shown;
+    const li = item(`game ${m.mine ? 'own' : ''}`, resultText(shown, ...ids.map(name)), `<div aria-hidden="true"><div class="tm"></div><b>${goals.join(' : ')}${PLACE[place] || ''}</b><div class="tm"></div></div>`);
     li.style.setProperty('--i', i);
     // the kits of the match, so that the two halves never have the same colour
-    const kits = m.mine ? dressPair(...[data.career.team, m.home === data.career.team ? m.away : m.home].map((id) => teamFor(id, data.own))) : null;
-    [m.home, m.away].forEach((id, k) => { const el = li.querySelectorAll('.tm')[k], team = teamFor(id, data.own); fillTeam(el, team).classList.toggle('full', isFull(team.name)); if (m.mine) paint(el, kits[id === data.career.team ? 0 : 1]); });
+    const kits = m.mine ? dressPair(...ids.map((id) => teamFor(id, data.own))) : null;
+    ids.forEach((id, k) => { const el = li.querySelectorAll('.tm')[k], team = teamFor(id, data.own); fillTeam(el, team).classList.toggle('full', isFull(team.name)); if (m.mine) paint(el, kits[k]); });
     return li;
   }
 
@@ -282,7 +291,7 @@ export function createTable(node, on) {
     city.className = 'city'; city.textContent = cityOf(id);
     text.append(who.lastChild, city); who.append(text);
     const p = $('.next p');
-    p.innerHTML = `${over ? ICONS.table : next.home ? ICONS.home : BUS}<span></span>`;
+    p.innerHTML = `${over ? ICONS.table : PLACE[next.home ? 'home' : 'away']}<span></span>`;
     p.lastChild.textContent = over ? t('career.place', { n }) : t(next.home ? 'career.home' : 'career.away');
     for (const [act, off] of [['play', over], ['end', !over]]) { const b = $(`[data-do=${act}]`); b.hidden = off; b.classList.toggle('call', call); }
     level.hidden = over;

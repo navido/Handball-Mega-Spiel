@@ -31,6 +31,7 @@ const COLORS = ['#ffd23f', '#ff5d73', '#5fe08f', '#8fd0ff', '#ffffff', '#d58bff'
 
 export const seasonHtml = `<div class="hms-screen hms-career hms-cseason" data-screen="careerSeason" role="dialog" data-l="career.season.label" hidden>
   <div class="me"><div class="sky" aria-hidden="true"></div>
+    <button type="button" class="round" data-act="career" data-l="career.back">${ICONS.back}</button><button type="button" class="round" data-act="quit" data-l="common.menu">${ICONS.home}</button>
     <div class="txt" id="hms-cseason-me"><p class="nr"></p>
       <div class="pic" aria-hidden="true"><i class="rays"></i><div class="bits"></div><span class="badge"></span><div class="arc"></div><ol class="way">${LEAGUES.map((n) => `<li data-n="${n}">${n}</li>`).join('')}<li class="now"></li></ol></div>
       <h2 class="ink"></h2><p class="sub ink"></p><p class="name"></p><p class="sum"><b></b><b></b></p></div></div>
@@ -47,6 +48,9 @@ export const seasonCss = `
 .hms-cseason .txt{position:relative;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:min(1.9vh,8px)}
 .hms-cseason .txt>*{position:relative;z-index:1;flex:none}
 .hms-cseason .nr{font-size:15px;color:#dbe4ff}
+/* the way out: quiet, in the upper corners beside the title */
+.hms .hms-cseason .round{position:absolute;z-index:2;top:0;left:0;background:rgba(16,26,66,.55);color:#dbe4ff}
+.hms .hms-cseason .round[data-act=quit]{left:auto;right:0}
 .hms-cseason .txt>.pic{z-index:0;width:var(--u);height:var(--u);flex:none;margin:calc(var(--u)*.06) 0 calc(var(--u)*.05)}
 .hms-cseason[data-mood=champion] .pic,.hms-cseason[data-mood=up] .pic{margin-top:calc(var(--u)*.27)} /* room for the stars */
 .hms-cseason .pic>*{position:absolute}
@@ -92,7 +96,7 @@ export const seasonCss = `
 .hms-cseason .hms-seg{flex:none;flex-wrap:nowrap;padding:3px;gap:2px}
 .hms .hms-cseason .hms-seg button{flex:1 1 0;min-width:0;min-height:48px;padding:0 2px;flex-direction:column;gap:1px;font-size:13px;line-height:1.1;white-space:nowrap}
 .hms-cseason .go{flex:none;width:100%;margin-top:3px}
-@media (max-width:640px){.hms .hms-cseason .hms-clen b{font-size:12px}}
+@media (max-width:640px){.hms-cseason .nr{font-size:13px;max-width:calc(100% - 88px)}.hms .hms-cseason .round{left:-4px}.hms .hms-cseason .round[data-act=quit]{right:-4px}.hms .hms-cseason .hms-clen b{font-size:12px}}
 @media (min-height:360px){.hms-cseason .next{gap:8px}.hms-cseason .news{font-size:16px;padding:6px 12px}.hms-cseason h3{font-size:14px}.hms-cseason .news .cr{width:20px;height:20px}.hms .hms-cseason .hms-seg button{font-size:15px}.hms-cseason .go{font-size:24px}}
 @media (min-height:400px){.hms-cseason .moves{row-gap:12px}.hms-cseason ul li{padding:2px 4px 2px 2px}}
 @media (min-height:360px) and (max-width:700px){.hms-cseason .news{font-size:15px;padding:6px 10px}}

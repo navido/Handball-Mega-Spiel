@@ -1,6 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { waitBeforeTaps } from './taps.js';
+import { createCareer, isOver, putCareer, recordMatchday } from '../../src/shared/league.js';
 
 // Every test fails on an uncaught error or a request to another host.
 const test = base.extend({
@@ -317,4 +318,129 @@ test('the head of the table fits on every phone', async ({ page }) => {
     await expect(head).toBeVisible();
     expect(await head.evaluate((n) => n.scrollWidth - n.clientWidth), `${width}`).toBeLessThanOrEqual(0);
   }
+});
+
+/** A career after some matchdays, as it is stored on the device. */
+function playedCareers(days) {
+  let career = createCareer({ team: 'own', teams: 10, legs: 1, difficulty: 'easy', seed: 4 });
+  for (let day = 0; day < days && !isOver(career); day++) career = recordMatchday(career, [12, 6]);
+  return putCareer({ version: 1, slots: [null, null, null] }, 0, career);
+}
+
+test('the own match shows the child first, at home and away, with the same result as the end card', async ({ page }) => {
+  await open(page);
+  await openSaves(page);
+  await create(page, 0);
+  const seen = new Set(), table = page.locator('[data-screen=careerTable]');
+  for (let day = 1; day <= 2; day++) { // once at home, once away
+    const { home, names } = await page.evaluate(() => { const { season, team } = __game.career; return { home: season.plan[season.results.length].some((m) => season.lists[2][m[0]] === team), names: __game.teams.map((x) => x.name) }; });
+    seen.add(home);
+    await kickOff(page);
+    const [, us, them] = await finish(page, [15, 4]);
+    await expect(page.locator('[data-screen=end] [data-r=score]')).toHaveText(`${us} : ${them}`);
+    await page.locator('[data-screen=end] [data-act=table]').tap();
+    await table.locator('[data-view=results]').tap(); // they stay
+    const card = table.locator('.own');
+    await expect(card.locator('b')).toHaveText(`${us} : ${them}`);
+    await expect(card.locator('u')).toHaveText(names);
+    await expect(card.locator('b svg')).toBeVisible();
+    await expect(card.locator('.sr')).toHaveText(`${home ? 'Heimspiel' : 'Auswärtsspiel'}. ${names[0]} gegen ${names[1]}: ${us} zu ${them}`);
+    await expect(table.locator('.game:not(.own) svg')).toHaveCount(8); // only the crests of the other matches
+  }
+  expect([...seen].sort()).toEqual([false, true]);
+});
+
+test('the end of the season has a way back to the saves and to the menu, and nothing is lost', async ({ page }) => {
+  await open(page, { careers: playedCareers(9) });
+  const before = await scene(page), season = page.locator('[data-screen=careerSeason]'), table = page.locator('[data-screen=careerTable]');
+  const saved = () => page.evaluate(() => localStorage.getItem('handball-mega-spiel-career-1')), was = await saved();
+  const toSeason = async () => {
+    await page.locator('[data-slot="0"] [data-do=open]').tap();
+    await table.locator('[data-do=end]').tap();
+    await expect(season.locator('h2')).toHaveText('Aufstieg!');
+  };
+  await openSaves(page);
+  await toSeason();
+  // the two buttons cover nothing, also with a long title
+  await season.locator('.nr').evaluate((n) => { n.textContent = 'Saison 88 ist vorbei'; });
+  for (const [width, height] of [[844, 390], [667, 375], [568, 320]]) {
+    await page.setViewportSize({ width, height });
+    const boxes = await season.evaluate((node) => {
+      const text = document.createRange(); text.selectNodeContents(node.querySelector('.nr'));
+      return [...node.querySelectorAll('.round'), text, node.querySelector('.news'), node.querySelector('.badge')].map((n) => { const r = n.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
+    });
+    for (const [i, [l, t, r, b]] of boxes.slice(0, 2).entries()) {
+      expect(l >= 0 && t >= 0 && r - l >= 48 && b - t >= 48, `${width}: button ${i}`).toBe(true);
+      for (const [j, [l2, t2, r2, b2]] of boxes.entries()) if (j !== i) expect(l < r2 && l2 < r && t < b2 && t2 < b, `${width}: button ${i} and part ${j}`).toBe(false);
+    }
+  }
+  await season.getByRole('button', { name: 'Zurück' }).tap();
+  await expect(page.locator('[data-screen=careerStart]')).toBeVisible();
+  expect(await scene(page)).toEqual(before);
+  await toSeason();
+  await season.getByRole('button', { name: 'Menü' }).tap();
+  expect(await mode(page)).toBe('menu');
+  expect([await saved(), await scene(page)]).toEqual([was, before]);
+  await page.reload();
+  await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
+  await openSaves(page);
+  await toSeason();
+  await season.locator('[data-do=next]').tap();
+  await expect(table.locator('.top h3')).toHaveText('2. Liga');
+  expect(await page.evaluate(() => [__game.career.season.nr, __game.career.season.results.length])).toEqual([2, 0]);
+});
+
+test.describe('the question for new players', () => {
+  const fresh = async (page, careers) => {
+    if (careers) await page.addInitScript((c) => localStorage.setItem('handball-mega-spiel-career-1', JSON.stringify(c)), careers);
+    await page.goto('/?seed=5&half=2&quality=low&replay=0&intro=0');
+    await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
+  };
+  const play = (page) => page.getByRole('button', { name: 'Spielen', exact: true }).tap();
+
+  test('comes once, also when the first tap is the career', async ({ page }) => {
+    await fresh(page);
+    await openSaves(page);
+    await expect(page.getByText('Neu hier?')).toBeVisible();
+    await page.getByRole('button', { name: 'Gleich spielen' }).tap();
+    await expect(page.locator('[data-screen=careerStart]')).toBeVisible();
+    expect(await mode(page)).toBe('career');
+    await page.locator('[data-screen=careerStart] [data-act=quit]').tap();
+    await play(page);
+    expect(await mode(page)).toBe('world');
+    await page.reload();
+    await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
+    await openSaves(page);
+    expect(await mode(page)).toBe('career');
+  });
+
+  test('leads through the training to the career', async ({ page }) => {
+    await page.setViewportSize({ width: 568, height: 320 });
+    await fresh(page);
+    await openSaves(page);
+    await page.getByRole('button', { name: 'Zeig es mir!' }).tap();
+    await page.getByRole('button', { name: 'Los!' }).tap();
+    for (let n = 1; n <= 7; n++) { // the training itself is tested in game.spec.js
+      expect(await mode(page)).toBe('match');
+      await page.evaluate(() => { const g = __game; g.manual(true); g.state.phase = 'end'; g.run(0.1); });
+      expect(await page.evaluate(() => [__game.mode, Object.keys(__game.school.stars).length])).toEqual(['end', n]);
+      if (n < 7) await page.locator('[data-screen=lesson] [data-r=next]').tap();
+    }
+    await expect(page.getByText('Auf in die Liga!')).toBeVisible();
+    await expect(page.locator('[data-screen=lesson] .go:visible')).toHaveText(['Zur Karriere']);
+    await page.getByRole('button', { name: 'Zur Karriere' }).tap();
+    await expect(page.locator('[data-screen=careerStart]')).toBeVisible();
+    // from the menu the training leads to the world trip, as always
+    await page.locator('[data-screen=careerStart] [data-act=quit]').tap();
+    await page.locator('[data-screen=menu] [data-act=school]').tap();
+    await page.locator('.hms-school [data-v=match]').tap();
+    await page.evaluate(() => { const g = __game; g.manual(true); g.state.phase = 'end'; g.run(0.1); });
+    await expect(page.locator('[data-screen=lesson] .go:visible')).toHaveText(['Zur Weltreise']);
+  });
+
+  test('does not come after a match of the career', async ({ page }) => {
+    await fresh(page, playedCareers(1));
+    await play(page);
+    expect(await mode(page)).toBe('world');
+  });
 });
