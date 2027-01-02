@@ -78,7 +78,7 @@ const LOOKS = {
     short: 'KMT', style: 'power',
     crest: ['shield', 'red', 'flame', 'M5 1.500h5.500c1.200 0 2 1 2 2.200v2.600c0 1-.8 1.700-1.800 1.700H8.800l.7 4.500C11 9.500 14 7.800 17 8.300c4.200.7 7 4.200 7 9.200V22H8.500C4 22 1.500 20 1.500 16L3 3.500c.1-1.200.9-2 2-2z'],
     kit: 'red white white sash', away: 'white red red',
-    team: ['Finja 1 1gt', 'Arda 5 3ks', 'Carlotta 9 2dl', 'Moritz 10 1bs', 'Selma 13 4kc', 'Jannis 17 2rs', 'Efua 30 7kb'],
+    team: ['Ollie 1 2rs', 'Tamo 5 3ks', 'Lotte 9 2dl', 'Leo 10 1bt', 'Lara 13 4kl', 'Finja 17 1gt', 'Efua 30 7kb'],
   },
   lemgo: { // a very big lip
     short: 'LIP', style: 'early',

@@ -142,3 +142,11 @@ test('no name of a real club is in the file', () => {
   assert.equal(real.length, 54);
   for (const name of real) assert.ok(!source.toLowerCase().includes(name.toLowerCase()), name);
 });
+
+test('Kassel MT has the five players the owner of the game asked for: Ollie in goal, Tamo a boy, Lotte, Leo and Lara girls', () => {
+  const players = lookOf(CLUBS.find((c) => c.id === 'kassel')).players, style = (name) => players.find((p) => p.name === name)?.look.hairStyle;
+  assert.equal(players.length, 7);
+  assert.equal(players[0].name, 'Ollie');
+  for (const boy of ['Ollie', 'Tamo']) assert.equal(style(boy), 'short', boy);
+  for (const girl of ['Lotte', 'Leo', 'Lara']) assert.ok(['long', 'ponytail', 'bun'].includes(style(girl)), girl);
+});
